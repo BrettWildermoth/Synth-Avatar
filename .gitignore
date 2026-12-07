@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+spike/**/models/
+spike/**/*.mp4
+build/

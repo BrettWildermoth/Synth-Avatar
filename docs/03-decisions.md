@@ -1,0 +1,34 @@
+# 03 — Decisions and open questions
+
+## Decided (2026-12-07)
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | Goal is a **video-call feel**: Brett talks, Claude answers aloud through an animated face | Original intent of the project |
+| D2 | **Spoken aloud** with local TTS (Kokoro first, Piper fallback) | Brett's choice; local = low latency, no extra cost |
+| D3 | Voice in via **local Whisper** (faster-whisper on the 4070) | Low latency, private |
+| D4 | Conversation runs on the **Claude Agent SDK signed in with Brett's Max plan**, one persistent session per call | Covered by the subscription; same engine as Claude Code, so real tasks are possible mid-call |
+| D5 | Main avatar is a **PC app** on the monitor; primary renderer **LivePortrait** animating the Gemini base image | Keeps the chosen character; RTX 4070 is enough; natural head/face motion |
+| D6 | **Sprite renderer** (Gemini face set) kept as fallback and for the board | Already proven: variants are pixel-aligned, blend is seamless |
+| D7 | Character art from **Gemini**: base + 9 expression variants + piping-off; framing **B** (waist-up, native 1:1 crop) | Expressions readable at 480×800; sharper than scaled framing |
+| D8 | Neon jacket piping doubles as a **status light** (glow layer recoloured per state) | Extracted cleanly from base vs piping-off |
+| D9 | Everything communicates through a local **event bus** (WebSocket, JSON) | Displays interchangeable; MCP, hooks and call mode share one path |
+| D10 | Claude Code integration = **MCP server** (`speak`, `set_state`, `show_caption`, `set_mute`, `get_status`) + **hooks** for automatic states | MCP is pull-only; hooks make the avatar react without Claude having to call tools |
+| D11 | Board = **desk companion** mirroring state (sprite avatar), not a live video display | USB FS can't stream rendered frames at usable fps |
+| D12 | Board firmware: **STM32Cube** (CubeMX + CMake in VS Code) + BSP + **LVGL** + **FreeRTOS**, USB **CDC** on OTG FS | Brett's existing toolchain; BSP has the B-02 panel driver |
+| D13 | Board is **rev B-02** → OTM8009A panel; **portrait 480×800** set at panel init | Confirmed by Brett |
+| D14 | **Spike first**, then design review, then build | Brett plans before code |
+
+## Assumed (confirm when convenient)
+
+- A1: Board role is desk companion (D11) — proposed, not explicitly confirmed.
+- A2: Push-to-talk first, always-listening later.
+- A3: Headset for the first version (avoids echo cancellation work).
+
+## Open
+
+- O1: Which Kokoro voice (pick during spike).
+- O2: Fast model vs default model for chat — decide from spike latency.
+- O3: Background on the PC window: keep the city as-is, or darker/simplified behind captions.
+- O4: Generate the missing optional assets (mouth "ee", empty background plate) when Gemini quota allows.
+- O5: Whether the Stop hook should speak a summary by default or only when muted is off and nothing was spoken.
