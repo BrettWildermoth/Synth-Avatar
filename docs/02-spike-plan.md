@@ -1,6 +1,6 @@
 # 02 — Benchmark spike plan
 
-**Purpose:** find out, on Brett's RTX 4070, whether the full loop can feel like a real
+**Purpose:** find out, on Brett's RTX 4070 **Laptop GPU (8 GB, ~6.5 GB free)**, whether the full loop can feel like a real
 call before designing further. Throwaway code is fine; numbers and a short write-up are
 the deliverable.
 
@@ -60,6 +60,18 @@ screenshots where a visual judgement is needed. Then stop and review with Brett.
 - Measure total VRAM, and LivePortrait fps while Whisper and Kokoro run.
 - Measure the end-to-end turn: end of Brett speaking → avatar starts speaking.
 
+## 6a. Changes agreed 2026-12-07
+
+- Target is the laptop: VRAM budget cut to ≤ 6 GB; record power mode / AC / temps per run.
+- One uv venv (Python 3.11) per test; test 6 runs them as separate processes on one GPU.
+- LivePortrait: time each stage; measure the **motion-template (.pkl) + retargeting** path,
+  not only video driving; FasterLivePortrait (TensorRT) only if PyTorch < 25 fps.
+- Agent SDK: measure session start-up separately; call mode with no tools / no setting sources.
+- Whisper: push-to-talk end-of-speech (key release); VAD hangover reported separately.
+- Kokoro: GPU and CPU (CPU frees VRAM).
+- Mouth sync: offline render with muxed audio first, then real time.
+- End-to-end: per-stage breakdown of the 2.5 s, not just the total.
+
 ## 7. Pass criteria (targets, not hard rules)
 
 | Measure | Target | Result |
@@ -70,7 +82,9 @@ screenshots where a visual judgement is needed. Then stop and review with Brett.
 | Kokoro time to first audio (1 sentence) | ≤ 0.3 s | |
 | Agent SDK time to first sentence (fast model) | ≤ 1.5 s | |
 | **End of user speech → avatar starts speaking** | **≤ 2.5 s** | |
-| Total VRAM, all loaded | ≤ 10 GB | |
+| Total VRAM, all loaded | ≤ 6 GB (8 GB card, ~1.4 GB used at idle) | |
+| LivePortrait fps after 5 min sustained (+ GPU temp/clock) | ≥ 20 fps, no throttling collapse | |
+| Agent SDK session start-up (once per call) | report | |
 | Visual quality (hair, piping, mouth) | Brett is happy | |
 | Mouth sync | looks like talking | |
 

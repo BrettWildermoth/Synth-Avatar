@@ -18,6 +18,7 @@ small companion display that mirrors the avatar's state.
 - Design agreed in a claude.ai planning chat; captured in `docs/`.
 - Avatar art generated (Gemini) and proven: variants are pixel-aligned with the base and
   the masked face blend is seamless (see `assets/previews/`, `tools/asset_test/`).
+- Spike plan approved 2026-12-07 with changes (8 GB VRAM budget, per-stage latency, sustained run).
 - **Next step: run the benchmark spike in `docs/02-spike-plan.md`** and fill in
   `spike/RESULTS.md`. Nothing else gets built until those numbers are in and reviewed
   with Brett.
@@ -31,7 +32,9 @@ small companion display that mirrors the avatar's state.
 
 ## Environment
 
-- Windows PC, NVIDIA RTX 4070 (12 GB), VS Code with Claude Code and the STM32Cube extension
+- Windows **laptop**, NVIDIA RTX 4070 **Laptop GPU (8 GB)**, ~1.4 GB used by the desktop at idle;
+  AVG HTTPS scanning re-signs TLS — use `--system-certs` with uv and the Windows cert store in Python.
+  VS Code with Claude Code and the STM32Cube extension
 - Claude Max plan (Agent SDK signed in with the plan draws on subscription limits)
 - Board: STM32F469I-DISCO **rev B-02** → **OTM8009A** panel, FT6x06 touch, used in **portrait 480×800**
 
