@@ -12,7 +12,7 @@ Fill in per `docs/02-spike-plan.md`.
 ## Results
 | Measure | Target | Result | Notes |
 |---|---|---|---|
-| LivePortrait fps at 480×800 (alone) | ≥ 25 fps | | |
+| LivePortrait fps at 480×800 (alone) | ≥ 25 fps | **12 fps** (15 GPU-bound), PyTorch fp16 | ❌ miss ~2× — TensorRT next |
 | LivePortrait fps with STT+TTS loaded | ≥ 20 fps | | |
 | Whisper end-of-speech → text | ≤ 0.5 s | | |
 | Kokoro time to first audio | ≤ 0.3 s | | |
@@ -25,5 +25,27 @@ Fill in per `docs/02-spike-plan.md`.
 | Mouth sync | looks like talking | | |
 
 ## Observations
+
+### 1. LivePortrait — PyTorch (torch 2.3.0+cu121, fp16, paste-back on) — 2026-12-07
+Source: framing B 480×800. 250 frames per mode after 25 warm-up; `bench_lp.py`, `results/bench_fp16.json`.
+
+| Mode | ms/frame (median) | p90 | fps seq | fps GPU-bound |
+|---|---|---|---|---|
+| template `d0` (video-derived) | 81.9 | 87.0 | 12.2 | 15.4 |
+| template `talking` | 84.8 | 89.9 | 11.8 | 15.2 |
+| template `shake_face` | 85.6 | 89.8 | 11.7 | 15.1 |
+| eye + lip retarget only | 88.6 | 94.0 | 11.3 | 14.6 |
+
+Stage split (template `talking`): motion 1.3 · **warp 21.8 · decode 42.3** (GPU) · d2h 5.3 · paste 13.5 ms (CPU).
+
+- GPU not throttled: P0, SM 2.4–2.5 GHz, ~86 W, 78 °C median / 83 °C max, AC + Turbo plan.
+  The 64 ms GPU time is the real cost on this part (paper: ~13 ms on a 4090; ~4–5× compute gap).
+- VRAM: ~1.7 GB over the desktop baseline (nvidia-smi peak 3.2 GB total). Fits the 6 GB budget.
+- Model load 2.3 s; one-off source prep (face detect + features) 1.1 s.
+- CPU stages (d2h + paste ≈ 19 ms) can overlap the next frame's GPU work → ceiling ~15 fps from PyTorch.
+- onnxruntime-gpu 1.18 can't load its CUDA provider (CUDA 11 libs absent) → face detection on CPU.
+  Only affects one-off source prep, not per frame.
+- Visual (stills): identity stable, smile/teeth natural, no paste-back seam, hair edges clean on
+  `shake_face`. Choker/piping untouched (outside face crop). Clips in `01_liveportrait/clips/` for Brett.
 
 ## Recommendation

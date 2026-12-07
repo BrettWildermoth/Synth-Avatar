@@ -4,3 +4,9 @@ __pycache__/
 spike/**/models/
 spike/**/*.mp4
 build/
+
+# third-party clones used by the spike
+spike/01_liveportrait/LivePortrait/
+spike/01_liveportrait/*.png
+spike/01_liveportrait/*.log
+spike/01_liveportrait/out_smoke/
