@@ -12,7 +12,7 @@ Fill in per `docs/02-spike-plan.md`.
 ## Results
 | Measure | Target | Result | Notes |
 |---|---|---|---|
-| LivePortrait fps at 480×800 (alone) | ≥ 25 fps | **12 fps** (15 GPU-bound), PyTorch fp16 | ❌ miss ~2× — TensorRT next |
+| LivePortrait fps at 480×800 (alone) | ≥ 25 fps | **27–29 fps** TensorRT 11.5 fp16 + GPU paste-back (PyTorch: 12) | ✅ thin margin: 34–37 ms vs 40 ms |
 | LivePortrait fps with STT+TTS loaded | ≥ 20 fps | | |
 | Whisper end-of-speech → text | ≤ 0.5 s | | |
 | Kokoro time to first audio | ≤ 0.3 s | | |
@@ -47,5 +47,24 @@ Stage split (template `talking`): motion 1.3 · **warp 21.8 · decode 42.3** (GP
   Only affects one-off source prep, not per frame.
 - Visual (stills): identity stable, smile/teeth natural, no paste-back seam, hair edges clean on
   `shake_face`. Choker/piping untouched (outside face crop). Clips in `01_liveportrait/clips/` for Brett.
+
+### 1b. LivePortrait — TensorRT 11.5 (pip, no plugin, no CUDA toolkit) — 2026-12-07
+`spike/01b_fasterlp/`: `build_engine.py` (ONNX → engine), `bench_trt.py` (reuses the 01 rig; swaps warp+decode
+for the engine and does paste-back on the GPU). Results in `01b_fasterlp/results/`.
+
+| Engine | ms/frame | fps | PSNR vs PyTorch fp16 |
+|---|---|---|---|
+| TRT fp32 | 98–102 | ~10 | 64 dB |
+| **TRT fp16** (GridSample kept fp32) | **34–37** (p90 ≤ 38) | **27.4–29.3** | 54–56 dB (visually identical) |
+
+- TRT engine 32–35 ms (vs 64 ms PyTorch); GPU paste-back 0.4 ms + d2h 0.4 ms (vs 19 ms on the CPU).
+- VRAM ~1.9 GB over the desktop baseline (nvidia-smi peak 3.5 GB total).
+- TRT 8.6 (FasterLivePortrait's requirement) has no Windows pip wheels; **TRT 11 parses the 5-D GridSample
+  natively**, so the custom grid_sample_3d plugin isn't needed. TRT 11 is strongly typed → fp16 by
+  converting the ONNX (onnxconverter-common), IO kept fp32.
+- Engine build: fp32 62 s, fp16 28 s. Engines are GPU-specific (`*.trt` gitignored) — rebuild with
+  `build_engine.py --precision fp16` if missing.
+- **Not done:** 5-min sustained run (interrupted — storm shutdown). Clips `01b_fasterlp/clips/trt_*.mp4`
+  not yet reviewed by Brett.
 
 ## Recommendation

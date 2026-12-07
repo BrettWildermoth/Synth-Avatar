@@ -10,3 +10,6 @@ spike/01_liveportrait/LivePortrait/
 spike/01_liveportrait/*.png
 spike/01_liveportrait/*.log
 spike/01_liveportrait/out_smoke/
+spike/01b_fasterlp/FasterLivePortrait/
+spike/01b_fasterlp/checkpoints/
+spike/**/*.trt
