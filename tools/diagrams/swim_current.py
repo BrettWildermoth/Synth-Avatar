@@ -1,4 +1,4 @@
-"""Swimlane diagram of the current Project Synth implementation (spike 1b + 1d + 3 + 4).
+"""Swimlane diagram of the current Project Synth implementation (spike 1b + 1d + 2 + 3 + 4).
 
 Run: python tools/diagrams/swim_current.py  -> docs/diagrams/avatar-architecture-current.{png,svg}
 Needs matplotlib, numpy, Pillow. Update the text when the implementation changes.
@@ -139,9 +139,9 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, 61.4, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike 1b + 1d + 3 + 4", fontsize=15, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike 1b + 1d + 2 + 3 + 4", fontsize=15, color="#b9c6e4", va="center")
 ax.text(tx, 58.4, "LivePortrait (wide crop + headroom) + procedural body layer at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit 6380d2d · 2026-12-08", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit a555d3c · 2026-12-08", fontsize=10.5, color="#9aa8c7", va="center")
 # frame budget bar
 bx, by, bw, bh = 61, 57.6, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Per-frame budget at 25 fps = 40 ms", fontsize=10.5, color="#dfe6f5", va="center")
@@ -159,7 +159,7 @@ ax.text(bx + bw, by - 0.95, "headroom ~6 ms", fontsize=9, color="#9aa8c7", va="c
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
 ax.text(17.5, 10.9, "(design spec phases 1–7; spike tests 2–6 measure the voice and Claude parts next)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Mic + VAD", "push-to-talk"), ("Whisper STT", "faster-whisper"), ("Agent SDK session", "spike: 0.95 s (Haiku)"),
+todo = [("Mic + VAD", "push-to-talk"), ("Whisper STT", "spike: 0.15 s (small.en)"), ("Agent SDK session", "spike: 0.95 s (Haiku)"),
         ("Kokoro TTS", "spike: 0.2 s (GPU)"), ("Event bus", "local WebSocket"), ("MCP server + hooks", "Claude Code"),
         ("Avatar window", "live renderer"), ("Board bridge", "STM32F469I-DISCO")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n

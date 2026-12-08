@@ -1,0 +1,1294 @@
+{
+  "timestamp": "2026-12-08T23:18:00",
+  "environment": {
+    "python": "3.11.18",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU, 617.14, 8188 MiB, [N/A]",
+    "packages": [
+      "PyYAML==6.0.4",
+      "anyio==4.16.0",
+      "av==18.1.1",
+      "cffi==2.1.1",
+      "click==8.5.1",
+      "colorama==0.4.6",
+      "ctranslate2==4.9.2",
+      "faster-whisper==1.2.1",
+      "filelock==4.3.3",
+      "flatbuffers==25.12.19",
+      "fsspec==2026.9.0",
+      "h11==0.16.0",
+      "hf-xet==1.8.0",
+      "httpcore2==2.18.1",
+      "httpx2==2.18.1",
+      "huggingface_hub==2.6.0",
+      "idna==3.21",
+      "numpy==2.4.6",
+      "nvidia-cublas-cu12==12.9.2.10",
+      "nvidia-cuda-nvrtc-cu12==12.9.86",
+      "nvidia-cudnn-cu12==9.29.0.40",
+      "onnxruntime==1.32.0",
+      "packaging==26.4",
+      "protobuf==7.36.2",
+      "pycparser==3.12",
+      "sounddevice==0.5.6",
+      "soundfile==0.14.0",
+      "tokenizers==0.23.3",
+      "tqdm==4.70.1",
+      "truststore==0.10.5",
+      "typing_extensions==4.16.0"
+    ]
+  },
+  "gpu_at_save": {
+    "memory.used": "3112",
+    "memory.total": "8188",
+    "utilization.gpu": "87",
+    "temperature.gpu": "66",
+    "power.draw": "76.21",
+    "clocks.sm": "2505",
+    "clocks.mem": "8101",
+    "pstate": "P0",
+    "clocks_throttle_reasons.active": "0x0000000000000400"
+  },
+  "results": {
+    "small.en/float16": {
+      "model": "small.en",
+      "compute": "float16",
+      "load_s": 27.59424730000319,
+      "vram_delta_mib": 753.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 134.40839998656884,
+          "p90": 162.50829998170957,
+          "min": 102.21809998620301,
+          "max": 183.76809998881072,
+          "mean": 136.87684545716778
+        },
+        "wer": 0.17647058823529413,
+        "errors": 18,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            [
+              "synth"
+            ]
+          ],
+          [
+            "u02",
+            [
+              "since"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "Synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "since"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 136.0088000074029,
+            "audio_s": 3.614,
+            "text": "Hey synth are you there?",
+            "edits": 0,
+            "n": 5,
+            "synth": [
+              "synth"
+            ]
+          },
+          {
+            "file": "u02",
+            "ms": 183.76809998881072,
+            "audio_s": 4.628,
+            "text": "since check that build and tell me if it passed",
+            "edits": 2,
+            "n": 10,
+            "synth": [
+              "since"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 123.37759998627007,
+            "audio_s": 5.304,
+            "text": "What's the difference between cobs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 130.10639999993145,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 102.21809998620301,
+            "audio_s": 3.354,
+            "text": "okay that looks good thanks",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 134.40839998656884,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 112.86950000794604,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC board rate to 115200",
+            "edits": 6,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 141.30660000955686,
+            "audio_s": 6.058,
+            "text": "Synth how much for your RAM is the tensor RT engine using?",
+            "edits": 5,
+            "n": 9,
+            "synth": [
+              "Synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 122.48940003337339,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 156.58410004107282,
+            "audio_s": 8.632,
+            "text": "no wait stop actually use the hell instead of the LL drivers",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 162.50829998170957,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk, can you still understand me since?",
+            "edits": 3,
+            "n": 11,
+            "synth": [
+              "since"
+            ]
+          }
+        ]
+      }
+    },
+    "small.en/int8_float16": {
+      "model": "small.en",
+      "compute": "int8_float16",
+      "load_s": 2.0830058000283316,
+      "vram_delta_mib": 452.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 168.98940003011376,
+          "p90": 190.33929996658117,
+          "min": 139.12289997097105,
+          "max": 203.70419998653233,
+          "mean": 167.14885454116896
+        },
+        "wer": 0.14705882352941177,
+        "errors": 15,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            [
+              "synth"
+            ]
+          ],
+          [
+            "u02",
+            [
+              "since"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "Synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "synth"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 146.5312999789603,
+            "audio_s": 3.614,
+            "text": "Hey synth, are you there?",
+            "edits": 0,
+            "n": 5,
+            "synth": [
+              "synth"
+            ]
+          },
+          {
+            "file": "u02",
+            "ms": 164.61749997688457,
+            "audio_s": 4.628,
+            "text": "since check that build and tell me if it passed",
+            "edits": 2,
+            "n": 10,
+            "synth": [
+              "since"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 139.12289997097105,
+            "audio_s": 5.304,
+            "text": "What's the difference between cobs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 150.01039998605847,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 141.80820004548877,
+            "audio_s": 3.354,
+            "text": "okay that looks good thanks",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 177.79310001060367,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 203.70419998653233,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC board rate to 115200",
+            "edits": 6,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 190.33929996658117,
+            "audio_s": 6.058,
+            "text": "Synth, how much for your RAM is the TensorRT engine using?",
+            "edits": 3,
+            "n": 9,
+            "synth": [
+              "Synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 168.98940003011376,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 177.74189996998757,
+            "audio_s": 8.632,
+            "text": "no wait stop actually use the hell instead of the ll drivers",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 177.97920003067702,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk, can you still understand me synth?",
+            "edits": 2,
+            "n": 11,
+            "synth": [
+              "synth"
+            ]
+          }
+        ]
+      }
+    },
+    "medium.en/float16": {
+      "model": "medium.en",
+      "compute": "float16",
+      "load_s": 47.3479084999999,
+      "vram_delta_mib": 2461.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 247.98819998977706,
+          "p90": 284.07459997106344,
+          "min": 217.8334000054747,
+          "max": 293.47500001313165,
+          "mean": 254.95930908734655
+        },
+        "wer": 0.12745098039215685,
+        "errors": 13,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            [
+              "Synth"
+            ]
+          ],
+          [
+            "u02",
+            [
+              "Synth"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "Synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "synth"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 228.66029996657744,
+            "audio_s": 3.614,
+            "text": "Hey Synth are you there?",
+            "edits": 0,
+            "n": 5,
+            "synth": [
+              "Synth"
+            ]
+          },
+          {
+            "file": "u02",
+            "ms": 262.34749995637685,
+            "audio_s": 4.628,
+            "text": "Synth, check that build and tell me if it passed.",
+            "edits": 1,
+            "n": 10,
+            "synth": [
+              "Synth"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 240.97390001406893,
+            "audio_s": 5.304,
+            "text": "What's the difference between COBs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 242.98830004408956,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery Board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 217.8334000054747,
+            "audio_s": 3.354,
+            "text": "Okay, that looks good, thanks.",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 268.12550000613555,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 247.98819998977706,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC board rate to 115200.",
+            "edits": 6,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 284.07459997106344,
+            "audio_s": 6.058,
+            "text": "Synth, how much VRAM is the Tensor RT engine using?",
+            "edits": 2,
+            "n": 9,
+            "synth": [
+              "Synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 243.24490001890808,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 293.47500001313165,
+            "audio_s": 8.632,
+            "text": "No wait stop, actually use the hull instead of the LL drivers.",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 274.84079997520894,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk, can you still understand me synth?",
+            "edits": 2,
+            "n": 11,
+            "synth": [
+              "synth"
+            ]
+          }
+        ]
+      }
+    },
+    "medium.en/int8_float16": {
+      "model": "medium.en",
+      "compute": "int8_float16",
+      "load_s": 4.397429600008763,
+      "vram_delta_mib": 908.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 252.46720004361123,
+          "p90": 303.7375999847427,
+          "min": 204.14139999775216,
+          "max": 311.2235000007786,
+          "mean": 262.88074544969606
+        },
+        "wer": 0.14705882352941177,
+        "errors": 15,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            [
+              "Synth"
+            ]
+          ],
+          [
+            "u02",
+            [
+              "Synth"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "synth"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 230.9553999803029,
+            "audio_s": 3.614,
+            "text": "Hey Synth are you there?",
+            "edits": 0,
+            "n": 5,
+            "synth": [
+              "Synth"
+            ]
+          },
+          {
+            "file": "u02",
+            "ms": 311.2235000007786,
+            "audio_s": 4.628,
+            "text": "Synth, check that build and tell me if it passed.",
+            "edits": 1,
+            "n": 10,
+            "synth": [
+              "Synth"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 291.5276999701746,
+            "audio_s": 5.304,
+            "text": "What's the difference between COBs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 303.7375999847427,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery Board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 204.14139999775216,
+            "audio_s": 3.354,
+            "text": "Okay, that looks good, thanks.",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 245.8693000371568,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 243.32379997940734,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC board rate to 115200.",
+            "edits": 6,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 275.5016000010073,
+            "audio_s": 6.058,
+            "text": "synth how much VRAM is the tensor RT engine using",
+            "edits": 2,
+            "n": 9,
+            "synth": [
+              "synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 245.8597999648191,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 287.0808999869041,
+            "audio_s": 8.632,
+            "text": "No wait, stop. I actually used the hull instead of the LL drivers.",
+            "edits": 3,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 252.46720004361123,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk, can you still understand me synth?",
+            "edits": 2,
+            "n": 11,
+            "synth": [
+              "synth"
+            ]
+          }
+        ]
+      }
+    },
+    "large-v3-turbo/float16": {
+      "model": "large-v3-turbo",
+      "compute": "float16",
+      "load_s": 52.94116290000966,
+      "vram_delta_mib": 2330.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 242.2258000005968,
+          "p90": 253.0718999914825,
+          "min": 218.44980004243553,
+          "max": 263.1345999543555,
+          "mean": 242.58649999550968
+        },
+        "wer": 0.11764705882352941,
+        "errors": 12,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            [
+              "synth"
+            ]
+          ],
+          [
+            "u02",
+            [
+              "Synth"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "Synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "Synth"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 218.44980004243553,
+            "audio_s": 3.614,
+            "text": "Hey synth are you there?",
+            "edits": 0,
+            "n": 5,
+            "synth": [
+              "synth"
+            ]
+          },
+          {
+            "file": "u02",
+            "ms": 242.2258000005968,
+            "audio_s": 4.628,
+            "text": "Synth, check that build and tell me if it passed.",
+            "edits": 1,
+            "n": 10,
+            "synth": [
+              "Synth"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 237.35409998334944,
+            "audio_s": 5.304,
+            "text": "What's the difference between cobs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 243.52930003078654,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery Board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 234.76919997483492,
+            "audio_s": 3.354,
+            "text": "Okay, that looks good. Thanks.",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 240.90809997869655,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 238.1275999941863,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC baud rate to 115200.",
+            "edits": 5,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 248.26550000580028,
+            "audio_s": 6.058,
+            "text": "Synth, how much VRAM is the TensorRT engine using?",
+            "edits": 0,
+            "n": 9,
+            "synth": [
+              "Synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 253.0718999914825,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 263.1345999543555,
+            "audio_s": 8.632,
+            "text": "No wait stop, I actually used the Hull instead of the LL drivers",
+            "edits": 3,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 248.615599994082,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk. Can you still understand me, Synth?",
+            "edits": 2,
+            "n": 11,
+            "synth": [
+              "Synth"
+            ]
+          }
+        ]
+      }
+    },
+    "large-v3-turbo/int8_float16": {
+      "model": "large-v3-turbo",
+      "compute": "int8_float16",
+      "load_s": 4.452689600002486,
+      "vram_delta_mib": 1276.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 223.91579998657107,
+          "p90": 228.42010000022128,
+          "min": 206.56449999660254,
+          "max": 230.07079999661073,
+          "mean": 221.62490907992998
+        },
+        "wer": 0.08823529411764706,
+        "errors": 9,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            [
+              "synth"
+            ]
+          ],
+          [
+            "u02",
+            [
+              "Synth"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "Synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "synth"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 215.95579996937886,
+            "audio_s": 3.614,
+            "text": "Hey synth are you there?",
+            "edits": 0,
+            "n": 5,
+            "synth": [
+              "synth"
+            ]
+          },
+          {
+            "file": "u02",
+            "ms": 228.08490000898018,
+            "audio_s": 4.628,
+            "text": "Synth, check that build and tell me if it passed.",
+            "edits": 1,
+            "n": 10,
+            "synth": [
+              "Synth"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 215.37069999612868,
+            "audio_s": 5.304,
+            "text": "What's the difference between cobs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 220.38429998792708,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery Board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 206.56449999660254,
+            "audio_s": 3.354,
+            "text": "Okay, that looks good. Thanks.",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 228.42010000022128,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 217.24049997283146,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC Baud Rate to 115200.",
+            "edits": 5,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 226.19279997888952,
+            "audio_s": 6.058,
+            "text": "Synth, how much VRAM is the TensorRT engine using?",
+            "edits": 0,
+            "n": 9,
+            "synth": [
+              "Synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 223.91579998657107,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 230.07079999661073,
+            "audio_s": 8.632,
+            "text": "No wait, stop, actually use the HAL instead of the LL drivers",
+            "edits": 0,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 225.6737999850884,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk, can you still understand me synth?",
+            "edits": 2,
+            "n": 11,
+            "synth": [
+              "synth"
+            ]
+          }
+        ]
+      }
+    },
+    "distil-large-v3/float16": {
+      "model": "distil-large-v3",
+      "compute": "float16",
+      "load_s": 46.353361600020435,
+      "vram_delta_mib": 1612.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 223.5942999832332,
+          "p90": 235.33980001229793,
+          "min": 209.1439999639988,
+          "max": 246.29599996842444,
+          "mean": 223.82254545598036
+        },
+        "wer": 0.19607843137254902,
+        "errors": 20,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            []
+          ],
+          [
+            "u02",
+            [
+              "Since"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "Synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "since"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 212.6058000139892,
+            "audio_s": 3.614,
+            "text": "Eight cents are you there?",
+            "edits": 2,
+            "n": 5,
+            "synth": []
+          },
+          {
+            "file": "u02",
+            "ms": 219.36039999127388,
+            "audio_s": 4.628,
+            "text": "Since, check that build and tell me if it passed.",
+            "edits": 2,
+            "n": 10,
+            "synth": [
+              "Since"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 216.93550003692508,
+            "audio_s": 5.304,
+            "text": "What's the difference between cobs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 235.33980001229793,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery Board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 209.1439999639988,
+            "audio_s": 3.354,
+            "text": "Okay, that looks good, thanks.",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 225.73810000903904,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 223.9183000056073,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC board rate to 115200.",
+            "edits": 6,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 246.29599996842444,
+            "audio_s": 6.058,
+            "text": "Synth, how much for your RAM is the Tensor RT engine using?",
+            "edits": 5,
+            "n": 9,
+            "synth": [
+              "Synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 226.11769998911768,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 223.5942999832332,
+            "audio_s": 8.632,
+            "text": "No wait stop actually use the hull instead of the LL drivers",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 222.99810004187748,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk. Can you still understand me since?",
+            "edits": 3,
+            "n": 11,
+            "synth": [
+              "since"
+            ]
+          }
+        ]
+      }
+    },
+    "distil-large-v3/int8_float16": {
+      "model": "distil-large-v3",
+      "compute": "int8_float16",
+      "load_s": 3.6149427000200376,
+      "vram_delta_mib": 1284.0,
+      "beam1": {
+        "latency": {
+          "n": 11,
+          "median": 205.45600005425513,
+          "p90": 214.16000003227964,
+          "min": 193.5805999673903,
+          "max": 217.05769997788593,
+          "mean": 206.16910001263022
+        },
+        "wer": 0.19607843137254902,
+        "errors": 20,
+        "words": 102,
+        "synth": [
+          [
+            "u01",
+            []
+          ],
+          [
+            "u02",
+            [
+              "Since"
+            ]
+          ],
+          [
+            "u08",
+            [
+              "Synth",
+              "using"
+            ]
+          ],
+          [
+            "u11",
+            [
+              "since"
+            ]
+          ]
+        ],
+        "rows": [
+          {
+            "file": "u01",
+            "ms": 214.16000003227964,
+            "audio_s": 3.614,
+            "text": "Eight cents are you there?",
+            "edits": 2,
+            "n": 5,
+            "synth": []
+          },
+          {
+            "file": "u02",
+            "ms": 217.05769997788593,
+            "audio_s": 4.628,
+            "text": "Since, check that build and tell me if it passed.",
+            "edits": 2,
+            "n": 10,
+            "synth": [
+              "Since"
+            ]
+          },
+          {
+            "file": "u03",
+            "ms": 208.56180001283064,
+            "audio_s": 5.304,
+            "text": "What's the difference between cobs and slip framing?",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u04",
+            "ms": 209.6428000368178,
+            "audio_s": 5.824,
+            "text": "Flash the F469 Discovery Board and run the panel test.",
+            "edits": 0,
+            "n": 10,
+            "synth": null
+          },
+          {
+            "file": "u05",
+            "ms": 193.5805999673903,
+            "audio_s": 3.354,
+            "text": "Okay, that looks good, thanks.",
+            "edits": 0,
+            "n": 5,
+            "synth": null
+          },
+          {
+            "file": "u06",
+            "ms": 204.19469999615103,
+            "audio_s": 5.434,
+            "text": "Can you open the results file and read me their latency numbers?",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u07",
+            "ms": 199.4834000361152,
+            "audio_s": 7.228,
+            "text": "Set the USB CDC board rate to 115200.",
+            "edits": 6,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u08",
+            "ms": 204.6840999973938,
+            "audio_s": 6.058,
+            "text": "Synth, how much for your RAM is the Tensor RT engine using?",
+            "edits": 5,
+            "n": 9,
+            "synth": [
+              "Synth",
+              "using"
+            ]
+          },
+          {
+            "file": "u09",
+            "ms": 205.45600005425513,
+            "audio_s": 4.576,
+            "text": "Remind me tomorrow to order more JST connectors.",
+            "edits": 0,
+            "n": 8,
+            "synth": null
+          },
+          {
+            "file": "u10",
+            "ms": 203.50200001848862,
+            "audio_s": 8.632,
+            "text": "No wait stop actually use the hull instead of the LL drivers",
+            "edits": 1,
+            "n": 12,
+            "synth": null
+          },
+          {
+            "file": "u11",
+            "ms": 207.5370000093244,
+            "audio_s": 8.008,
+            "text": "I am typing while I talk. Can you still understand me since?",
+            "edits": 3,
+            "n": 11,
+            "synth": [
+              "since"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

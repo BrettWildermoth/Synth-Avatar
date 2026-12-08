@@ -34,7 +34,9 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
 3. ~~Test 4 Agent SDK~~ done 2026-12-08: Haiku 0.95 s to first sentence; turn-2 slowness open (try warm-up turn).
 4. ~~Test 3 Kokoro~~ done 2026-12-08: **stock graph on GPU, TF32 off: 0.20 s** to first audio (D17); CPU int8 0.6–0.7 s
    as fallback. Voice **`af_jessica`** (alt `af_heart`, D16). A CUDA-STFT patch (0.15 s) failed a blind listening test.
-5. Then: test 2 Whisper (Brett records 11 utterances) → 5 mouth sync → 6 all together.
+5. ~~Test 2 Whisper~~ done 2026-12-08: all models ≤ 0.3 s; **small.en int8 + glossary prompt 0.15 s, WER 2 %**
+   recommended (Brett to confirm vs large-v3-turbo int8 0.22 s / 1.3 GB). Mic gain is low (−43 dBFS).
+6. Then: 5 mouth sync → 6 all together.
 
 Environment notes: uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test
 folder, gitignored). Set `UV_SYSTEM_CERTS=1` for uv and use `truststore.inject_into_ssl()` for Python

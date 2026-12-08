@@ -1,0 +1,13 @@
+{
+  "u01": "Hey Synth, are you there?",
+  "u02": "Synth, check the build and tell me if it passed.",
+  "u03": "What's the difference between COBS and SLIP framing?",
+  "u04": "Flash the F469 discovery board and run the panel test.",
+  "u05": "Okay, that looks good, thanks.",
+  "u06": "Can you open the results file and read me the latency numbers?",
+  "u07": "Set the USB CDC baud rate to one one five two hundred.",
+  "u08": "Synth, how much VRAM is the TensorRT engine using?",
+  "u09": "Remind me tomorrow to order more JST connectors.",
+  "u10": "No wait, stop. Actually use the HAL instead of the LL drivers.",
+  "u11": "I'm typing while I talk. Can you still understand me, Synth?"
+}

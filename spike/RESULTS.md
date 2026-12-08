@@ -14,7 +14,7 @@ Fill in per `docs/02-spike-plan.md`.
 |---|---|---|---|
 | LivePortrait fps at 480×800 (alone) | ≥ 25 fps | **27–29 fps** TensorRT 11.5 fp16 + GPU paste-back (PyTorch: 12) | ✅ thin margin: 34–37 ms vs 40 ms |
 | LivePortrait fps with STT+TTS loaded | ≥ 20 fps | | |
-| Whisper end-of-speech → text | ≤ 0.5 s | | |
+| Whisper end-of-speech → text | ≤ 0.5 s | **small.en int8 + glossary prompt: 0.15 s** median (p90 0.20) · large-v3-turbo int8: 0.22 s · medium.en: 0.26–0.31 s | ✅ all models; WER 2 % on 11 lines, "Synth" 4/4 |
 | Kokoro time to first audio | ≤ 0.3 s | **GPU stock, TF32 off: 0.20 s** median (p90 0.49 s) · CPU int8 0.6–0.7 s · (patched 0.15 s rejected: audible) | ✅ GPU; ❌ CPU (but RTF 0.2, streams fine) |
 | Agent SDK time to first sentence | ≤ 1.5 s | **Haiku 5.5: 0.95 s** median, p90 1.35 s · Opus 5.5: 1.68 s · Sonnet 5.5: 1.50–1.61 s | ✅ Haiku only; worst cases 2.8–4.3 s (mostly turn 2) |
 | End of user speech → avatar speaking | ≤ 2.5 s | | |
@@ -155,6 +155,35 @@ TTFS = first `. ! ?` in the streamed text (what TTS would start on).
 - Brett: "V8b from 0:11 on … before that is the shoulders" → the five scheduled shoulder lifts (0.8–10 s) were too much.
   **V9 adopted** = V8b breathing (8 s, 40/60, wandering period) + sway 0.8°, **no idle shoulder lifts**.
   Timing 33.7 ms (motion 0.7 · TRT 31.8 · paste 0.4 · body 0.54), p90 35.0. Clip `clips/var_V9_adopted.mp4`.
+
+### 2. Speech-to-text — faster-whisper 1.2.1 / CTranslate2 4.9 (CUDA 12 + cuDNN 9 from pip wheels) — 2026-12-08
+
+Input: Brett's 11 push-to-talk lines (`recordings/`, 16 kHz, 3.4–8.6 s; quiet — peaks 0.05–0.12, ≈ −43 dBFS RMS, mic
+gain is low). Latency = `transcribe()` wall time on the whole file, i.e. key-release → final text; no streaming.
+WER after normalising case, punctuation, contractions, "tensor rt" and spoken digit runs ("one one five two hundred").
+
+| Model / compute | Latency median / p90 (beam 1) | WER, no prompt | WER + glossary prompt | "Synth" (4 lines) | VRAM |
+|---|---|---|---|---|---|
+| **small.en int8_float16** | **150 / 200 ms** | 8 % | **2 %** | since ×1 → **4/4** | **+0.5–0.7 GB** |
+| small.en float16 | 137 / 150 ms | 9 % | 2 % | since ×2 → 4/4 | +0.55 GB |
+| medium.en int8_float16 | 278 / 334 ms | 6 % | 2 % | 4/4 | +1.3 GB |
+| medium.en float16 | 263 / 302 ms | 4 % | 2 % | 4/4 | +2.0 GB |
+| large-v3-turbo int8_float16 | 220 / 222 ms | 2 % | 2 % | 4/4 | +1.3 GB |
+| large-v3-turbo float16 | 254 / 281 ms | 5 % | 2 % | 4/4 | +2.5 GB |
+| distil-large-v3 (both) | 205–224 ms | 20 % | — | "Eight cents" for "Hey Synth" | +1.3–1.6 GB |
+
+- Everything is well inside the 0.5 s target; the choice is accuracy and VRAM.
+- **The glossary prompt is the big lever** (`initial_prompt` = "Synth, the assistant. HAL and LL drivers, STM32 F469
+  discovery board, TensorRT, VRAM, USB CDC baud rate, COBS and SLIP framing, JST connectors."): it fixes
+  Synth→since, VRAM→"for your RAM", HAL→hell/hull, baud→board on every model, and makes small.en match
+  large-v3-turbo. Beam 5 buys nothing (same errors, +25–70 ms). The remaining 2 "errors" are *the build*→*that build* and
+  *the latency*→*their latency* on all models — likely what the mic actually got.
+- Typing while talking (u11): correct on every model.
+- **Recommendation: small.en int8_float16 + glossary**, 0.15 s, 0.5–0.7 GB; keep large-v3-turbo int8 (0.22 s, 1.3 GB)
+  as the upgrade if misrecognitions show up in real use. Caveat: 11 utterances, one speaker, quiet room. In the app the
+  glossary can be fed by Claude from the project context (file names, board names, people).
+- Raw results: `results/bench_whisper.json` (first pass, naive scorer), `bench_whisper_beam_prompt.json` (beam 1/5 ×
+  prompt), `bench_whisper_small_glossary.json`.
 
 ### 3. Kokoro-82M v1.0 TTS — kokoro-onnx 0.6.1 / onnxruntime-gpu 1.32 — 2026-12-08
 
