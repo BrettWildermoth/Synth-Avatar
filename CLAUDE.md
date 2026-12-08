@@ -32,7 +32,9 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
 2. ~~Clip review~~ done: TensorRT preferred; crown stretch fixed; **V5 adopted** (wide crop + headroom + body layer,
    `spike/01b_fasterlp/variants.py`). Re-timed idle: 29.7 fps. Body layer now **V9**: slow chest/bust breath, sway, no idle shoulder lifts.
 3. ~~Test 4 Agent SDK~~ done 2026-12-08: Haiku 0.95 s to first sentence; turn-2 slowness open (try warm-up turn).
-4. Then: test 2 Whisper (Brett records 10 utterances) → test 3 Kokoro (GPU and CPU) → 5 mouth sync → 6 all together.
+4. ~~Test 3 Kokoro~~ done 2026-12-08: GPU 0.15 s to first audio (STFT op patched to run on CUDA), CPU int8 0.6–0.7 s.
+   Brett to pick a voice from `spike/03_kokoro/samples/`.
+5. Then: test 2 Whisper (Brett records 11 utterances) → 5 mouth sync → 6 all together.
 
 Environment notes: uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test
 folder, gitignored). Set `UV_SYSTEM_CERTS=1` for uv and use `truststore.inject_into_ssl()` for Python

@@ -15,7 +15,7 @@ Fill in per `docs/02-spike-plan.md`.
 | LivePortrait fps at 480×800 (alone) | ≥ 25 fps | **27–29 fps** TensorRT 11.5 fp16 + GPU paste-back (PyTorch: 12) | ✅ thin margin: 34–37 ms vs 40 ms |
 | LivePortrait fps with STT+TTS loaded | ≥ 20 fps | | |
 | Whisper end-of-speech → text | ≤ 0.5 s | | |
-| Kokoro time to first audio | ≤ 0.3 s | | |
+| Kokoro time to first audio | ≤ 0.3 s | **GPU 0.15 s** median (p90 0.24 s) · CPU int8 0.6–0.7 s, fp32 0.8 s | ✅ GPU; ❌ CPU (but RTF 0.2, streams fine) |
 | Agent SDK time to first sentence | ≤ 1.5 s | **Haiku 5.5: 0.95 s** median, p90 1.35 s · Opus 5.5: 1.68 s · Sonnet 5.5: 1.50–1.61 s | ✅ Haiku only; worst cases 2.8–4.3 s (mostly turn 2) |
 | End of user speech → avatar speaking | ≤ 2.5 s | | |
 | Total VRAM, all loaded | ≤ 6 GB | | |
@@ -155,5 +155,38 @@ TTFS = first `. ! ?` in the streamed text (what TTS would start on).
 - Brett: "V8b from 0:11 on … before that is the shoulders" → the five scheduled shoulder lifts (0.8–10 s) were too much.
   **V9 adopted** = V8b breathing (8 s, 40/60, wandering period) + sway 0.8°, **no idle shoulder lifts**.
   Timing 33.7 ms (motion 0.7 · TRT 31.8 · paste 0.4 · body 0.54), p90 35.0. Clip `clips/var_V9_adopted.mp4`.
+
+### 3. Kokoro-82M v1.0 TTS — kokoro-onnx 0.6.1 / onnxruntime-gpu 1.32 — 2026-12-08
+
+Setup: `spike/03_kokoro/`, Python 3.11 venv, `kokoro-onnx` + `onnxruntime-gpu[cuda,cudnn]` (CUDA 13 + cuDNN 9 from pip
+wheels, no toolkit). Models from the kokoro-onnx release (`kokoro-v1.0.onnx` fp32 325 MB, `.fp16`, `.int8`, `voices-v1.0.bin`,
+54 voices, 24 kHz). Harness `bench_tts.py`: time to first audio (TTFA) = phonemize + synthesise the **first sentence of
+each of 20 real Synth replies** from spike 4 (Haiku + Sonnet; 54 chars median, 230 max), RTF over all 52 sentences,
+and a 5-sentence paragraph streamed sentence by sentence (next sentence synthesised while the previous one plays).
+
+- **GPU, stock model, is half CPU.** ORT profiling: the generator's `STFT` op has no CUDA kernel → runs on the CPU,
+  95 ms of a 220 ms call. `fix_stft.py` replaces that node with an exact Conv-based DFT (hop 5, Hann 20, 11 bins;
+  `kokoro-v1.0-nostft.onnx`). Node output matches to 8e-7; short sentence 2× faster (227 → 107 ms).
+- **fp16 ONNX on GPU: no.** Slower than fp32 (288 vs 107 ms) and the audio is badly off (−1.6 dB SNR vs fp32).
+
+| Backend | Load | TTFA median / p90 / max | Per sentence (median) | RTF | Streamed paragraph: first audio, gaps | Memory |
+|---|---|---|---|---|---|---|
+| **GPU fp32, STFT patched** | 1.3 s | **147 / 239 / 428 ms** | 172 ms | **0.033** | 130 ms, no gaps | +1.1 GB VRAM |
+| GPU fp32 stock (STFT on CPU) | 1.3 s | ≈ 200–230 ms short sentence | — | ≈ 0.08 | — | +1.1 GB |
+| CPU int8 (2 runs) | 0.5–0.7 s | 575–724 / 2300–2500 / 3500–4300 ms | 980–1250 ms | 0.20–0.24 | 475–570 ms, no gaps | 0 VRAM |
+| CPU fp32 | 0.9 s | 801 / 3061 / 4317 ms | 1285 ms | 0.26 | 581 ms, no gaps | 0 VRAM |
+
+- Cost scales with text: GPU ≈ **97 ms + 1.3 ms/char**, CPU int8 ≈ 14 ms/char. So on GPU any first chunk under ~150 chars
+  lands inside 0.3 s; the p90/max above come from Sonnet's 200+ char first sentences. **App rule: speak the first clause
+  (≤ ~100 chars) as soon as it is complete, don't wait for the full sentence.**
+- The ORT CUDA arena cannot be capped: 768 MiB fails on a 230-char sentence, so +1.1 GB is the real GPU cost (82M-param
+  model; the activations at 24 kHz are the bulk). Test 6 decides GPU vs CPU: GPU if the VRAM fits, CPU otherwise
+  (0.6 s first audio, streaming keeps up at RTF 0.2).
+- Patched-STFT audio vs stock CPU audio: waveform SNR only 9 dB, but the stock model's own GPU-vs-CPU SNR is 22 dB —
+  the generator takes the phase of near-zero STFT cells (|X| ~ 1e-8), which is numerically arbitrary, so bit-identical
+  output is not available on any GPU path. **Brett: listen to `samples/_ab_cpu_stock_then_gpu_patched.wav`** (3 sentences,
+  stock CPU then patched GPU each) and say if the patched one sounds any different.
+- **Voice audition** (`samples/<voice>.wav`, 15 female en voices, 5 Synth-style sentences each; `_all_voices_intro.wav`
+  = one line per voice): Brett to pick. `af_heart` used for all timings above.
 
 ## Recommendation
