@@ -1,7 +1,7 @@
 # 01 — Design specification
 
-Status: **spike complete (2026-12-09, D20), phases 1–2 built** (event bus, hooks, MCP server, console display, sprite
-window — `app/`).
+Status: **spike complete (2026-12-09, D20), phases 1–3 built** (event bus, hooks, MCP server, console display, sprite
+window, voice out — `app/`).
 Amendments from the build are marked *(built: …)*. What exists right now: `architecture-current.md`.
 
 ## 1. Goal
@@ -63,7 +63,10 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
 - **Model switching:** fast model for chat, stronger model when a real task is requested.
 - **Sentence pipeline:** split the stream into sentences → TTS each as it arrives, so
   speech starts before the full reply is generated.
-- **TTS:** Kokoro (fallback Piper). Voice chosen in the spike.
+- **TTS:** Kokoro (fallback Piper). Voice chosen in the spike. *(built, phase 3, D24: `synth voice` is its own
+  process — Kokoro on CUDA, TF32 off, `af_jessica`; `say` → sentence chunks, first sentence cut at a clause
+  boundary past 100 chars; sounddevice callback is the clock; `speech start/end` + `mouth` at 30 Hz from the
+  D19 envelope; `muted` drops requests; Stop-hook summaries spoken unless Claude called `speak` that turn.)*
 - **Barge-in:** if Brett starts talking while the avatar speaks, stop playback and listen.
 - **Echo:** headset first; acoustic echo cancellation only if speakers are needed.
 - **Transcript panel:** rolling text of both sides, plus any detailed output.
@@ -166,7 +169,7 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 
 1. ~~**Event bus + hooks + MCP server**, with a console "display" that prints events.~~ Built 2026-12-09 (`app/`).
 2. ~~**Sprite avatar window** on the PC (fallback renderer) — proves states end to end.~~ Built 2026-12-09.
-3. **Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.
+3. ~~**Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.~~ Built 2026-12-09.
 4. **Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.
 5. **LivePortrait renderer** with motion clips + audio-driven mouth.
 6. **Board:** firmware phases in `04-board-firmware.md`, then the USB bridge.

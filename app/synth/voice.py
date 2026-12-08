@@ -1,0 +1,272 @@
+"""Voice out (phase 3): `say` requests -> Kokoro audio through the speakers + `speech` / `mouth` events.
+
+  synth voice               long-running process: Kokoro on GPU (D16/D17), sounddevice playback, bus client
+  synth say "Hello Brett"   publish a say request (the voice process speaks it)
+
+Pipeline per `say`: text -> chunks (sentences; the first sentence cut at a clause boundary so first audio stays near
+0.2 s) -> Kokoro per chunk -> playback queue. The sounddevice callback is the clock: the mouth level is the audio
+envelope (D19 recipe: 20 ms hops, 40 ms attack, 120 ms release, p95-normalised) at the sample being played.
+Events: `speech start` when the first chunk starts, `mouth` at 30 Hz, `speech end` after the last chunk; a `say`
+with an emotion publishes that emotion for the duration. `muted` drops requests. Stop-hook `summary` events are
+spoken when `speak_summaries` is on and Claude did not `speak` itself this turn (O5).
+Config ~/.synth/voice.json: voice, speed, device, speak_summaries, model_dir.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import queue
+import re
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from .bus import HOST, PORT
+from .events import make
+
+log = logging.getLogger("synth.voice")
+SR = 24000
+HOP_S = 0.02
+MOUTH_HZ = 30
+FIRST_CLAUSE = 100                     # chars: cut the first sentence at a clause boundary beyond this
+GAMMA = 0.8
+CFG = Path.home() / ".synth" / "voice.json"
+APP = Path(__file__).resolve().parents[1]
+DEFAULTS = dict(voice="af_jessica", speed=1.0, device=None, speak_summaries=True, model_dir=str(APP / "models" / "kokoro"))
+
+
+def config() -> dict:
+    d = dict(DEFAULTS)
+    try:
+        d.update(json.loads(CFG.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+    return d
+
+
+# -- text ----------------------------------------------------------------------------------------------------------
+_SENT = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][\"')\]])\s+")
+_CLAUSE = re.compile(r"[,;:]\s+|\s+[—–-]\s+")
+
+
+def chunks(text: str) -> list[str]:
+    """Sentences; the first one split at a clause boundary if it is longer than FIRST_CLAUSE characters."""
+    sents = [s for s in _SENT.split(text.strip()) if s]
+    if not sents:
+        return []
+    first = sents[0]
+    if len(first) > FIRST_CLAUSE:
+        cuts = [m.end() for m in _CLAUSE.finditer(first) if 25 <= m.end() <= FIRST_CLAUSE + 20]
+        if cuts:
+            c = cuts[-1]
+            sents = [first[:c].strip(), first[c:].strip()] + sents[1:]
+    return [s for s in sents if s]
+
+
+# -- envelope ------------------------------------------------------------------------------------------------------
+def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 120.0) -> np.ndarray:
+    """Mouth level per 20 ms hop, 0..1 (D19: RMS, attack/release one-pole, p95-normalised, gamma 0.8)."""
+    hop = int(sr * HOP_S)
+    n = max(1, len(audio) // hop)
+    a = audio[: n * hop].reshape(n, hop).astype(np.float32)
+    rms = np.sqrt((a * a).mean(1))
+    ka = 1 - np.exp(-HOP_S * 1000 / attack_ms)
+    kr = 1 - np.exp(-HOP_S * 1000 / release_ms)
+    env = np.zeros(n, np.float32)
+    for i in range(1, n):
+        k = ka if rms[i] > env[i - 1] else kr
+        env[i] = env[i - 1] + k * (rms[i] - env[i - 1])
+    env = np.clip(env / (np.percentile(env, 95) + 1e-6), 0, 1)
+    return env ** GAMMA
+
+
+# -- synthesis -----------------------------------------------------------------------------------------------------
+class KokoroSynth:
+    """Kokoro-82M via kokoro-onnx on the CUDA execution provider, TF32 off (D17); CPU if CUDA is unavailable."""
+
+    def __init__(self, model_dir: Path, voice: str = "af_jessica", speed: float = 1.0):
+        import onnxruntime as ort
+        from kokoro_onnx import Kokoro
+        ort.set_default_logger_severity(3)
+        providers = ["CPUExecutionProvider"]
+        if "CUDAExecutionProvider" in ort.get_available_providers():
+            ort.preload_dlls()
+            providers = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "DEFAULT", "use_tf32": "0"}),
+                         "CPUExecutionProvider"]
+        sess = ort.InferenceSession(str(model_dir / "kokoro-v1.0.onnx"), providers=providers)
+        self.provider = sess.get_providers()[0]
+        self.k = Kokoro.from_session(sess, str(model_dir / "voices-v1.0.bin"))
+        self.voice, self.speed = voice, speed
+        self.synth("Hi.")                                            # warm-up
+
+    def synth(self, text: str) -> np.ndarray:
+        audio, sr = self.k.create(text, voice=self.voice, speed=self.speed, lang="en-us")
+        assert sr == SR, sr
+        return np.asarray(audio, dtype=np.float32)
+
+
+# -- playback ------------------------------------------------------------------------------------------------------
+class Player:
+    """Queue of (utt_id, audio, env, last) chunks played by a sounddevice callback. The callback is the clock."""
+
+    def __init__(self, device=None, stream=True):
+        self.lock = threading.Lock()
+        self.items: list[tuple[str, np.ndarray, np.ndarray, bool]] = []
+        self.pos = 0
+        self.started: queue.Queue = queue.Queue()      # utt_ids whose first chunk began playing
+        self.finished: queue.Queue = queue.Queue()     # utt_ids whose last chunk finished
+        self._begun: set[str] = set()
+        self.stream = None
+        if stream:
+            import sounddevice as sd
+            self.stream = sd.OutputStream(samplerate=SR, channels=1, dtype="float32", device=device,
+                                          blocksize=int(SR * 0.02), callback=self.callback)
+            self.stream.start()
+
+    def enqueue(self, utt_id: str, audio: np.ndarray, env: np.ndarray, last: bool) -> None:
+        with self.lock:
+            self.items.append((utt_id, audio, env, last))
+
+    def stop(self) -> None:
+        with self.lock:
+            self.items.clear()
+            self.pos = 0
+
+    def callback(self, outdata, frames, time_info=None, status=None) -> None:
+        out = np.zeros(frames, np.float32)
+        i = 0
+        with self.lock:
+            while i < frames and self.items:
+                utt, audio, env, last = self.items[0]
+                if utt not in self._begun:
+                    self._begun.add(utt)
+                    self.started.put(utt)
+                n = min(frames - i, len(audio) - self.pos)
+                out[i:i + n] = audio[self.pos:self.pos + n]
+                i += n
+                self.pos += n
+                if self.pos >= len(audio):
+                    self.items.pop(0)
+                    self.pos = 0
+                    if last:
+                        self._begun.discard(utt)
+                        self.finished.put(utt)
+        outdata[:, 0] = out
+
+    def level(self) -> tuple[str | None, float]:
+        """(utt_id, mouth level) for the sample being played now."""
+        with self.lock:
+            if not self.items:
+                return None, 0.0
+            utt, _, env, _ = self.items[0]
+            i = int(self.pos / (SR * HOP_S))
+            return utt, float(env[min(i, len(env) - 1)])
+
+
+# -- the voice -----------------------------------------------------------------------------------------------------
+class Voice:
+    """Bus-facing logic, synth and player injected so it runs in tests without a GPU or a sound device."""
+
+    def __init__(self, publish, synth, player: Player, speak_summaries: bool = True):
+        self.publish, self.synth, self.player = publish, synth, player
+        self.speak_summaries = speak_summaries
+        self.muted = False
+        self.said_this_turn = False
+        self.requests: queue.Queue = queue.Queue()
+        self.meta: dict[str, dict] = {}                              # utt_id -> text/emotion while in flight
+        threading.Thread(target=self._synth_loop, daemon=True, name="synth-voice-tts").start()
+
+    def handle(self, ev: dict) -> None:
+        t = ev.get("type")
+        if t == "snapshot":
+            self.muted = bool(ev.get("muted"))
+        elif t == "mute":
+            self.muted = bool(ev["muted"])
+            if self.muted:
+                self.player.stop()
+        elif t == "say":
+            self.said_this_turn = True
+            self.request(ev["text"], ev["utt_id"], ev.get("emotion"))
+        elif t == "summary":
+            if self.speak_summaries and not self.said_this_turn:
+                self.request(ev["text"], f"s{int(time.time() * 1000) % 100000000:08d}", None)
+        elif t == "state" and ev.get("source") == "hook" and ev["state"] == "thinking" and not ev.get("detail"):
+            self.said_this_turn = False                              # a new user prompt
+
+    def request(self, text: str, utt_id: str, emotion: str | None) -> None:
+        if self.muted or not text.strip():
+            return
+        self.meta[utt_id] = {"text": text, "emotion": emotion}
+        self.requests.put((utt_id, text))
+
+    def _synth_loop(self) -> None:
+        while True:
+            utt_id, text = self.requests.get()
+            parts = chunks(text)
+            for i, p in enumerate(parts):
+                if self.muted:
+                    break
+                try:
+                    audio = self.synth(p)
+                except Exception as e:                               # noqa: BLE001
+                    log.error("synthesis failed for %r: %s", p, e)
+                    continue
+                self.player.enqueue(utt_id, audio, envelope(audio), last=(i == len(parts) - 1))
+
+    def tick(self, now: float) -> None:
+        """Publish started / mouth / finished; call at MOUTH_HZ."""
+        while not self.player.started.empty():
+            utt = self.player.started.get()
+            m = self.meta.get(utt, {})
+            self.publish(make("speech", "core", phase="start", utt_id=utt, text=m.get("text", "")))
+            if m.get("emotion"):
+                self.publish(make("emotion", "core", emotion=m["emotion"], ttl_ms=int(2000 + len(m.get("text", "")) * 70)))
+        utt, level = self.player.level()
+        if utt is not None:
+            self.publish(make("mouth", "core", utt_id=utt, level=round(level, 3)))
+        while not self.player.finished.empty():
+            utt = self.player.finished.get()
+            self.publish(make("speech", "core", phase="end", utt_id=utt))
+            self.meta.pop(utt, None)
+
+
+def run(test_line: str | None = None) -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    cfg = config()
+    t0 = time.time()
+    synth = KokoroSynth(Path(cfg["model_dir"]), cfg["voice"], cfg["speed"])
+    log.info("Kokoro ready on %s in %.1f s (voice %s)", synth.provider, time.time() - t0, cfg["voice"])
+    player = Player(cfg["device"])
+    if test_line:
+        v = Voice(lambda ev: print(ev["type"], {k: ev[k] for k in ev if k in ("phase", "level", "text")}), synth.synth, player)
+        v.request(test_line, "test", None)
+        end = time.time() + 60
+        while time.time() < end and "test" in v.meta:                 # meta entry goes when speech end is published
+            v.tick(time.time())
+            time.sleep(1 / MOUTH_HZ)
+        return
+    from websockets.sync.client import connect
+    while True:
+        try:
+            with connect(f"ws://{HOST}:{PORT}") as ws:
+                log.info("connected to the bus")
+                v = Voice(lambda ev: ws.send(json.dumps(ev)), synth.synth, player, cfg["speak_summaries"])
+
+                def reader():
+                    try:
+                        for raw in ws:
+                            v.handle(json.loads(raw))
+                    except Exception:                                # noqa: BLE001
+                        pass
+                th = threading.Thread(target=reader, daemon=True)
+                th.start()
+                while th.is_alive():
+                    v.tick(time.time())
+                    time.sleep(1 / MOUTH_HZ)
+        except Exception as e:                                       # noqa: BLE001
+            log.warning("bus connection lost (%s); retrying", e.__class__.__name__)
+        player.stop()
+        time.sleep(2)

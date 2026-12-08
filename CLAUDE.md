@@ -21,16 +21,19 @@ small companion display that mirrors the avatar's state.
 - Benchmark spike complete (2026-12-09): all 11 measures pass — `spike/RESULTS.md`, decisions D16–D20.
 - Phase 1 built (2026-12-09, D21/D22): `app/` — event bus, Claude Code http hooks, MCP server, console display.
   Verified in Brett's VS Code session (speak → console, states per tool call).
-- **Phase 2 built (2026-12-09, D23): sprite avatar window** (`synth assets`, `synth window`, Look state machine),
-  18 tests. `app/README.md` has the commands.
-- **Next step: phase 3, voice out** — Kokoro streaming TTS in a core process consuming `say` → `speech` /
-  `mouth` events; the window's mouth and captions already listen for them. Plan first, agree with Brett, then build.
+- Phase 2 built (2026-12-09, D23): sprite avatar window (`synth assets`, `synth window`, Look state machine). Brett happy.
+- **Phase 3 built (2026-12-09, D24): voice out** — `synth voice` (Kokoro on CUDA, sounddevice, `speech`/`mouth`
+  events, summaries spoken). 23 tests. `app/README.md` has the commands.
+- **Next step: phase 4, call mode** — push-to-talk → Whisper → Agent SDK → voice, transcript panel
+  (`docs/01-design-spec.md` §3.2). Plan first, agree with Brett, then build.
 
-## Pick up here (2026-12-09, phase 2 done)
+## Pick up here (2026-12-09, phase 3 done)
 
-- Brett: `app\.venv\Scripts\synth window` (Esc quit, T always-on-top, B border, drag to move) beside a Claude Code
-  session; judge the look. `synth send emotion happy --ttl 3000`, `synth send state error --ttl 2000`,
-  `synth render --state thinking --out t.png` for stills. MCP server already approved on this machine.
+- Run three terminals: `synth window`, `synth voice`, `synth console` (all `app\.venv\Scripts\synth`); then
+  `synth say "Hello Brett" --emotion happy` or ask Claude to speak. Stop summaries are spoken by default
+  (`speak_summaries` in `~/.synth/voice.json`); `synth send mute true` silences everything.
+- Voice deps: `cd app && uv sync --group voice` (stop any running `synth` first, the launcher is replaced).
+  Models in `app/models/kokoro/` (gitignored; copied from `spike/03_kokoro/models/`).
 - `SessionStart` hook not yet seen: start the console *before* opening a new chat and check.
 - The hooks in `.claude/settings.json` post to the bus on every tool call; silent when the bus is down.
 - Build-phase notes carried over from the spike: idle loop while listening (GPU contention), envelope off the
@@ -49,7 +52,7 @@ Spike history (all done; test 6 headline: turn 1.87 s median / 2.20 s max, VRAM 
 6. ~~Test 5 mouth sync~~ done 2026-12-09: **D2** (template jaw/lip shapes + envelope, D19), on time, 33–34 ms/frame.
 7. ~~Test 6 all together~~ done 2026-12-09: headline above; `spike/06_together/` (3 workers + orchestrator), RESULTS §6.
 
-Environment notes: the app venv is `app/.venv` (`cd app && uv sync`; `synth` entry point). uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test
+Environment notes: the app venv is `app/.venv` (`cd app && uv sync --group voice`; `synth` entry point). uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test
 folder, gitignored). Set `UV_SYSTEM_CERTS=1` for uv and use `truststore.inject_into_ssl()` for Python
 downloads (AVG HTTPS scanning). Bash-tool `python` is the system 3.13 — use each test's `.venv`.
 

@@ -20,6 +20,11 @@ def main(argv: list[str] | None = None) -> None:
     w.add_argument("--top", dest="top", action="store_true", default=None, help="always on top (remembered)")
     w.add_argument("--no-top", dest="top", action="store_false")
     w.add_argument("--windowed", action="store_true", help="with a title bar (remembered)")
+    v = sub.add_parser("voice", help="voice process: Kokoro on GPU, speaks `say` requests from the bus (phase 3)")
+    v.add_argument("--test", metavar="LINE", help="speak one line locally without the bus and exit")
+    sy = sub.add_parser("say", help="publish a say request for the voice process, e.g. `synth say \"Hello Brett\"`")
+    sy.add_argument("text")
+    sy.add_argument("--emotion", choices=("neutral", "happy", "puzzled", "concerned"))
     r = sub.add_parser("render", help="headless still of one state, e.g. `synth render --state thinking --out t.png`")
     r.add_argument("--state", default="idle")
     r.add_argument("--emotion", default="neutral")
@@ -54,6 +59,19 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "window":
         from .window import run
         run(top=a.top, borderless=None if not a.windowed else False)
+    elif a.cmd == "voice":
+        from .voice import run as voice_run
+        voice_run(a.test)
+    elif a.cmd == "say":
+        import uuid
+        from .bus import ensure_running, post
+        from .events import make
+        if not ensure_running():
+            sys.exit("bus not running and could not be started")
+        ev = make("say", "cli", text=a.text, utt_id=f"c{uuid.uuid4().hex[:8]}")
+        if a.emotion:
+            ev["emotion"] = a.emotion
+        print(post("/event", ev))
     elif a.cmd == "render":
         import time
         from pathlib import Path

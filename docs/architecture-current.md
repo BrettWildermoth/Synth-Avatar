@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-09, D23 — spike complete, **phases 1–2 built** (event bus, hooks, MCP server, console, sprite window)
+**As of:** 2026-12-09, D24 — spike complete, **phases 1–3 built** (event bus, hooks, MCP server, console, sprite window, voice)
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08 — and an audio-driven mouth (D19), on an RTX 4070 Laptop GPU (8 GB), Windows. Test 6 ran all of it together: STT, TTS and the avatar loop as three worker
@@ -21,7 +21,12 @@ layer = base − piping_off, nine face sprites composited with feathered diff ma
 `manifest.json`). `synth window` (pygame-ce, 480×800, borderless, always-on-top, 30 fps, ~8 ms per frame) draws
 plate → face sprite → tinted glow → caption from the bus snapshot via the Look state machine (`synth/look.py`):
 idle pulse + blinks, listening bright, thinking/working chase, speaking mouth from `mouth` levels, moods tint the
-piping, error red, sleeping dim; `say` / `summary` / `caption` appear as captions. 18 tests. No audio yet.
+piping, error red, sleeping dim; `say` / `summary` / `caption` appear as captions.
+
+**App, phase 3:** `synth voice` — Kokoro-82M on CUDA (TF32 off, `af_jessica`, 2.3 s load) in its own process, fed by
+`say` events: sentence chunks (first clause early), sounddevice playback whose callback is the clock, `speech start/end`
+and `mouth` levels at 30 Hz from the D19 envelope, emotion published for the duration, mute honoured, Stop summaries
+spoken unless Claude spoke (D24). The MCP `speak` tool now ends in audio and a moving mouth. 23 tests.
 
 ## Pipeline (swimlanes: layer × stage)
 
@@ -61,8 +66,8 @@ piping, error red, sleeping dim; `say` / `summary` / `caption` appear as caption
   sentence is synthesised. App: pre-rendered idle loop while listening/thinking; envelope computed off the render thread.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
-- Sprite window: Brett to judge the look (chase speed, mood tints, caption box) with real Claude Code traffic.
+- Voice: Brett to judge speech timing against the sprite mouth and the summary-speaking default in real sessions.
 
 ## Designed, not built yet
 
-Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Kokoro TTS (spike 0.2 s alone, 0.4 s in test 6; GPU) · LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO).
+Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Call mode: push-to-talk → Whisper → Agent SDK → TTS, transcript panel (phase 4) · LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO).

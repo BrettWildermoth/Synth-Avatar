@@ -1,11 +1,12 @@
 # Project Synth — the app (`synth` package)
 
-Phases 1–2 (2026-12-09): event bus, Claude Code hooks, MCP server, console display, sprite avatar window.
+Phases 1–3 (2026-12-09): event bus, Claude Code hooks, MCP server, console display, sprite avatar window, voice out.
 See `docs/01-design-spec.md`.
 
 ```
 cd app
-set UV_SYSTEM_CERTS=1 && uv sync          # Python 3.11 venv in app/.venv (AVG re-signs TLS, hence the flag)
+set UV_SYSTEM_CERTS=1 && uv sync --group voice   # Python 3.11 venv in app/.venv (AVG re-signs TLS, hence the flag)
+copy ..\spike\03_kokoro\models\kokoro-v1.0.onnx models\kokoro\   # + voices-v1.0.bin (gitignored)
 .venv\Scripts\synth console               # a display: prints every event; reconnects if the bus is away
 .venv\Scripts\synth send state thinking   # publish one event from a shell (starts the bus if needed)
 .venv\Scripts\synth send say "Hello"      # what the MCP speak tool publishes
@@ -13,7 +14,10 @@ set UV_SYSTEM_CERTS=1 && uv sync          # Python 3.11 venv in app/.venv (AVG r
 .venv\Scripts\synth assets                # build assets/build/ from assets/source/gemini (once, ~1 s)
 .venv\Scripts\synth window                # sprite avatar window: Esc quit · T always-on-top · B border · drag
 .venv\Scripts\synth render --state thinking --mouth 0.8 --caption "Hi" --out t.png   # headless still
-.venv\Scripts\python -m pytest -q         # 18 tests, no GPU
+.venv\Scripts\synth voice                 # voice process: Kokoro on GPU, speaks say requests, mouth events
+.venv\Scripts\synth voice --test "Hi"    # speak one line locally, no bus
+.venv\Scripts\synth say "Hello Brett" --emotion happy
+.venv\Scripts\python -m pytest -q         # 23 tests, no GPU
 ```
 
 | Piece | Where | Notes |
@@ -25,6 +29,7 @@ set UV_SYSTEM_CERTS=1 && uv sync          # Python 3.11 venv in app/.venv (AVG r
 | Console | `synth/console.py` | one line per event, piping colour hint per state |
 | Assets | `synth/assets.py`, `synth assets` | framing B crop → plate (piping off), glow (base − piping_off), face sprites with feathered diff masks, `manifest.json` in `assets/build/` (gitignored) |
 | Look | `synth/look.py` | pure state machine: snapshot + time → face, glow colour/gain/chase, caption. Mouth thresholds 0.15 / 0.45, blinks every 3–5 s |
+| Voice | `synth/voice.py`, `synth voice` | own process; Kokoro on CUDA (TF32 off, `af_jessica`); `say` → sentence chunks (first clause early) → sounddevice queue; the callback is the clock for `mouth` at 30 Hz; `speech start/end`; mute; summaries spoken unless Claude spoke (D24); `~/.synth/voice.json` |
 | Window | `synth/window.py`, `synth window` | pygame-ce 480×800, 30 fps; plate → face → tinted glow (additive) → caption; bus client thread with reconnect; position/top/border remembered in `~/.synth/window.json` |
 
-Phases 3+ add Kokoro voice (`say` → `speech`/`mouth` events), call mode, LivePortrait, board bridge.
+Phases 4+ add call mode (push-to-talk → Whisper → Agent SDK → voice, transcript panel), LivePortrait, board bridge.

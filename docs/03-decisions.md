@@ -19,6 +19,7 @@
 | D13 | Board is **rev B-02** → OTM8009A panel; **portrait 480×800** set at panel init | Confirmed by Brett |
 | D14 | **Spike first**, then design review, then build | Brett plans before code |
 | D15 | The avatar is called **Synth** (2026-12-08) | Brett's choice. Used in the call-mode persona; check Whisper transcribes it reliably; candidate wake word for always-listening |
+| D24 | **Voice out = `synth voice` process** (2026-12-09): Kokoro deps as a `voice` dependency group of the one app venv (the CPU `onnxruntime` that kokoro-onnx requires is overridden out, it overwrites the GPU build); sounddevice playback, default output device; **Stop summaries spoken by default** unless Claude `speak`s in that turn (closes O5); config in `~/.synth/voice.json` | Brett: all three as proposed. One venv, one lockfile; GPU workers stay separate processes so their CUDA DLL sets never meet (test 6 lesson). First-clause rule from spike 3 |
 | D23 | **Sprite window on pygame-ce** (2026-12-09): borderless 480×800, always-on-top toggle, 30 fps; the Look state machine is pure Python (testable); captions at the bottom; background stays the city (O3 → keep); mouth from level thresholds 0.15 / 0.45 with ah/oo alternating | Brett's choice over Qt: simplest frame loop and it blits numpy frames, which the LivePortrait window (phase 5) needs. Transcript panel (phase 4) will be a second window or the terminal |
 | D22 | **Claude Code hooks are `http` hooks** posting straight to the bus (2026-12-09); `speak` publishes a `say` request and returns at once | No process per hook: a Python CLI measured 70–180 ms, curl.exe 22 ms, and Pre+PostToolUse fire on every tool call. Verified headless: states, tool names, Stop summary, session end all arrive; silent when the bus is down |
 | D21 | **The event bus is its own detached process** (`synth bus`, ws 8765 + http 8766), spawned on demand by the MCP server / CLI, not hosted in the core or the MCP server (2026-12-09) | Each VS Code session spawns an MCP server; a bus hosted there dies with the session. One port owner, one snapshot; the core joins as a client in phase 4 |
@@ -40,5 +41,4 @@
 - ~~O2: Fast model vs default model for chat~~ → D20, Haiku low effort for chat; Opus on request.
 - ~~O3: Background on the PC window~~ → keep the city as-is (D23); captions sit in a translucent box.
 - O4: Generate the missing optional assets (mouth "ee", empty background plate) when Gemini quota allows.
-- O5: Whether the Stop hook should speak a summary by default or only when muted is off and nothing was spoken.
-  (Phase 1 publishes `summary` on every Stop; the core decides in phase 3.)
+- ~~O5: Whether the Stop hook should speak a summary by default~~ → D24: spoken by default when not muted and Claude did not `speak` that turn (`speak_summaries` in `~/.synth/voice.json`).

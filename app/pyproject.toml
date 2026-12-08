@@ -17,6 +17,7 @@ synth = "synth.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+voice = ["kokoro-onnx>=0.6.1", "onnxruntime-gpu[cuda,cudnn]>=1.32", "sounddevice>=0.5"]
 
 [build-system]
 requires = ["hatchling"]
@@ -27,4 +28,9 @@ packages = ["synth"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+
+[tool.uv]
+# kokoro-onnx requires the CPU onnxruntime, which overwrites onnxruntime-gpu in the same package dir: never install it
+override-dependencies = ["onnxruntime ; sys_platform == 'never'"]
