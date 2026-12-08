@@ -1,0 +1,182 @@
+"""Swimlane diagram of the current Project Synth implementation (spike 1b + 4).
+
+Run: python tools/diagrams/swim_current.py  -> docs/diagrams/avatar-architecture-current.{png,svg}
+Needs matplotlib, numpy, Pillow. Update the text when the implementation changes.
+"""
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle, Circle
+
+W, H = 100, 64
+fig = plt.figure(figsize=(20, 12.8), dpi=110)
+ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis("off")
+
+from pathlib import Path
+REPO = Path(__file__).resolve().parents[2]
+HEADSHOT = REPO / "assets" / "source" / "gemini" / "happy.jpg"
+if not HEADSHOT.exists():
+    HEADSHOT = Path("/mnt/user-data/uploads/18c47f8d-image.jpg")
+OUT = REPO / "docs" / "diagrams" if (REPO / "docs").exists() else Path(".")
+OUT.mkdir(parents=True, exist_ok=True)
+INK = "#1d2230"; MUTED = "#5b6475"; YEL = "#f2b705"
+lanes = [  # name, sub, fill, box colour
+    ("Files on disk", "repo + checkpoints", "#f4f6f9", "#dfe5ee"),
+    ("Offline build", "build_engine.py", "#f6f3fa", "#e3d9f2"),
+    ("CPU · Python 3.11", "uv venv per test", "#f2f7fc", "#d6e6f7"),
+    ("GPU · PyTorch 2.3", "cu121 · fp16", "#fdf6ef", "#f8dcc0"),
+    ("GPU · TensorRT 11.5", "fp16 engine", "#f1f8f3", "#cde9d5"),
+    ("Measurement", "spike/common/bench.py", "#f3f7f7", "#d3e6e6"),
+]
+LH = 6.6; TOP = 52.5; LX0, LX1 = 1, 99; LABW = 12.5
+lane_y = {}
+for i, (n, s, fill, _) in enumerate(lanes):
+    y0 = TOP - (i + 1) * LH
+    lane_y[i] = y0 + LH / 2
+    ax.add_patch(Rectangle((LX0, y0), LX1 - LX0, LH, fc=fill, ec="#d0d5dd", lw=0.8))
+    ax.add_patch(Rectangle((LX0, y0), LABW, LH, fc="white", ec="#d0d5dd", lw=0.8))
+    ax.text(LX0 + 0.8, y0 + LH / 2 + 0.9, n, fontsize=12.5, weight="bold", color=INK, va="center")
+    ax.text(LX0 + 0.8, y0 + LH / 2 - 1.2, s, fontsize=10, color=MUTED, va="center")
+
+cols = {"A": 21.5, "B": 35.5, "C": 49.5, "D": 63.5, "E": 77.5, "F": 91.0}
+heads = {"A": "Build once (offline)", "B": "Source prep (once, 1.1 s)", "C": "Drive (per frame)",
+         "D": "Render (per frame)", "E": "Compose (per frame)", "F": "Output"}
+for k, x in cols.items():
+    ax.text(x, TOP + 1.1, heads[k], ha="center", fontsize=11.5, weight="bold", color=INK)
+BW, BH = 12.4, 5.2
+
+def box(col, lane, title, body="", dot=None, dashed=False, fc=None):
+    x, y = cols[col], lane_y[lane]
+    c = fc or lanes[lane][3]
+    p = FancyBboxPatch((x - BW / 2, y - BH / 2), BW, BH, boxstyle="round,pad=0,rounding_size=0.6",
+                       fc=c, ec="#8a93a3" if not dashed else MUTED, lw=1.1, ls="--" if dashed else "-")
+    ax.add_patch(p)
+    ax.text(x, y + (1.0 if body else 0), title, ha="center", va="center", fontsize=10.5, weight="bold", color=INK)
+    if body:
+        ax.text(x, y - 1.1, body, ha="center", va="center", fontsize=9, color="#333a48", linespacing=1.25)
+    if dot:
+        ax.add_patch(Circle((x + BW / 2 - 0.7, y + BH / 2 - 0.7), 0.45, fc=YEL, ec="#9a7500", lw=0.8, zorder=5))
+    return x, y
+
+def arrow(p0, p1, label=None, lx=0, ly=0, style="-", rad=0.0, color="#3b4252"):
+    a = FancyArrowPatch(p0, p1, arrowstyle="-|>", mutation_scale=16, lw=1.6, color=color, ls=style,
+                        connectionstyle=f"arc3,rad={rad}", zorder=4)
+    ax.add_patch(a)
+    if label:
+        ax.text((p0[0] + p1[0]) / 2 + lx, (p0[1] + p1[1]) / 2 + ly, label, fontsize=9, color=MUTED,
+                ha="center", va="center", style="italic", zorder=6,
+                bbox=dict(fc="white", ec="none", alpha=0.9, pad=0.6))
+
+def path(pts, label=None, lpos=None):
+    xs, ys = zip(*pts)
+    ax.plot(xs[:-1] + (xs[-1],), ys, color="#3b4252", lw=1.6, zorder=4)
+    arrow(pts[-2], pts[-1])
+    if label:
+        ax.text(*lpos, label, fontsize=9, color=MUTED, ha="center", va="center", style="italic", zorder=6,
+                bbox=dict(fc="white", ec="none", alpha=0.9, pad=0.6))
+
+# Files lane (0)
+box("A", 0, "warping_spade.onnx", "stock LivePortrait ONNX")
+box("B", 0, "source_b_480x800.png", "framing B crop of base.jpg")
+box("C", 0, "motion templates (.pkl)", "d0 · talking · shake_face", dot=True)
+box("F", 0, "clips/*.mp4", "results/*.json · gpu_*.csv")
+# Build lane (1)
+box("A", 1, "ONNX → fp16 → engine", "GridSample kept fp32 · 28 s\nwarping_spade_fp16.trt")
+# CPU lane (2)
+box("B", 2, "Face detect + crop", "InsightFace · onnxruntime (CPU)")
+box("C", 2, "Driver generator", "template ping-pong, or\nsynthetic blink + lip-open")
+box("F", 2, "d2h → uint8 frame", "0.4 ms · imageio MP4 writer")
+# PyTorch lane (3)
+box("B", 3, "Source features", "appearance f_s · keypoints x_s\npaste-back mask")
+box("C", 3, "Motion + stitching MLP", "keypoints x_d · 1.3 ms")
+box("E", 3, "GPU paste-back", "grid_sample + mask blend\n0.4 ms → 480×800")
+# TRT lane (4)
+box("D", 4, "Warping + SPADE engine", "fp16 · 32–35 ms → 512² crop\n5 min sustained: 28.6 fps")
+# Measurement lane (5)
+box("A", 5, "Shared harness", "stdlib · used by every test")
+box("C", 5, "Per-stage timers", "perf_counter + cuda sync")
+box("D", 5, "Fidelity check", "PSNR vs PyTorch: 54–56 dB")
+box("E", 5, "GpuLogger", "nvidia-smi → CSV (clock, W, °C)")
+box("F", 5, "Stats → JSON", "median / p90 → RESULTS.md")
+
+h = BH / 2
+# flows
+arrow((cols["A"], lane_y[0] - h), (cols["A"], lane_y[1] + h))
+path([(cols["A"], lane_y[1] - h), (cols["A"], lane_y[4]), (cols["D"] - BW / 2, lane_y[4])],
+     ".trt engine (GPU-specific)", (cols["B"] + 1, lane_y[4] + 1.1))
+arrow((cols["B"], lane_y[0] - h), (cols["B"], lane_y[2] + h), "image", ly=0)
+arrow((cols["B"], lane_y[2] - h), (cols["B"], lane_y[3] + h), "256² crop", lx=3.2)
+arrow((cols["C"], lane_y[0] - h), (cols["C"], lane_y[2] + h), "motion")
+arrow((cols["C"], lane_y[2] - h), (cols["C"], lane_y[3] + h), "targets", lx=2.8)
+arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
+arrow((cols["C"] + BW / 2, lane_y[3] - 1.2), (cols["D"] - BW / 2 + 1.5, lane_y[4] + h), "f_s, x_s, x_d", lx=1.8, ly=0.9)
+arrow((cols["D"] + BW / 2 - 1.5, lane_y[4] + h), (cols["E"] - BW / 2, lane_y[3] - 1.2), "512² crop", lx=-1.8, ly=0.9)
+arrow((cols["E"] + BW / 2, lane_y[3] + 1.2), (cols["F"] - BW / 2 + 1.0, lane_y[2] - h), "480×800 frame", lx=-3.6, ly=1.0)
+arrow((cols["F"], lane_y[2] + h), (cols["F"], lane_y[0] - h), "25 fps MP4")
+# measurement wraps everything
+ax.text(cols["B"], lane_y[5], "wraps every stage  ⟶", ha="center", va="center", fontsize=10, color=MUTED, style="italic")
+
+# Header banner
+import numpy as np
+from PIL import Image
+BY0 = 54.9
+grad = np.linspace(0, 1, 256)[None, :, None]
+c0 = np.array([0.055, 0.075, 0.14]); c1 = np.array([0.16, 0.10, 0.27])
+ax.imshow(c0 * (1 - grad) + c1 * grad, extent=(0, W, BY0, H), aspect="auto", zorder=0)
+for lw, a in [(7, 0.08), (4, 0.18), (1.6, 0.9)]:  # neon underline
+    ax.plot([0, W], [BY0, BY0], color="#37d5ff", lw=lw, alpha=a, solid_capstyle="butt", zorder=1)
+# headshot (smiling variant), circular with neon ring
+hs = Image.open(HEADSHOT).convert("RGB").crop((300, 75, 580, 355)).resize((400, 400), Image.LANCZOS)
+hs = np.asarray(hs).astype(float) / 255
+yy, xx = np.mgrid[0:400, 0:400]; m = ((xx - 199.5) ** 2 + (yy - 199.5) ** 2) <= 199.5 ** 2
+rgba = np.dstack([hs, m.astype(float)])
+cx, cy, r = 6.2, BY0 + (H - BY0) / 2, 3.9
+ax.imshow(rgba, extent=(cx - r, cx + r, cy - r, cy + r), zorder=3, interpolation="lanczos")
+for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
+    ax.add_patch(Circle((cx, cy), r, fc="none", ec="#37d5ff", lw=lw, alpha=a, zorder=4))
+tx = 11.6
+t_title = ax.text(tx, 61.4, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
+bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
+ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike 1b + 4", fontsize=15, color="#b9c6e4", va="center")
+ax.text(tx, 58.4, "LivePortrait animating the Gemini base image at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
+ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit 17f7994 · 2026-12-08", fontsize=10.5, color="#9aa8c7", va="center")
+# frame budget bar
+bx, by, bw, bh = 61, 57.6, 37, 1.9
+ax.text(bx, by + bh + 1.2, "Per-frame budget at 25 fps = 40 ms", fontsize=10.5, color="#dfe6f5", va="center")
+ax.text(bx + bw, by + bh + 1.2, "34–37 ms  ·  27–29 fps  ✓", fontsize=11.5, color="#7ef0a6", va="center", ha="right", weight="bold")
+segs = [(1.3, "#f8dcc0"), (33.5, "#9fd3ae"), (0.4, "#f8dcc0"), (0.4, "#d6e6f7")]
+s_ = bw / 40.0; x = bx
+for ms, c in segs:
+    ax.add_patch(Rectangle((x, by), ms * s_, bh, fc=c, ec="#2a3350", lw=0.6, zorder=3)); x += ms * s_
+ax.add_patch(Rectangle((x, by), bx + bw - x, bh, fc="none", ec="#9aa8c7", lw=0.8, hatch="//", zorder=3))
+ax.text(bx + 1.3 * s_ + 33.5 * s_ / 2, by + bh / 2, "TensorRT warp + SPADE  32–35 ms", ha="center", va="center", fontsize=9.5, color=INK, zorder=4)
+ax.text(bx + 0.1, by - 0.95, "motion 1.3 · paste 0.4 · d2h 0.4 ms · p90 ≤ 38 ms", fontsize=9, color="#9aa8c7", va="center")
+ax.text(bx + bw, by - 0.95, "headroom ~3–6 ms", fontsize=9, color="#9aa8c7", va="center", ha="right")
+
+# Not built yet strip
+ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
+ax.text(17.5, 10.9, "(design spec phases 1–7; spike tests 2–6 measure the voice and Claude parts next)",
+        fontsize=10, color=MUTED, va="center")
+todo = [("Mic + VAD", "push-to-talk"), ("Whisper STT", "faster-whisper"), ("Agent SDK session", "spike: 0.95 s (Haiku)"),
+        ("Kokoro TTS", "sentence streaming"), ("Event bus", "local WebSocket"), ("MCP server + hooks", "Claude Code"),
+        ("Avatar window", "live renderer"), ("Board bridge", "STM32F469I-DISCO")]
+n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
+for i, (t, b) in enumerate(todo):
+    cx = gx0 + gw * (i + 0.5)
+    ax.add_patch(FancyBboxPatch((cx - gw / 2 + 0.5, 3.6), gw - 1.0, 5.2, boxstyle="round,pad=0,rounding_size=0.6",
+                                fc="white", ec=MUTED, lw=1.1, ls="--"))
+    ax.text(cx, 7.0, t, ha="center", va="center", fontsize=10.5, weight="bold", color=MUTED)
+    ax.text(cx, 5.1, b, ha="center", va="center", fontsize=9, color=MUTED)
+
+# Legend + footer
+ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
+ax.text(3.0, 1.6, "pending check: hair crown stretches under head pose (talking / shake templates)", fontsize=9.8, color=INK, va="center")
+ax.add_patch(FancyBboxPatch((44, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
+ax.text(47.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
+ax.add_patch(FancyBboxPatch((61, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
+ax.text(64.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
+ax.text(98.5, 10.9, "VRAM +1.9 GB (peak 3.5 GB of 8) · 5 min: no throttling, 110 W, 88 °C · PyTorch-only: 12 fps · spike/RESULTS.md",
+        fontsize=9.5, color=MUTED, va="center", ha="right")
+
+fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")
+fig.savefig(OUT / "avatar-architecture-current.svg", facecolor="white")

@@ -21,7 +21,7 @@ Fill in per `docs/02-spike-plan.md`.
 | Total VRAM, all loaded | ≤ 6 GB | | |
 | LivePortrait fps, 5 min sustained | ≥ 20 fps | **28.6 fps** median, p90 36.8 ms, max 49.3 ms (8500 frames) | ✅ no throttling: SM 2295→2280 MHz, 110 W, 76→85 °C (max 88) |
 | Agent SDK session start-up | report | **1.9–2.0 s** (`connect()`, spawns CLI) | once per call; hide behind push-to-talk |
-| Visual quality | Brett happy | | |
+| Visual quality | Brett happy | TensorRT clips preferred; **hair crown stretches** when talking (both paths) | ⚠️ fix to test — see 1c |
 | Mouth sync | looks like talking | | |
 
 ## Observations
@@ -67,7 +67,16 @@ for the engine and does paste-back on the GPU). Results in `01b_fasterlp/results
 - Sustained 5 min (2026-12-08, AC, Turbo): 35.0 ms median, no clock drop. But the GPU sits at ~90 % util and
   ~110 W the whole time → fans loud, and little headroom for Whisper/Kokoro on the same GPU (test 6 will say).
   Supports the design's idea: pre-rendered idle loop, live inference only while speaking / changing state.
-- Clips `01b_fasterlp/clips/trt_*.mp4` not yet reviewed by Brett.
+- Clip review (Brett, 2026-12-08): TensorRT clips "seemed better"; in both, the top of the hair stretches
+  while talking.
+
+### 1c. Hair crown stretch — diagnosis (2026-12-08)
+- Not the paste-back seam: the 512 crop is tilted and extends above the image (corners y = 22 and −37), and the
+  paste mask is ~1.0 from row 0 to 422, so the whole crown is re-rendered.
+- Scales with head pose: mean |Δ| vs source in the crown band (rows 0–140): `talking` 16.6, `shake_face` 12.2,
+  `d0` 7.4, lip/eye retarget only 5.3 (≈ re-render floor). Mouth band still moves in retarget mode (8.9).
+- Worst frame (`talking` #177): crown smeared upward and blurred, parting lost. The source has only ~10 px
+  above the hair, so pose motion makes the warp pull from outside the image.
 
 ### 4. Claude Agent SDK — call-mode latency on the Max plan — 2026-12-08
 `spike/04_agent_sdk/bench_sdk.py`, claude-agent-sdk 0.2.190 (bundled CLI). One persistent `ClaudeSDKClient`
