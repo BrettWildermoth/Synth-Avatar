@@ -19,7 +19,7 @@
 | D13 | Board is **rev B-02** → OTM8009A panel; **portrait 480×800** set at panel init | Confirmed by Brett |
 | D14 | **Spike first**, then design review, then build | Brett plans before code |
 | D15 | The avatar is called **Synth** (2026-12-08) | Brett's choice. Used in the call-mode persona; check Whisper transcribes it reliably; candidate wake word for always-listening |
-| D16 | Synth's voice is Kokoro **`af_jessica`** (2026-12-08) | Brett's pick from the 15 English female voices (`spike/03_kokoro/samples/`). Kokoro-82M v1.0 via onnxruntime; GPU (0.15 s first audio) or CPU int8 (0.6 s) decided in test 6 |
+| D16 | Synth's voice is Kokoro **`af_jessica`**, with `af_heart` as the alternate — a config setting (2026-12-08) | Brett likes both of the 15 English female voices (`spike/03_kokoro/samples/`). Kokoro-82M v1.0 via onnxruntime; GPU (0.15 s first audio) or CPU int8 (0.6 s) decided in test 6 |
 
 ## Assumed (confirm when convenient)
 

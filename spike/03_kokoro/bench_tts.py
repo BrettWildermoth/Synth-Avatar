@@ -67,10 +67,11 @@ def replies() -> list[str]:
     return out
 
 
-def make(backend: str, model: str) -> Kokoro:
+def make(backend: str, model: str, tf32: bool = True) -> Kokoro:
     if backend == "gpu":
         ort.preload_dlls()
-        prov = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "DEFAULT"}), "CPUExecutionProvider"]
+        prov = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "DEFAULT", "use_tf32": "1" if tf32 else "0"}),
+                "CPUExecutionProvider"]
     else:
         prov = ["CPUExecutionProvider"]
     sess = ort.InferenceSession(str(MODELS / model), providers=prov)
@@ -90,14 +91,15 @@ def main():
     ap.add_argument("--model", default=None)
     ap.add_argument("--voice", default="af_heart")
     ap.add_argument("--samples", action="store_true", help="also write voice-audition WAVs")
+    ap.add_argument("--no-tf32", action="store_true", help="GPU: full fp32 matmul/conv (default ORT uses TF32)")
     a = ap.parse_args()
     model = a.model or ("kokoro-v1.0-nostft.onnx" if a.backend == "gpu" else "kokoro-v1.0.onnx")
-    tag = f"{a.backend}_{Path(model).stem}"
+    tag = f"{a.backend}_{Path(model).stem}{'_notf32' if a.no_tf32 else ''}"
 
     base_mib = float(gpu_snapshot().get("memory.used", "nan").split()[0]) if gpu_snapshot() else float("nan")
     with GpuLogger(HERE / "results" / f"gpu_{tag}.csv") as g:
         t = now()
-        k = make(a.backend, model)
+        k = make(a.backend, model, tf32=not a.no_tf32)
         load_ms = (now() - t) * 1000
         for s in SAMPLES[:2] + ["Okay."]:                       # warm-up (graph + allocator), not timed
             synth(k, s, a.voice)

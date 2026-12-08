@@ -186,8 +186,23 @@ and a 5-sentence paragraph streamed sentence by sentence (next sentence synthesi
   the generator takes the phase of near-zero STFT cells (|X| ~ 1e-8), which is numerically arbitrary, so bit-identical
   output is not available on any GPU path. **Brett: listen to `samples/_ab_cpu_stock_then_gpu_patched.wav`** (3 sentences,
   stock CPU then patched GPU each) and say if the patched one sounds any different.
+- **Brett heard ringing in the patched-GPU half of the A/B** (that file used `af_heart`). Investigation, 2026-12-08 evening:
+  - Not TF32: ORT's CUDA EP defaults to TF32 for fp32 matmul/conv (`use_tf32`); off, the stock model on GPU moves from
+    13 dB / 0.086 to 21 dB / 0.043 (SNR / mean |Δ log10 spectrum|) vs stock CPU, but the patched model stays at 7.7 dB / 0.21.
+  - Not my DFT: a MatMul formulation (`fix_stft.py ... matmul`, cuBLAS) and the Conv one agree to 1e-7 with each other and
+    with a float64 DFT; the apparent 2e-3 GPU error was the GPU's *upstream* sine source differing from the CPU's.
+  - **The generator is chaotic at the 1e-7 level in its STFT input.** Graph cut at the STFT output and fed by hand:
+    stock values → 227 dB (sanity); my DFT → 7.7 dB; my DFT with the 20 % mathematically-zero cells copied from stock →
+    8.6 dB; stock with only those zero cells perturbed to (1e-7, 0) → 19 dB. Phase there is `Atan(im/re)` of rounding
+    noise (and re = 0 → NaN, so no "snap to zero" trick). Every implementation — PyTorch at training time, ORT's CPU
+    kernel, mine — is a different realisation; "matches stock CPU" is not a quality measure. Only listening is.
+  - Fallback measured: **stock model on GPU, TF32 off: TTFA 199 ms median / 488 p90, RTF 0.054**, +1.2 GB — still passes.
+  - Listening files (`samples/`, all `af_jessica`, TF32 off): `_abc_jessica_cpu_then_gpuPatchedNoTF32_then_gpuStockNoTF32.wav`
+    (3 sentences × stock CPU, patched-conv GPU, stock GPU) and `_ab2_jessica_cpu_stock_then_gpu_matmul.wav`.
+    **Decision rule:** if stock-GPU sounds clean → use it (0.2 s); if the matmul patch also sounds clean → use it (0.15 s);
+    else CPU int8 (0.6 s).
 - **Voice audition** (`samples/<voice>.wav`, 15 female en voices, 5 Synth-style sentences each; `_all_voices_intro.wav`
-  = one line per voice): **Brett picked `af_jessica`** (D16). `af_heart` was used for the timings above; the voice is
+  = one line per voice): **Brett picked `af_jessica`**, also likes `af_heart` (D16) — keep the voice a config setting. `af_heart` was used for the timings above; the voice is
   just a 256-float style vector, so timing is voice-independent.
 
 ## Recommendation

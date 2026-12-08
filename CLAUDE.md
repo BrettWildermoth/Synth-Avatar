@@ -33,7 +33,8 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
    `spike/01b_fasterlp/variants.py`). Re-timed idle: 29.7 fps. Body layer now **V9**: slow chest/bust breath, sway, no idle shoulder lifts.
 3. ~~Test 4 Agent SDK~~ done 2026-12-08: Haiku 0.95 s to first sentence; turn-2 slowness open (try warm-up turn).
 4. ~~Test 3 Kokoro~~ done 2026-12-08: GPU 0.15 s to first audio (STFT op patched to run on CUDA), CPU int8 0.6–0.7 s.
-   Voice: **`af_jessica`** (D16).
+   Voice: **`af_jessica`** (alt `af_heart`, D16). Open: patched-STFT GPU audio rang → Brett to A/B stock-GPU (0.2 s)
+   vs matmul patch (0.15 s), files in `spike/03_kokoro/samples/_ab*`; see RESULTS 3.
 5. Then: test 2 Whisper (Brett records 11 utterances) → 5 mouth sync → 6 all together.
 
 Environment notes: uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test

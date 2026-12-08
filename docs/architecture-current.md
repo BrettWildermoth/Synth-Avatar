@@ -36,7 +36,8 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
 - Shoulder lifts removed from the idle loop (Brett: too much on a fixed schedule); to be driven by speech
   (sentence starts / energy) in the app, and re-judged then.
 - Agent SDK turn-2 latency spike (2.8–4.3 s) — try a warm-up turn.
-- Kokoro: voice is `af_jessica` (D16). Brett to A/B the patched-STFT audio; GPU vs CPU decided in test 6.
+- Kokoro: voice `af_jessica` / `af_heart` (D16). Patched-STFT GPU audio rang for Brett; the model is chaotic to 1e-7 in
+  its STFT input so no implementation "matches" — Brett to listen to stock-GPU (0.2 s) vs patched (0.15 s); GPU vs CPU in test 6.
 - Spike tests 2, 5, 6: Whisper → mouth sync → everything together.
 
 ## Designed, not built yet
