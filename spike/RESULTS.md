@@ -103,4 +103,24 @@ TTFS = first `. ! ?` in the streamed text (what TTS would start on).
 - `ResultMessage.total_cost_usd`, `usage` and `duration_api_ms` are **session cumulative**, not per turn.
 - Suggests for O2: Haiku for chat; Opus when Brett asks for real work (accept ~1.7 s, maybe a spoken "one sec").
 
+### 1d. Crown-stretch fixes + body layer — 2026-12-08
+`01b_fasterlp/variants.py`, `talking` template, 250 frames, TensorRT fp16. Clips `clips/var_*.mp4`, side by side in
+`clips/variants_grid.mp4`; worst-frame strip `results/variants_worst_crown.png`.
+
+| Variant | Crop top in frame (y) | Crown (eye, worst frame) | ms/frame |
+|---|---|---|---|
+| V0 base (framing B, scale 2.3, full pose) | 22 / −37 | smeared bulge, parting lost | 32.3 |
+| V1 + 160 px background above head | 23 / −38 | still smeared | 33.0 |
+| **V2 + wider crop (scale 2.7)** | −16 / −89 | **clean, rounded**; face slightly softer | 32.7 |
+| **V3 + head pose × 0.4** | −16 / −89 | **clean, sharper, parting visible** | 32.8 |
+| V4 + body layer | −16 / −89 | as V3 | 33.6 (body 0.84) |
+
+- The wider crop is what fixes it: the crown has to sit inside the crop, not on its edge. The extra headroom alone
+  does nothing, but the wider crop needs it (the crop now starts 16–89 px above the original frame).
+- The crown-band |Δ| metric can't tell stretch from correct head motion (V0–V2 all ~18–20); judged by eye.
+- Body layer (GPU displacement after paste-back): breathing 2 px / 4.6 s, sway ±0.6° about a pivot below the
+  frame, shoulder lift 5 px (0.35 s up, 0.25 s hold, 0.5 s down) at t = 1.4 / 4.9 / 8.1 s. No tearing;
+  shoulders, piping and choker move together. In the app the lifts would fire on sentence starts or loud speech.
+- Needs Brett's eye on `variants_grid.mp4`: crown, V2 softness, body-layer amplitude.
+
 ## Recommendation

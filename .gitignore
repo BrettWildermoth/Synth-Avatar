@@ -13,3 +13,4 @@ spike/01_liveportrait/out_smoke/
 spike/01b_fasterlp/FasterLivePortrait/
 spike/01b_fasterlp/checkpoints/
 spike/**/*.trt
+spike/02_whisper/recordings/*.wav

@@ -47,11 +47,11 @@ def sync():
 
 
 class Rig:
-    def __init__(self, source: Path, fp16: bool):
+    def __init__(self, source: Path, fp16: bool, crop_scale: float = 2.3):
         import os
         os.chdir(LP)  # configs resolve weights relative to the repo
         self.inf = InferenceConfig(flag_use_half_precision=fp16)
-        self.pipe = LivePortraitPipeline(self.inf, CropConfig())
+        self.pipe = LivePortraitPipeline(self.inf, CropConfig(scale=crop_scale))
         self.w = self.pipe.live_portrait_wrapper
         self.dev = self.w.device
 
