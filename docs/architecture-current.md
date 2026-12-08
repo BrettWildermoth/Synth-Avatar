@@ -28,7 +28,7 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
 - VRAM +1.9 GB over desktop baseline (peak 3.5 GB of 8).
 - 5-min sustained: 28.6 fps median, p90 36.8 ms; no throttling (SM 2295→2280 MHz, 110 W, max 88 °C).
 - Agent SDK spike (not built into the pipeline): Haiku 5.5 0.95 s to first sentence, session start-up ~2 s.
-- Whisper spike (not built in): faster-whisper small.en int8 + glossary prompt, 0.15 s key-release → text (p90 0.20),
+- Whisper spike (not built in, D18): faster-whisper small.en int8 + glossary prompt, 0.15 s key-release → text (p90 0.20),
   WER 2 % on 11 lines, +0.5–0.7 GB; large-v3-turbo int8 0.22 s / 1.3 GB as the upgrade.
 - Kokoro TTS spike (not built in): stock graph on GPU, TF32 off (D17): 0.20 s to first audio (p90 0.49 s), RTF 0.054,
   +1.2 GB VRAM; CPU int8 0.6–0.7 s, RTF 0.2. A CUDA STFT patch (0.15 s) was rejected in a blind listening test.
@@ -39,7 +39,6 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
   (sentence starts / energy) in the app, and re-judged then.
 - Agent SDK turn-2 latency spike (2.8–4.3 s) — try a warm-up turn.
 - Kokoro GPU (1.2 GB) vs CPU int8 (0 VRAM, 0.6 s): decided in test 6 by the VRAM total.
-- Whisper model choice (small.en vs large-v3-turbo): Brett to confirm the recommendation.
 - Spike tests 5, 6: mouth sync → everything together.
 
 ## Designed, not built yet

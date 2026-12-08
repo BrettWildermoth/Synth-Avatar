@@ -179,7 +179,7 @@ WER after normalising case, punctuation, contractions, "tensor rt" and spoken di
   large-v3-turbo. Beam 5 buys nothing (same errors, +25–70 ms). The remaining 2 "errors" are *the build*→*that build* and
   *the latency*→*their latency* on all models — likely what the mic actually got.
 - Typing while talking (u11): correct on every model.
-- **Recommendation: small.en int8_float16 + glossary**, 0.15 s, 0.5–0.7 GB; keep large-v3-turbo int8 (0.22 s, 1.3 GB)
+- **Decision D18 (Brett, 2026-12-08): small.en int8_float16 + glossary**, 0.15 s, 0.5–0.7 GB; keep large-v3-turbo int8 (0.22 s, 1.3 GB)
   as the upgrade if misrecognitions show up in real use. Caveat: 11 utterances, one speaker, quiet room. In the app the
   glossary can be fed by Claude from the project context (file names, board names, people).
 - Raw results: `results/bench_whisper.json` (first pass, naive scorer), `bench_whisper_beam_prompt.json` (beam 1/5 ×
