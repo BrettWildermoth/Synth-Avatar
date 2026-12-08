@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-09, D22 — spike complete, **phase 1 built** (event bus, hooks, MCP server, console)
+**As of:** 2026-12-09, D23 — spike complete, **phases 1–2 built** (event bus, hooks, MCP server, console, sprite window)
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08 — and an audio-driven mouth (D19), on an RTX 4070 Laptop GPU (8 GB), Windows. Test 6 ran all of it together: STT, TTS and the avatar loop as three worker
@@ -14,7 +14,14 @@ processes plus an orchestrator with a live Agent SDK session, in real turns.
 validation, TTL revert), Claude Code **http hooks** → `/hook` → state / summary / notify / session events, the **MCP
 server** (`speak`, `set_state`, `show_caption`, `set_mute`, `get_status`, stdio, `.mcp.json`), a **console display**, and
 13 tests. Verified end to end with a headless Claude Code run: tool states per call, `speak` → `say` on the console,
-Stop → one-sentence summary. No audio, no window yet.
+Stop → one-sentence summary.
+
+**App, phase 2:** `synth assets` builds the sprite set from the Gemini sources (framing B crop, piping-off plate, glow
+layer = base − piping_off, nine face sprites composited with feathered diff masks, one 180×126 face rectangle,
+`manifest.json`). `synth window` (pygame-ce, 480×800, borderless, always-on-top, 30 fps, ~8 ms per frame) draws
+plate → face sprite → tinted glow → caption from the bus snapshot via the Look state machine (`synth/look.py`):
+idle pulse + blinks, listening bright, thinking/working chase, speaking mouth from `mouth` levels, moods tint the
+piping, error red, sleeping dim; `say` / `summary` / `caption` appear as captions. 18 tests. No audio yet.
 
 ## Pipeline (swimlanes: layer × stage)
 
@@ -52,10 +59,10 @@ Stop → one-sentence summary. No audio, no window yet.
   (sentence starts / energy) in the app, and re-judged then.
 - GPU contention: STT 0.15 → 0.42 s and TTS 0.20 → 0.43 s beside the 30 fps render loop; render p90 up to 62 ms while a
   sentence is synthesised. App: pre-rendered idle loop while listening/thinking; envelope computed off the render thread.
-- `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in an
-  interactive VS Code session.
-- `.mcp.json` is project-scoped: Claude Code asks for approval once per machine before the `synth` tools appear.
+- `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
+  with the console started before the session.
+- Sprite window: Brett to judge the look (chase speed, mood tints, caption box) with real Claude Code traffic.
 
 ## Designed, not built yet
 
-Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Kokoro TTS (spike 0.2 s alone, 0.4 s in test 6; GPU) · Sprite avatar window (phase 2) · LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO).
+Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Kokoro TTS (spike 0.2 s alone, 0.4 s in test 6; GPU) · LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO).

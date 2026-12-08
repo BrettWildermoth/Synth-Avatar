@@ -19,3 +19,4 @@ spike/03_kokoro/samples/
 spike/05_mouthsync/audio/*.wav
 spike/06_together/results/*.wav
 spike/**/*.log
+assets/build/

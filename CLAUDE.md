@@ -19,16 +19,19 @@ small companion display that mirrors the avatar's state.
 - Avatar art generated (Gemini) and proven: variants are pixel-aligned with the base and
   the masked face blend is seamless (see `assets/previews/`, `tools/asset_test/`).
 - Benchmark spike complete (2026-12-09): all 11 measures pass — `spike/RESULTS.md`, decisions D16–D20.
-- **Phase 1 built (2026-12-09, D21/D22): `app/` — event bus, Claude Code http hooks, MCP server, console
-  display, 13 tests.** Verified end to end with a headless Claude Code run. `app/README.md` has the commands.
-- **Next step: phase 2, the sprite avatar window** (`docs/01-design-spec.md` §3.3 fallback renderer + §3.4 states,
-  §5 asset pipeline). Plan first, agree with Brett, then build.
+- Phase 1 built (2026-12-09, D21/D22): `app/` — event bus, Claude Code http hooks, MCP server, console display.
+  Verified in Brett's VS Code session (speak → console, states per tool call).
+- **Phase 2 built (2026-12-09, D23): sprite avatar window** (`synth assets`, `synth window`, Look state machine),
+  18 tests. `app/README.md` has the commands.
+- **Next step: phase 3, voice out** — Kokoro streaming TTS in a core process consuming `say` → `speech` /
+  `mouth` events; the window's mouth and captions already listen for them. Plan first, agree with Brett, then build.
 
-## Pick up here (2026-12-09, phase 1 done)
+## Pick up here (2026-12-09, phase 2 done)
 
-- Brett: open a Claude Code session in VS Code → approve the project `.mcp.json` (`synth` server) once; run
-  `app\.venv\Scripts\synth console` in a terminal and watch states change as Claude works; ask Claude to
-  `speak` something. Check whether `SessionStart` arrives (it did not in headless runs; the other hooks did).
+- Brett: `app\.venv\Scripts\synth window` (Esc quit, T always-on-top, B border, drag to move) beside a Claude Code
+  session; judge the look. `synth send emotion happy --ttl 3000`, `synth send state error --ttl 2000`,
+  `synth render --state thinking --out t.png` for stills. MCP server already approved on this machine.
+- `SessionStart` hook not yet seen: start the console *before* opening a new chat and check.
 - The hooks in `.claude/settings.json` post to the bus on every tool call; silent when the bus is down.
 - Build-phase notes carried over from the spike: idle loop while listening (GPU contention), envelope off the
   render thread, speak the first clause early, shoulder lifts on speech, Whisper glossary from context.

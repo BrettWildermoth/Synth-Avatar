@@ -1,6 +1,7 @@
 # 01 — Design specification
 
-Status: **spike complete (2026-12-09, D20), phase 1 built** (event bus, hooks, MCP server, console display — `app/`).
+Status: **spike complete (2026-12-09, D20), phases 1–2 built** (event bus, hooks, MCP server, console display, sprite
+window — `app/`).
 Amendments from the build are marked *(built: …)*. What exists right now: `architecture-current.md`.
 
 ## 1. Goal
@@ -76,7 +77,10 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
     runs for speech and state transitions.
 - **Fallback: sprite compositor** using the proven Gemini face set (base + masked face
   rectangles + tintable piping glow). Same events, no GPU needed. This is also the art
-  path for the board.
+  path for the board. *(built, phase 2, D23: `synth window`, pygame-ce, 30 fps, ~8 ms a frame; `synth assets`
+  builds plate / glow / face sprites + manifest into `assets/build/`; the Look state machine in `synth/look.py`
+  implements the table in 3.4 — mouth from `mouth` level thresholds 0.15 / 0.45, ah/oo alternating, blinks
+  every 3–5 s, chase = brightness sweep down the glow; `say` / `summary` / `caption` show as captions.)*
 - **Piping glow = status light:** the jacket's neon piping is a separate glow layer
   (`base − piping_off`) recoloured per state.
 - Window: borderless, resizable, optional always-on-top; captions overlay optional.
@@ -161,7 +165,7 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 ## 6. Phases (after the spike)
 
 1. ~~**Event bus + hooks + MCP server**, with a console "display" that prints events.~~ Built 2026-12-09 (`app/`).
-2. **Sprite avatar window** on the PC (fallback renderer) — proves states end to end.
+2. ~~**Sprite avatar window** on the PC (fallback renderer) — proves states end to end.~~ Built 2026-12-09.
 3. **Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.
 4. **Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.
 5. **LivePortrait renderer** with motion clips + audio-driven mouth.

@@ -19,6 +19,7 @@
 | D13 | Board is **rev B-02** → OTM8009A panel; **portrait 480×800** set at panel init | Confirmed by Brett |
 | D14 | **Spike first**, then design review, then build | Brett plans before code |
 | D15 | The avatar is called **Synth** (2026-12-08) | Brett's choice. Used in the call-mode persona; check Whisper transcribes it reliably; candidate wake word for always-listening |
+| D23 | **Sprite window on pygame-ce** (2026-12-09): borderless 480×800, always-on-top toggle, 30 fps; the Look state machine is pure Python (testable); captions at the bottom; background stays the city (O3 → keep); mouth from level thresholds 0.15 / 0.45 with ah/oo alternating | Brett's choice over Qt: simplest frame loop and it blits numpy frames, which the LivePortrait window (phase 5) needs. Transcript panel (phase 4) will be a second window or the terminal |
 | D22 | **Claude Code hooks are `http` hooks** posting straight to the bus (2026-12-09); `speak` publishes a `say` request and returns at once | No process per hook: a Python CLI measured 70–180 ms, curl.exe 22 ms, and Pre+PostToolUse fire on every tool call. Verified headless: states, tool names, Stop summary, session end all arrive; silent when the bus is down |
 | D21 | **The event bus is its own detached process** (`synth bus`, ws 8765 + http 8766), spawned on demand by the MCP server / CLI, not hosted in the core or the MCP server (2026-12-09) | Each VS Code session spawns an MCP server; a bus hosted there dies with the session. One port owner, one snapshot; the core joins as a client in phase 4 |
 | D20 | **Spike complete, all 11 targets met** (2026-12-09, test 6): key release → avatar speaking 1.87 s median / 2.20 s max, 5.2 GB VRAM with everything loaded and used, avatar 28 fps during turns. Chat model is **Haiku, effort low, with a hidden warm-up turn** after connect (closes O2); Kokoro stays on the GPU (closes the D16/D17 fallback) | Nothing else gets built until Brett reviews `spike/RESULTS.md`. Opus on request for real work (~1.7 s). The warm-up turn removed spike 4's turn-2 spike (0.91–1.05 s after it) |
@@ -37,7 +38,7 @@
 
 - ~~O1: Which Kokoro voice~~ → D16, `af_jessica`.
 - ~~O2: Fast model vs default model for chat~~ → D20, Haiku low effort for chat; Opus on request.
-- O3: Background on the PC window: keep the city as-is, or darker/simplified behind captions.
+- ~~O3: Background on the PC window~~ → keep the city as-is (D23); captions sit in a translucent box.
 - O4: Generate the missing optional assets (mouth "ee", empty background plate) when Gemini quota allows.
 - O5: Whether the Stop hook should speak a summary by default or only when muted is off and nothing was spoken.
   (Phase 1 publishes `summary` on every Stop; the core decides in phase 3.)

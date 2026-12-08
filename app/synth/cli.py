@@ -15,6 +15,17 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("console", help="console display: print every event")
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
+    sub.add_parser("assets", help="build the sprite assets (assets/build/) from the Gemini sources")
+    w = sub.add_parser("window", help="sprite avatar window (phase 2)")
+    w.add_argument("--top", dest="top", action="store_true", default=None, help="always on top (remembered)")
+    w.add_argument("--no-top", dest="top", action="store_false")
+    w.add_argument("--windowed", action="store_true", help="with a title bar (remembered)")
+    r = sub.add_parser("render", help="headless still of one state, e.g. `synth render --state thinking --out t.png`")
+    r.add_argument("--state", default="idle")
+    r.add_argument("--emotion", default="neutral")
+    r.add_argument("--mouth", type=float, default=0.0)
+    r.add_argument("--caption")
+    r.add_argument("--out", required=True)
     s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking` or `synth send say \"Hi\"`")
     s.add_argument("type")
     s.add_argument("value", nargs="?")
@@ -37,6 +48,26 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "status":
         from .bus import status
         print(json.dumps(status(), indent=1))
+    elif a.cmd == "assets":
+        from .assets import main as assets_main
+        assets_main()
+    elif a.cmd == "window":
+        from .window import run
+        run(top=a.top, borderless=None if not a.windowed else False)
+    elif a.cmd == "render":
+        import time
+        from pathlib import Path
+        from .look import Look
+        from .window import render_still
+        look = Look()
+        now = time.time()
+        if a.mouth:
+            look.mouth(a.mouth, now)
+        if a.caption:
+            look.caption(a.caption, 10, now)
+        snap = {"state": a.state, "emotion": a.emotion, "speaking": "u" if a.mouth else None}
+        render_still(snap, Path(a.out), now, look)
+        print(a.out)
     elif a.cmd == "send":
         from .bus import ensure_running, post
         from .events import make
