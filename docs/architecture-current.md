@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-09, commit cd230d2 — spike 1b + 1d + 2 + 3 + 4 + 5
+**As of:** 2026-12-09, commit 606a6a7 — spike 1b + 1d + 2 + 3 + 4 + 5
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08, on an RTX 4070 Laptop GPU (8 GB), Windows. Benchmark spike only; no app yet.
@@ -30,8 +30,8 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
 - Agent SDK spike (not built into the pipeline): Haiku 5.5 0.95 s to first sentence, session start-up ~2 s.
 - Whisper spike (not built in, D18): faster-whisper small.en int8 + glossary prompt, 0.15 s key-release → text (p90 0.20),
   WER 2 % on 11 lines, +0.5–0.7 GB; large-v3-turbo int8 0.22 s / 1.3 GB as the upgrade.
-- Mouth sync spike (offline): audio RMS envelope → `retarget_lip`, +1 ms per frame (33.4–34.0 ms total with head pose,
-  blinks, lips and body layer). Clips `spike/05_mouthsync/clips/`.
+- Mouth sync spike (offline, D19): template jaw/lip shapes driven by the audio envelope + spectral centroid, lower lip
+  lifted, head nod; +1 ms per frame (33–34 ms total with pose, blinks, mouth and body layer). Clips `spike/05_mouthsync/clips/`.
 - Kokoro TTS spike (not built in): stock graph on GPU, TF32 off (D17): 0.20 s to first audio (p90 0.49 s), RTF 0.054,
   +1.2 GB VRAM; CPU int8 0.6–0.7 s, RTF 0.2. A CUDA STFT patch (0.15 s) was rejected in a blind listening test.
 
@@ -41,7 +41,6 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
   (sentence starts / energy) in the app, and re-judged then.
 - Agent SDK turn-2 latency spike (2.8–4.3 s) — try a warm-up turn.
 - Kokoro GPU (1.2 GB) vs CPU int8 (0 VRAM, 0.6 s): decided in test 6 by the VRAM total.
-- Mouth sync: Brett to judge the clips (lag → look-ahead).
 - Spike test 6: everything together (VRAM total, end-to-end turn).
 
 ## Designed, not built yet

@@ -22,7 +22,7 @@ Fill in per `docs/02-spike-plan.md`.
 | LivePortrait fps, 5 min sustained | ≥ 20 fps | **28.6 fps** median, p90 36.8 ms, max 49.3 ms (8500 frames) | ✅ no throttling: SM 2295→2280 MHz, 110 W, 76→85 °C (max 88) |
 | Agent SDK session start-up | report | **1.9–2.0 s** (`connect()`, spawns CLI) | once per call; hide behind push-to-talk |
 | Visual quality | Brett happy | TensorRT preferred; crown stretch fixed (headroom + wide crop); **V5 chosen** | ✅ Brett likes V5 (2026-12-08) |
-| Mouth sync | looks like talking | RMS envelope → retarget_lip, offline render with audio: `spike/05_mouthsync/clips/s1–s3.mp4` | 🟡 Brett to judge (lag? 40 ms look-ahead variant `s1_la40.mp4`) |
+| Mouth sync | looks like talking | template mouth shapes (jaw drop + width) driven by loudness + brightness, lower lip lifted; `spike/05_mouthsync/clips/s1–s3.mp4` | ✅ Brett: on time, D2 "looks the best" (2026-12-09) |
 
 ## Observations
 
@@ -260,7 +260,18 @@ blinks, V9 body layer, and the lips from the audio: RMS per 20 ms hop, instant a
   **33.4–34.0 ms**, unchanged within noise. The envelope itself is microseconds.
 - Real-time path for the app: the same per-frame function with `lip_at(t_playback + lookahead)`; the look-ahead is the
   only tunable. Variant with 40 ms look-ahead: `clips/s1_la40.mp4`.
-- Caveat: amplitude-only — no viseme shapes, so "mm" and "ah" look the same width; fine for a video-call feel, revisit
-  only if Brett wants more.
+- **Brett, round 1:** on time, but "lips twitching rather than talking". Cause: instant attack / 60 ms release at
+  25 fps = per-frame jumps. **B** (attack 40 ms, release 120 ms) and **C** (B + 1.5° head nod following a 300 ms-smoothed
+  envelope): C "looks the most like talking".
+- **Brett, round 2:** C "looks like she is talking through her teeth", and the lips need sideways motion. Cause:
+  `retarget_lip` only parts the lips (keypoints 19/20); the jaw never drops. Fix: **mouth shapes taken from the
+  `talking` driver template** — expression deltas on the lower-face keypoints [3, 5, 7, 17, 18, 19, 20] for its most-open
+  frame (jaw drop, teeth, tongue), narrowest and widest frames. Opening = smoothed envelope × open shape; width =
+  spectral centroid per 20 ms hop (500 Hz "oo" → narrow, 2.5 kHz "ee" → wide), level-gated, 80 ms smoothed, × 0.6.
+  **D** (gains 1.0 / 0.6) vs **E** (1.25 / 0.9): "D looks the best".
+- **Brett, round 3:** "raise the lower lip slightly to cover the lower teeth". Keypoint 19 is the lower lip (20 is the
+  upper lip — lifting it grins). `lip_cover`: kp 19 raised by 0.02 × opening (zero when closed). **D2 chosen → D19.**
+- Final per-frame cost unchanged: 33–34 ms with pose, blinks, mouth shapes, nod and body layer. Variants all in
+  `render_mouthsync.py` (`--variant`, `--grid`), grids in `clips/s2_grid_*.mp4`.
 
 ## Recommendation

@@ -200,7 +200,7 @@ def main():
     ap.add_argument("--lookahead", type=float, default=0.0, help="ms the mouth leads the audio")
     ap.add_argument("--pose", type=float, default=0.6)
     ap.add_argument("--tag", default="")
-    ap.add_argument("--variant", default="A_orig", choices=list(VARIANTS))
+    ap.add_argument("--variant", default="D2_cover02", choices=list(VARIANTS), help="D2 chosen by Brett (D19)")
     ap.add_argument("--grid", nargs="*", default=None, help="render these variants side by side (one sentence)")
     a = ap.parse_args()
     sentences = json.loads((HERE / "audio" / "sentences.json").read_text())

@@ -141,7 +141,7 @@ t_title = ax.text(tx, 61.4, "Project Synth", fontsize=26, weight="bold", color="
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
 ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike 1b + 1d + 2 + 3 + 4 + 5", fontsize=15, color="#b9c6e4", va="center")
 ax.text(tx, 58.4, "LivePortrait (wide crop + headroom) + procedural body layer at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit cd230d2 · 2026-12-09", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit 606a6a7 · 2026-12-09", fontsize=10.5, color="#9aa8c7", va="center")
 # frame budget bar
 bx, by, bw, bh = 61, 57.6, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Per-frame budget at 25 fps = 40 ms", fontsize=10.5, color="#dfe6f5", va="center")
@@ -172,7 +172,7 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: mouth-sync clips for Brett to judge · shoulder lifts → speech-driven · Kokoro GPU vs CPU: VRAM total, test 6", fontsize=9.8, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: shoulder lifts → speech-driven · Kokoro GPU vs CPU: VRAM total, test 6", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((44, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(47.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((61, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))

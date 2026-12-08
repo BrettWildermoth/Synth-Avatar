@@ -36,7 +36,7 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
    as fallback. Voice **`af_jessica`** (alt `af_heart`, D16). A CUDA-STFT patch (0.15 s) failed a blind listening test.
 5. ~~Test 2 Whisper~~ done 2026-12-08: all models ≤ 0.3 s; **small.en int8 + glossary prompt 0.15 s, WER 2 %**
    chosen (D18); large-v3-turbo int8 (0.22 s / 1.3 GB) is the upgrade. Mic gain is low (−43 dBFS).
-6. ~~Test 5 mouth sync~~ rendered 2026-12-09: `spike/05_mouthsync/clips/s1–s3.mp4` (+ `s1_la40` look-ahead). Brett to judge.
+6. ~~Test 5 mouth sync~~ done 2026-12-09: **D2** (template jaw/lip shapes + envelope, D19), on time, 33–34 ms/frame.
 7. Then: 6 all together (VRAM total, end-to-end turn per stage).
 
 Environment notes: uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test
