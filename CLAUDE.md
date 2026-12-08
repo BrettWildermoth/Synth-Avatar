@@ -1,4 +1,4 @@
-# Project Miss Synth (Avatar) — project handover for Claude Code
+# Project Synth (Avatar) — project handover for Claude Code
 
 A personal home project: give Claude a face and a voice — the avatar is called **Synth** — so talking to it feels like a
 video call rather than a chat window. A Gemini-generated character on the PC monitor
@@ -30,12 +30,31 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
 
 1. ~~5-min sustained run~~ done 2026-12-08: 28.6 fps, no throttling (110 W, 88 °C max).
 2. Brett reviews clips: `spike/01_liveportrait/clips/*.mp4` (PyTorch) and `spike/01b_fasterlp/clips/trt_*.mp4`.
-3. Then, in the agreed order: test 4 Agent SDK (Brett signs in to Claude once; check no `ANTHROPIC_*`
-   env vars) → test 2 Whisper (Brett records 10 utterances) → test 3 Kokoro (GPU and CPU) → 5 mouth sync → 6 all together.
+3. ~~Test 4 Agent SDK~~ done 2026-12-08: Haiku 0.95 s to first sentence; turn-2 slowness open (try warm-up turn).
+4. Then: test 2 Whisper (Brett records 10 utterances) → test 3 Kokoro (GPU and CPU) → 5 mouth sync → 6 all together.
 
 Environment notes: uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test
 folder, gitignored). Set `UV_SYSTEM_CERTS=1` for uv and use `truststore.inject_into_ssl()` for Python
 downloads (AVG HTTPS scanning). Bash-tool `python` is the system 3.13 — use each test's `.venv`.
+
+## Keep the architecture diagram current
+
+`docs/diagrams/avatar-architecture-current.png` (+ `.svg`) and `docs/architecture-current.md`
+describe what is **actually built**, not the plan. Update both **in the same commit** whenever:
+
+- a component is built, removed or replaced (move it out of "Designed, not built yet" into the lanes);
+- a measured timing, fps, VRAM figure, or a library/version shown in a lane changes;
+- a pending check (yellow dot) is completed, or a new one appears;
+- a milestone is reached (update the banner's stage label, commit and date).
+
+How:
+
+1. Edit `tools/diagrams/swim_current.py`: lanes, `box(...)` calls, arrows, banner numbers,
+   frame-budget bar, not-built strip, pending dots. Max 7 columns; add a lane rather than crowding one.
+2. Run `python tools/diagrams/swim_current.py` (matplotlib, numpy, Pillow) — writes PNG + SVG to `docs/diagrams/`.
+3. Open the PNG and check for overlapping or clipped labels before committing.
+4. Mirror the change in `docs/architecture-current.md` (table, numbers, pending, not built).
+5. Tell Brett the diagram changed, so the copy in the claude.ai project "Project Synth" gets refreshed.
 
 ## Read in this order
 
@@ -43,6 +62,7 @@ downloads (AVG HTTPS scanning). Bash-tool `python` is the system 3.13 — use ea
 2. `docs/02-spike-plan.md` — what to measure first, and pass criteria
 3. `docs/03-decisions.md` — what is decided, why, and what is still open
 4. `docs/04-board-firmware.md` — STM32F469I-DISCO (rev B-02) firmware plan
+5. `docs/architecture-current.md` + `docs/diagrams/avatar-architecture-current.png` — what is actually built now
 
 ## Environment
 

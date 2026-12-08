@@ -1,0 +1,1063 @@
+{
+  "timestamp": "2026-12-08T18:22:45",
+  "environment": {
+    "python": "3.11.18",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU, 617.14, 8188 MiB, [N/A]",
+    "packages": [
+      "PyJWT==2.15.1",
+      "annotated-types==0.8.0",
+      "anyio==4.16.0",
+      "attrs==26.1.0",
+      "cffi==2.1.1",
+      "claude-agent-sdk==0.2.190",
+      "click==8.5.1",
+      "cryptography==51.0.1",
+      "h11==0.16.0",
+      "httpcore2==2.18.1",
+      "httpx2==2.18.1",
+      "idna==3.21",
+      "jsonschema-specifications==2025.9.1",
+      "jsonschema==4.26.0",
+      "mcp-types==2.3.0",
+      "mcp==2.3.0",
+      "opentelemetry-api==1.46.1",
+      "pycparser==3.12",
+      "pydantic==2.14.4",
+      "pydantic_core==2.50.5",
+      "python-multipart==0.0.34",
+      "pywin32==312",
+      "referencing==0.37.0",
+      "rpds-py==2026.9.1",
+      "sniffio==1.3.1",
+      "sse-starlette==3.7.1",
+      "starlette==1.10.0",
+      "truststore==0.10.5",
+      "typing-inspection==0.4.5",
+      "typing_extensions==4.16.0",
+      "uvicorn==0.56.0"
+    ]
+  },
+  "gpu_at_save": {
+    "memory.used": "1212",
+    "memory.total": "8188",
+    "utilization.gpu": "4",
+    "temperature.gpu": "49",
+    "power.draw": "1.52",
+    "clocks.sm": "210",
+    "clocks.mem": "405",
+    "pstate": "P8",
+    "clocks_throttle_reasons.active": "0x0000000000000001"
+  },
+  "results": {
+    "haiku-low": {
+      "config": {
+        "model": "haiku",
+        "effort": "low"
+      },
+      "init": {
+        "model": "claude-haiku-5-5",
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.337",
+        "tools": []
+      },
+      "connect_ms": 1909.9206000100821,
+      "ttft": {
+        "n": 10,
+        "median": 836.0744999954477,
+        "p90": 1291.954700020142,
+        "min": 748.9665999892168,
+        "max": 3670.3961999737658,
+        "mean": 1186.8444499908946
+      },
+      "ttfs": {
+        "n": 10,
+        "median": 949.2370499938261,
+        "p90": 1346.0248000337742,
+        "min": 805.6947999866679,
+        "max": 3744.1935999668203,
+        "mean": 1296.4405799924862
+      },
+      "end": {
+        "n": 10,
+        "median": 1467.1789499989245,
+        "p90": 1617.127100005746,
+        "min": 838.9692999771796,
+        "max": 3883.966199995484,
+        "mean": 1617.96875
+      },
+      "ttfs_after_first": {
+        "n": 9,
+        "median": 944.2440000129864,
+        "p90": 1291.6362999822013,
+        "min": 805.6947999866679,
+        "max": 3744.1935999668203,
+        "mean": 1290.9312222101207
+      },
+      "first_turn_ttfs_ms": 1346.0248000337742,
+      "turns": [
+        {
+          "prompt": "Hey Synth, can you hear me okay?",
+          "reply": "Yes, Brett, I can hear you loud and clear. What do you need?",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 1291.954700020142,
+          "ttfs_ms": 1346.0248000337742,
+          "end_ms": 1422.899500001222,
+          "api_ms": 2539,
+          "out_tokens": 26,
+          "cost_usd": 0.00014670999999999998,
+          "is_error": false
+        },
+        {
+          "prompt": "How's your day going?",
+          "reply": "Pretty good, thanks for asking, Brett. Ready when you are. What can I help you with?",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 3670.3961999737658,
+          "ttfs_ms": 3744.1935999668203,
+          "end_ms": 3883.966199995484,
+          "api_ms": 4701,
+          "out_tokens": 33,
+          "cost_usd": 0.00152579,
+          "is_error": false
+        },
+        {
+          "prompt": "What's a good name for a debug LED that blinks when the watchdog is about to bite?",
+          "reply": "How about \"pre-bite\" or \"watchdog warning\" LED? If you want something shorter, \"wdt-warn\" works well in firmware code, and it reads clearly on a schematic.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 1206.7001999821514,
+          "ttfs_ms": 1291.6362999822013,
+          "end_ms": 1511.4583999966271,
+          "api_ms": 6186,
+          "out_tokens": 60,
+          "cost_usd": 0.00280732,
+          "is_error": false
+        },
+        {
+          "prompt": "Quick one: is a CRC16 enough for 64 byte packets over USB?",
+          "reply": "Usually, yes. CRC16 catches all single and double bit errors and all bursts up to 16 bits, and USB already has its own CRC16 on data packets, so you're covered at the link layer. Whether it's enough for your app depends on whether you need protection against corruption that gets past USB, like a buggy firmware path, in which case a CRC32 costs you only four bytes.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 799.8685999773443,
+          "ttfs_ms": 848.6308999708854,
+          "end_ms": 1617.127100005746,
+          "api_ms": 7773,
+          "out_tokens": 123,
+          "cost_usd": 0.00371031,
+          "is_error": false
+        },
+        {
+          "prompt": "Remind me, what's the difference between COBS and SLIP framing?",
+          "reply": "Both turn a byte stream into packets with a delimiter. SLIP uses a 0xC0 end byte and escapes any payload 0xC0 or 0xDB, so overhead depends on the data and can get large. COBS rewrites the payload so it contains no zero bytes, then uses a single 0x00 as the delimiter, with a worst-case overhead of about one byte per 254 bytes. COBS is the more predictable choice for fixed-size packets like your 64-byte ones.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 854.8515000147745,
+          "ttfs_ms": 944.2440000129864,
+          "end_ms": 1578.7767000147142,
+          "api_ms": 9332,
+          "out_tokens": 160,
+          "cost_usd": 0.00464472,
+          "is_error": false
+        },
+        {
+          "prompt": "I'm thinking of using LVGL on the F469 discovery. Good idea?",
+          "reply": "Yes, it's a good fit. The F469 Discovery has a 800x480 DSI display with a capable STM32F469 and plenty of RAM for LVGL's buffers. Check that your frame buffer and partial-render buffer fit in SDRAM, since internal SRAM will be tight. ST's own examples and the LVGL port for STM32 make a solid starting point.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 815.5004999716766,
+          "ttfs_ms": 829.7823999891989,
+          "end_ms": 1527.6703999843448,
+          "api_ms": 10838,
+          "out_tokens": 124,
+          "cost_usd": 0.005571039999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "What should I have for lunch?",
+          "reply": "I can't see your fridge from here, Brett, so I'm no help on that one. Something quick and easy that keeps you away from the bench for a bit would be my pick. What do you have on hand?",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 792.1680000144988,
+          "ttfs_ms": 954.2300999746658,
+          "end_ms": 1242.856299970299,
+          "api_ms": 12052,
+          "out_tokens": 62,
+          "cost_usd": 0.006457879999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "Tell me something interesting about storms.",
+          "reply": "Lightning strikes the Earth about 100 times every second, so there are roughly eight million strikes a day. A single thunderstorm can release more energy than a small nuclear bomb, mostly as heat and sound. Want more on the physics?",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 817.2974999761209,
+          "ttfs_ms": 934.1063000028953,
+          "end_ms": 1261.1938000191003,
+          "api_ms": 13285,
+          "out_tokens": 78,
+          "cost_usd": 0.007342509999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "Can you summarise what we've talked about so far?",
+          "reply": "We covered a name for your watchdog warning LED, whether CRC16 is enough for 64-byte USB packets, COBS versus SLIP framing, using LVGL on the F469 Discovery, a lunch question I couldn't help with, and a few fun facts about storms.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 870.7406999892555,
+          "ttfs_ms": 1265.8626000047661,
+          "end_ms": 1294.769800035283,
+          "api_ms": 14560,
+          "out_tokens": 90,
+          "cost_usd": 0.00823794,
+          "is_error": false
+        },
+        {
+          "prompt": "Okay, thanks Synth, that's all for now.",
+          "reply": "No worries, Brett. Talk to you later.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 748.9665999892168,
+          "ttfs_ms": 805.6947999866679,
+          "end_ms": 838.9692999771796,
+          "api_ms": 15379,
+          "out_tokens": 17,
+          "cost_usd": 0.009100859999999999,
+          "is_error": false
+        }
+      ]
+    },
+    "haiku-nothink": {
+      "config": {
+        "model": "haiku",
+        "effort": "low",
+        "thinking": {
+          "type": "disabled"
+        }
+      },
+      "init": {
+        "model": "claude-haiku-5-5",
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.337",
+        "tools": []
+      },
+      "connect_ms": 1984.2335000284947,
+      "ttft": {
+        "n": 10,
+        "median": 909.5488499733619,
+        "p90": 1282.2594000026584,
+        "min": 741.2177000078373,
+        "max": 3778.0803000205196,
+        "mean": 1210.0597899989225
+      },
+      "ttfs": {
+        "n": 10,
+        "median": 1019.6126500086393,
+        "p90": 1367.8490000311285,
+        "min": 758.8738999911584,
+        "max": 3847.668699978385,
+        "mean": 1308.504759997595
+      },
+      "end": {
+        "n": 10,
+        "median": 1550.528599997051,
+        "p90": 1776.670599996578,
+        "min": 1150.050199998077,
+        "max": 3950.0375000061467,
+        "mean": 1714.1481700004078
+      },
+      "ttfs_after_first": {
+        "n": 9,
+        "median": 1014.7311000037007,
+        "p90": 1189.5824000239372,
+        "min": 758.8738999911584,
+        "max": 3847.668699978385,
+        "mean": 1301.9109555494247
+      },
+      "first_turn_ttfs_ms": 1367.8490000311285,
+      "turns": [
+        {
+          "prompt": "Hey Synth, can you hear me okay?",
+          "reply": "Yes, I can hear you loud and clear, Brett. What do you need?",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 1282.2594000026584,
+          "ttfs_ms": 1367.8490000311285,
+          "end_ms": 1399.38690001145,
+          "api_ms": 2547,
+          "out_tokens": 26,
+          "cost_usd": 0.00014670999999999998,
+          "is_error": false
+        },
+        {
+          "prompt": "How's your day going?",
+          "reply": "Pretty good, thanks for asking, Brett. Ready when you are. What can I help with?",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 3778.0803000205196,
+          "ttfs_ms": 3847.668699978385,
+          "end_ms": 3950.0375000061467,
+          "api_ms": 4416,
+          "out_tokens": 32,
+          "cost_usd": 0.015899910000000003,
+          "is_error": false
+        },
+        {
+          "prompt": "What's a good name for a debug LED that blinks when the watchdog is about to bite?",
+          "reply": "Something like WDT_WARN, or WATCHDOG_WARN if you want it self-explanatory. Blink pattern is the other half of it: a fast blink tells you the bite is imminent, so you could name the mode too, like LED_WDG_PRE.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 1001.9932000432163,
+          "ttfs_ms": 1189.5824000239372,
+          "end_ms": 1572.3154000006616,
+          "api_ms": 5961,
+          "out_tokens": 86,
+          "cost_usd": 0.017870100000000003,
+          "is_error": false
+        },
+        {
+          "prompt": "Quick one: is a CRC16 enough for 64 byte packets over USB?",
+          "reply": "Probably not on its own. CRC16 catches most random bit errors, but it's only 16 bits, so a corrupted packet slips through about one time in 65,536. USB already has its own CRC16 at the link layer, so for USB transport errors you're covered. If you need protection against firmware bugs or a bad stack, use CRC32 or a short application-level check on top. I can put the details on screen if you want them.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 840.4509999672882,
+          "ttfs_ms": 864.6810999489389,
+          "end_ms": 1621.5348999830894,
+          "api_ms": 7561,
+          "out_tokens": 132,
+          "cost_usd": 0.019445150000000005,
+          "is_error": false
+        },
+        {
+          "prompt": "Remind me, what's the difference between COBS and SLIP framing?",
+          "reply": "Both split a byte stream into packets, but they do it differently. SLIP uses a special END byte to mark packet boundaries and escapes any END bytes inside the data, so the overhead depends on how many of those bytes appear. COBS rewrites the data so it contains no zero bytes at all, then uses zero as the delimiter, which gives a predictable overhead of at most one byte per 254 bytes. COBS is the more robust choice when you want a clean resync after corruption, and SLIP is simpler to implement.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 884.6306999912485,
+          "ttfs_ms": 1014.7311000037007,
+          "end_ms": 1745.4654999892227,
+          "api_ms": 9287,
+          "out_tokens": 167,
+          "cost_usd": 0.020393120000000004,
+          "is_error": false
+        },
+        {
+          "prompt": "I'm thinking of using LVGL on the F469 discovery. Good idea?",
+          "reply": "Yes, it's a good fit. The F469 Discovery has a 480 by 800 DSI display and 16 MB of external SDRAM, which is plenty for LVGL's framebuffers and widgets. ST's own BSP and CubeMX support make the display and touch setup much easier. The main thing to watch is memory bandwidth and the LTDC framebuffer size, so use double buffering or a partial refresh mode, and keep the LVGL tick and handler in a timer or main loop with a sensible period. I can put a setup checklist on screen if you want one.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 741.2177000078373,
+          "ttfs_ms": 758.8738999911584,
+          "end_ms": 1776.670599996578,
+          "api_ms": 11043,
+          "out_tokens": 184,
+          "cost_usd": 0.021359190000000004,
+          "is_error": false
+        },
+        {
+          "prompt": "What should I have for lunch?",
+          "reply": "I don't know what's in your fridge, Brett, but something light so you can get back to the watchdog work is a good call. A chicken or tofu wrap with some salad would do it. Want me to put a few more options on screen?",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 777.9997999896295,
+          "ttfs_ms": 1024.494200013578,
+          "end_ms": 1231.1109000002034,
+          "api_ms": 12249,
+          "out_tokens": 70,
+          "cost_usd": 0.022270450000000004,
+          "is_error": false
+        },
+        {
+          "prompt": "Tell me something interesting about storms.",
+          "reply": "Lightning strikes the Earth about 100 times every second, so there are roughly eight million strikes a day. A single thunderstorm can also release more energy than a small nuclear bomb, mostly as heat and rain.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 801.8498999881558,
+          "ttfs_ms": 944.8677999898791,
+          "end_ms": 1150.050199998077,
+          "api_ms": 13379,
+          "out_tokens": 71,
+          "cost_usd": 0.023162200000000004,
+          "is_error": false
+        },
+        {
+          "prompt": "Can you summarise what we've talked about so far?",
+          "reply": "We've covered a few things. I suggested names for a debug LED that blinks before the watchdog bites, like WDT_WARN. I said CRC16 alone isn't enough for 64-byte USB packets, though USB's own CRC covers transport errors. I compared COBS and SLIP framing, and said LVGL on the F469 Discovery is a good fit. We also chatted about lunch and storms.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 934.4669999554753,
+          "ttfs_ms": 960.102699988056,
+          "end_ms": 1528.7417999934405,
+          "api_ms": 14888,
+          "out_tokens": 131,
+          "cost_usd": 0.024085830000000006,
+          "is_error": false
+        },
+        {
+          "prompt": "Okay, thanks Synth, that's all for now.",
+          "reply": "No worries, Brett. Good luck with the watchdog work.",
+          "model": "claude-haiku-5-5",
+          "ttft_ms": 1057.648900023196,
+          "ttfs_ms": 1112.196700007189,
+          "end_ms": 1166.168000025209,
+          "api_ms": 16033,
+          "out_tokens": 22,
+          "cost_usd": 0.024968480000000005,
+          "is_error": false
+        }
+      ]
+    },
+    "sonnet-low": {
+      "config": {
+        "model": "sonnet",
+        "effort": "low"
+      },
+      "init": {
+        "model": "claude-sonnet-5-5",
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.337",
+        "tools": []
+      },
+      "connect_ms": 1985.2806000271812,
+      "ttft": {
+        "n": 10,
+        "median": 1068.768099998124,
+        "p90": 2382.1534999879077,
+        "min": 946.2164000142366,
+        "max": 2711.065699986648,
+        "mean": 1384.128569997847
+      },
+      "ttfs": {
+        "n": 10,
+        "median": 1496.4983499667142,
+        "p90": 2480.5211999919266,
+        "min": 975.5758999963291,
+        "max": 2791.544099978637,
+        "mean": 1665.2021899819374
+      },
+      "end": {
+        "n": 10,
+        "median": 2239.4111000176053,
+        "p90": 2571.7599999625236,
+        "min": 1221.1705999798141,
+        "max": 3094.3606999935582,
+        "mean": 2206.1122999934014
+      },
+      "ttfs_after_first": {
+        "n": 9,
+        "median": 1322.3355999798514,
+        "p90": 2010.536299960222,
+        "min": 975.5758999963291,
+        "max": 2791.544099978637,
+        "mean": 1574.6111888697164
+      },
+      "first_turn_ttfs_ms": 2480.5211999919266,
+      "turns": [
+        {
+          "prompt": "Hey Synth, can you hear me okay?",
+          "reply": "Loud and clear, Brett. What are we working on today?",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 2382.1534999879077,
+          "ttfs_ms": 2480.5211999919266,
+          "end_ms": 2502.924599975813,
+          "api_ms": 2616,
+          "out_tokens": 20,
+          "cost_usd": 0.0030904,
+          "is_error": false
+        },
+        {
+          "prompt": "How's your day going?",
+          "reply": "Pretty good, thanks. Every conversation is a fresh start for me, so I'm just happy to be here with you. How's yours going?",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 2711.065699986648,
+          "ttfs_ms": 2791.544099978637,
+          "end_ms": 3094.3606999935582,
+          "api_ms": 5046,
+          "out_tokens": 45,
+          "cost_usd": 0.3286564,
+          "is_error": false
+        },
+        {
+          "prompt": "What's a good name for a debug LED that blinks when the watchdog is about to bite?",
+          "reply": "I'd go with WDT_WARN_LED, or if you want something with more personality, \"Last Gasp.\" Keeps it obvious in the schematic and the code, and the name tells you exactly what you're looking at when it starts flickering.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1286.7230999981984,
+          "ttfs_ms": 2010.536299960222,
+          "end_ms": 2018.1077999877743,
+          "api_ms": 7040,
+          "out_tokens": 76,
+          "cost_usd": 0.346393,
+          "is_error": false
+        },
+        {
+          "prompt": "Quick one: is a CRC16 enough for 64 byte packets over USB?",
+          "reply": "Honestly, USB already protects every packet with its own CRC16 on data and CRC5 on tokens, plus hardware retry, so for the transport itself you don't need another one. If you're adding your own, it's for end-to-end protection against firmware bugs or bridge chips, and CRC16 is plenty for 64 bytes: it catches all single and double bit errors and any burst up to 16 bits. Only reach for CRC32 if the data is safety critical or you're chaining packets into a large image.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1088.7623999733478,
+          "ttfs_ms": 1670.661099953577,
+          "end_ms": 2571.7599999625236,
+          "api_ms": 9590,
+          "out_tokens": 162,
+          "cost_usd": 0.3565721,
+          "is_error": false
+        },
+        {
+          "prompt": "Remind me, what's the difference between COBS and SLIP framing?",
+          "reply": "Both frame packets on a byte stream, but they handle the delimiter differently. SLIP uses a special end byte and escapes any occurrence of it inside the data, so the overhead varies with content and worst case doubles the size. COBS instead rewrites the data so a chosen byte, usually zero, never appears inside the packet, with a fixed worst-case overhead of about one byte per 254, which makes buffer sizing predictable and resync trivial at the next zero.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1048.7738000229,
+          "ttfs_ms": 1245.3281999914907,
+          "end_ms": 2358.2418999867514,
+          "api_ms": 11921,
+          "out_tokens": 151,
+          "cost_usd": 0.3669796,
+          "is_error": false
+        },
+        {
+          "prompt": "I'm thinking of using LVGL on the F469 discovery. Good idea?",
+          "reply": "Yes, it's a solid fit. The F469 Discovery has the 480 by 800 DSI LCD, 16 megabytes of SDRAM for frame buffers, and the Chrom-ART DMA2D accelerator, which LVGL supports natively, so you get smooth rendering without much CPU load. The main things to watch are setting up the DSI and LTDC drivers correctly, and putting your draw buffers in SDRAM or using partial buffers in internal RAM if you want to save bandwidth.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 946.2164000142366,
+          "ttfs_ms": 975.5758999963291,
+          "end_ms": 2269.1275000106543,
+          "api_ms": 14170,
+          "out_tokens": 168,
+          "cost_usd": 0.37754770000000004,
+          "is_error": false
+        },
+        {
+          "prompt": "What should I have for lunch?",
+          "reply": "Something quick that won't give you a food coma before the afternoon debugging session, like a chicken and salad wrap or a poke bowl. If you're feeling less virtuous, a good toastie never hurt anyone.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1422.1971000079066,
+          "ttfs_ms": 1885.3584000025876,
+          "end_ms": 2209.6947000245564,
+          "api_ms": 16359,
+          "out_tokens": 70,
+          "cost_usd": 0.38715370000000005,
+          "is_error": false
+        },
+        {
+          "prompt": "Tell me something interesting about storms.",
+          "reply": "Lightning can heat the air around it to around thirty thousand kelvin, several times hotter than the surface of the sun, and that sudden expansion is what creates thunder. Fun related bit for an embedded guy: a nearby strike can induce enough voltage on cables to kill unprotected USB and Ethernet ports, even without a direct hit.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 968.8455000286922,
+          "ttfs_ms": 1322.3355999798514,
+          "end_ms": 1859.0475000091828,
+          "api_ms": 18200,
+          "out_tokens": 113,
+          "cost_usd": 0.39682760000000006,
+          "is_error": false
+        },
+        {
+          "prompt": "Can you summarise what we've talked about so far?",
+          "reply": "So far we've covered a name for your watchdog warning LED, where I suggested WDT_WARN_LED or \"Last Gasp\". We also looked at whether CRC16 is enough for 64 byte USB packets, which it is, since USB already has its own CRC. Then we compared COBS and SLIP framing, and talked about LVGL on the F469 Discovery, which I think is a good fit. Finally, lunch ideas, and a fun fact about lightning heating the air hotter than the sun.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 972.5051000132225,
+          "ttfs_ms": 1201.9803000148386,
+          "end_ms": 1956.6877000033855,
+          "api_ms": 20137,
+          "out_tokens": 162,
+          "cost_usd": 0.40718390000000004,
+          "is_error": false
+        },
+        {
+          "prompt": "Okay, thanks Synth, that's all for now.",
+          "reply": "Anytime, Brett. Good luck with the LVGL work, and enjoy that lunch.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1014.0430999454111,
+          "ttfs_ms": 1068.1807999499142,
+          "end_ms": 1221.1705999798141,
+          "api_ms": 21334,
+          "out_tokens": 33,
+          "cost_usd": 0.41646720000000004,
+          "is_error": false
+        }
+      ]
+    },
+    "sonnet-default": {
+      "config": {
+        "model": "sonnet"
+      },
+      "init": {
+        "model": "claude-sonnet-5-5",
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.337",
+        "tools": []
+      },
+      "connect_ms": 1924.184300005436,
+      "ttft": {
+        "n": 10,
+        "median": 1247.2519500006456,
+        "p90": 2523.651499999687,
+        "min": 1120.4159999615513,
+        "max": 3988.050200045109,
+        "mean": 1636.9161900074687
+      },
+      "ttfs": {
+        "n": 10,
+        "median": 1605.441099993186,
+        "p90": 2878.1495000002906,
+        "min": 1145.3799000009894,
+        "max": 4056.0032000066712,
+        "mean": 1926.0515899921302
+      },
+      "end": {
+        "n": 10,
+        "median": 2165.009399992414,
+        "p90": 3385.0917000090703,
+        "min": 1407.742400013376,
+        "max": 4534.793600032572,
+        "mean": 2373.8801400060765
+      },
+      "ttfs_after_first": {
+        "n": 9,
+        "median": 1610.6959999888204,
+        "p90": 2878.1495000002906,
+        "min": 1145.3799000009894,
+        "max": 4056.0032000066712,
+        "mean": 1966.8975555493187
+      },
+      "first_turn_ttfs_ms": 1558.4378999774344,
+      "turns": [
+        {
+          "prompt": "Hey Synth, can you hear me okay?",
+          "reply": "Loud and clear, Brett. What are we working on?",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1422.1977000124753,
+          "ttfs_ms": 1558.4378999774344,
+          "end_ms": 1575.1647999859415,
+          "api_ms": 2728,
+          "out_tokens": 19,
+          "cost_usd": 0.0030804,
+          "is_error": false
+        },
+        {
+          "prompt": "How's your day going?",
+          "reply": "Pretty good, thanks. No fires so far, and it's nice to have someone to talk to. How about yours?",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 3988.050200045109,
+          "ttfs_ms": 4056.0032000066712,
+          "end_ms": 4534.793600032572,
+          "api_ms": 5641,
+          "out_tokens": 83,
+          "cost_usd": 0.023114199999999998,
+          "is_error": false
+        },
+        {
+          "prompt": "What's a good name for a debug LED that blinks when the watchdog is about to bite?",
+          "reply": "I'd go with WDT_WARN, or WDG_PRE if you want to match the usual early-warning interrupt naming. If you want something with more personality, \"sad canary\" is hard to beat.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1199.6470000012778,
+          "ttfs_ms": 1610.6959999888204,
+          "end_ms": 2001.7339999903925,
+          "api_ms": 7614,
+          "out_tokens": 64,
+          "cost_usd": 0.032337899999999996,
+          "is_error": false
+        },
+        {
+          "prompt": "Quick one: is a CRC16 enough for 64 byte packets over USB?",
+          "reply": "Yes, for 64 bytes CRC16 is plenty, since a good polynomial like CCITT catches all one, two and three bit errors at that length. Keep in mind that USB already does its own CRC16 and retransmits in hardware, so yours only really earns its keep as an end-to-end check against buffer bugs or a bridge chip in the path.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 2523.651499999687,
+          "ttfs_ms": 2878.1495000002906,
+          "end_ms": 3385.0917000090703,
+          "api_ms": 10978,
+          "out_tokens": 308,
+          "cost_usd": 0.043940799999999995,
+          "is_error": false
+        },
+        {
+          "prompt": "Remind me, what's the difference between COBS and SLIP framing?",
+          "reply": "SLIP picks a special end byte, 0xC0, and escapes any occurrence of it in the data with a two-byte sequence, so worst-case overhead can double the packet size. COBS instead rewrites the data so it contains no zeros at all, then uses a single zero as the delimiter, and its overhead is bounded at about one byte per 254, which makes buffer sizing predictable.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1301.526700030081,
+          "ttfs_ms": 1750.9394999942742,
+          "end_ms": 2256.8205000134185,
+          "api_ms": 13210,
+          "out_tokens": 126,
+          "cost_usd": 0.054693099999999994,
+          "is_error": false
+        },
+        {
+          "prompt": "I'm thinking of using LVGL on the F469 discovery. Good idea?",
+          "reply": "Yes, it's a solid fit. The F469 Discovery has the 800 by 480 DSI LCD, 16 MB of SDRAM for frame buffers, and the Chrom-ART DMA2D engine that LVGL supports for accelerated blits and blending. Just use partial or double buffering in SDRAM, enable the DMA2D port, and watch your SDRAM bandwidth if you also run other bus masters.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1120.4159999615513,
+          "ttfs_ms": 1145.3799000009894,
+          "end_ms": 2196.761199971661,
+          "api_ms": 15388,
+          "out_tokens": 141,
+          "cost_usd": 0.0649168,
+          "is_error": false
+        },
+        {
+          "prompt": "What should I have for lunch?",
+          "reply": "Something quick that won't leave you in a food coma before the afternoon's debugging: a chicken and avocado wrap, or a decent bowl of ramen if you want to treat yourself. Whichever you pick, step away from the desk for it.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1293.0123999831267,
+          "ttfs_ms": 1996.8258999870159,
+          "end_ms": 2220.090300019365,
+          "api_ms": 17588,
+          "out_tokens": 110,
+          "cost_usd": 0.07483809999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "Tell me something interesting about storms.",
+          "reply": "Lightning heats the air around it to roughly 30,000 degrees Celsius, about five times hotter than the surface of the sun, and that sudden expansion is what creates the shockwave we hear as thunder. Fun for an embedded guy too: a nearby strike can couple hundreds of volts onto cables and wreck an unprotected USB port.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1177.4092999985442,
+          "ttfs_ms": 1600.1861999975517,
+          "end_ms": 2133.2576000131667,
+          "api_ms": 19702,
+          "out_tokens": 114,
+          "cost_usd": 0.0847028,
+          "is_error": false
+        },
+        {
+          "prompt": "Can you summarise what we've talked about so far?",
+          "reply": "We've covered a fair bit: a name for your watchdog warning LED, where I suggested WDT_WARN. Then CRC16 on 64 byte USB packets, which is fine though USB already checks its own. After that came COBS versus SLIP framing, LVGL on the F469 Discovery, which I said is a good fit, then lunch ideas, and finally lightning facts.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1141.7596000246704,
+          "ttfs_ms": 1408.3140000002459,
+          "end_ms": 2027.3453000118025,
+          "api_ms": 21712,
+          "out_tokens": 124,
+          "cost_usd": 0.09470809999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "Okay, thanks Synth, that's all for now.",
+          "reply": "Anytime, Brett. Good luck with the watchdog LED, and enjoy that lunch.",
+          "model": "claude-sonnet-5-5",
+          "ttft_ms": 1201.4915000181645,
+          "ttfs_ms": 1255.583799968008,
+          "end_ms": 1407.742400013376,
+          "api_ms": 23097,
+          "out_tokens": 34,
+          "cost_usd": 0.10387469999999999,
+          "is_error": false
+        }
+      ]
+    },
+    "opus-low": {
+      "config": {
+        "model": "opus",
+        "effort": "low"
+      },
+      "init": {
+        "model": "claude-opus-5-5",
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.337",
+        "tools": []
+      },
+      "connect_ms": 1995.0774000026286,
+      "ttft": {
+        "n": 10,
+        "median": 1484.739349980373,
+        "p90": 2214.0408999985084,
+        "min": 824.3658000137657,
+        "max": 3643.2207000325434,
+        "mean": 1643.5378200083505
+      },
+      "ttfs": {
+        "n": 10,
+        "median": 1716.397699987283,
+        "p90": 2237.0258000446483,
+        "min": 878.4202999668196,
+        "max": 3694.0661999979056,
+        "mean": 1877.800359990215
+      },
+      "end": {
+        "n": 10,
+        "median": 2326.301749999402,
+        "p90": 2577.6941999793053,
+        "min": 1041.3240999914706,
+        "max": 4058.4970000199974,
+        "mean": 2311.164129996905
+      },
+      "ttfs_after_first": {
+        "n": 9,
+        "median": 1672.1567999920808,
+        "p90": 2011.5668999496847,
+        "min": 878.4202999668196,
+        "max": 3694.0661999979056,
+        "mean": 1837.886422206389
+      },
+      "first_turn_ttfs_ms": 2237.0258000446483,
+      "turns": [
+        {
+          "prompt": "Hey Synth, can you hear me okay?",
+          "reply": "Loud and clear, Brett! What are we working on today?",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 2214.0408999985084,
+          "ttfs_ms": 2237.0258000446483,
+          "end_ms": 2368.396700010635,
+          "api_ms": 2234,
+          "out_tokens": 20,
+          "cost_usd": 0.0060224,
+          "is_error": false
+        },
+        {
+          "prompt": "How's your day going?",
+          "reply": "Pretty good, thanks. I don't have days the way you do, but I'm glad to be chatting. How's yours going?",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 3643.2207000325434,
+          "ttfs_ms": 3694.0661999979056,
+          "end_ms": 4058.4970000199974,
+          "api_ms": 5127,
+          "out_tokens": 74,
+          "cost_usd": 0.6577024,
+          "is_error": false
+        },
+        {
+          "prompt": "What's a good name for a debug LED that blinks when the watchdog is about to bite?",
+          "reply": "I'd go with something like WDT_WARN_LED, or if you want a bit of fun, CANARY_LED, since it's the canary that dies just before the watchdog bites.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1247.4870000150986,
+          "ttfs_ms": 1760.6385999824852,
+          "end_ms": 1769.6968999807723,
+          "api_ms": 6870,
+          "out_tokens": 58,
+          "cost_usd": 0.6759572,
+          "is_error": false
+        },
+        {
+          "prompt": "Quick one: is a CRC16 enough for 64 byte packets over USB?",
+          "reply": "For 64-byte packets, yes. A good CRC16 catches every burst error up to 16 bits, and USB already puts its own CRC16 on every data packet and retries bulk transfers. So an extra one really only helps if you're worried about corruption in firmware or in your buffers, not on the wire.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1622.6234000059776,
+          "ttfs_ms": 1672.1567999920808,
+          "end_ms": 2577.6941999793053,
+          "api_ms": 9428,
+          "out_tokens": 183,
+          "cost_usd": 0.6966126,
+          "is_error": false
+        },
+        {
+          "prompt": "Remind me, what's the difference between COBS and SLIP framing?",
+          "reply": "SLIP escapes any byte that looks like the frame delimiter, so the worst case can nearly double your packet size. COBS swaps out every zero byte using small length codes, so the overhead stays fixed at about one byte per 254 and you can still use zero as a clean frame marker.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1078.9594000088982,
+          "ttfs_ms": 1438.7036999687552,
+          "end_ms": 2000.6387999746948,
+          "api_ms": 11404,
+          "out_tokens": 92,
+          "cost_usd": 0.7164336,
+          "is_error": false
+        },
+        {
+          "prompt": "I'm thinking of using LVGL on the F469 discovery. Good idea?",
+          "reply": "Yeah, it's a solid fit. The F469 has plenty of SDRAM for full framebuffers, and LVGL can hand fills and blends to the Chrom-ART DMA2D engine. The main thing to watch is tearing on the DSI display, so sync your buffer flips to the panel refresh.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1604.7632999834605,
+          "ttfs_ms": 1656.027199991513,
+          "end_ms": 2560.6208000099286,
+          "api_ms": 13944,
+          "out_tokens": 182,
+          "cost_usd": 0.7374004,
+          "is_error": false
+        },
+        {
+          "prompt": "What should I have for lunch?",
+          "reply": "Something you can eat one-handed at the desk, so maybe a good banh mi or a wrap. Or treat yourself and actually step away from the debugger for twenty minutes.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1150.5834000417963,
+          "ttfs_ms": 1646.0093000205234,
+          "end_ms": 2010.4272000025958,
+          "api_ms": 15938,
+          "out_tokens": 58,
+          "cost_usd": 0.7564955999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "Tell me something interesting about storms.",
+          "reply": "Thunderstorms can make antimatter. Their strong electric fields push electrons so hard they give off bursts of gamma rays, and those can turn into positrons, which satellites have actually picked up from orbit.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1684.6189000061713,
+          "ttfs_ms": 1783.3887999877334,
+          "end_ms": 2440.138800011482,
+          "api_ms": 18357,
+          "out_tokens": 142,
+          "cost_usd": 0.7763418,
+          "is_error": false
+        },
+        {
+          "prompt": "Can you summarise what we've talked about so far?",
+          "reply": "We named your watchdog warning LED, agreed a CRC16 is plenty for 64-byte USB packets, compared COBS and SLIP, and decided LVGL suits the F469 as long as you watch the tearing. Then we wandered off to lunch and antimatter from thunderstorms.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1364.7153999772854,
+          "ttfs_ms": 2011.5668999496847,
+          "end_ms": 2284.206799988169,
+          "api_ms": 20621,
+          "out_tokens": 114,
+          "cost_usd": 0.7963388,
+          "is_error": false
+        },
+        {
+          "prompt": "Okay, thanks Synth, that's all for now.",
+          "reply": "No worries, Brett. Good luck with the build, and enjoy that lunch.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 824.3658000137657,
+          "ttfs_ms": 878.4202999668196,
+          "end_ms": 1041.3240999914706,
+          "api_ms": 21643,
+          "out_tokens": 28,
+          "cost_usd": 0.81444,
+          "is_error": false
+        }
+      ]
+    },
+    "opus-default": {
+      "config": {
+        "model": "opus"
+      },
+      "init": {
+        "model": "claude-opus-5-5",
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.337",
+        "tools": []
+      },
+      "connect_ms": 1923.4129999531433,
+      "ttft": {
+        "n": 10,
+        "median": 1295.5915499769617,
+        "p90": 2120.428299997002,
+        "min": 954.7821000451222,
+        "max": 4119.723899988458,
+        "mean": 1687.7200199931394
+      },
+      "ttfs": {
+        "n": 10,
+        "median": 1679.2062499735039,
+        "p90": 2754.957800032571,
+        "min": 1292.0502999913879,
+        "max": 4325.379199988674,
+        "mean": 2096.5174199896865
+      },
+      "end": {
+        "n": 10,
+        "median": 1976.1756000225432,
+        "p90": 3358.990700042341,
+        "min": 1337.3531000106595,
+        "max": 4435.555600037333,
+        "mean": 2410.554340010276
+      },
+      "ttfs_after_first": {
+        "n": 9,
+        "median": 1816.2527999957092,
+        "p90": 2754.957800032571,
+        "min": 1292.0502999913879,
+        "max": 4325.379199988674,
+        "mean": 2166.610944434069
+      },
+      "first_turn_ttfs_ms": 1465.6756999902427,
+      "turns": [
+        {
+          "prompt": "Hey Synth, can you hear me okay?",
+          "reply": "Loud and clear, Brett, I can hear you fine. What are we working on today?",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1333.1776999984868,
+          "ttfs_ms": 1465.6756999902427,
+          "end_ms": 1538.3240000228398,
+          "api_ms": 2674,
+          "out_tokens": 28,
+          "cost_usd": 0.006182399999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "How's your day going?",
+          "reply": "Pretty good so far, thanks for asking, and it's nice to have someone to chat with. How about you, busy day?",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 4119.723899988458,
+          "ttfs_ms": 4325.379199988674,
+          "end_ms": 4435.555600037333,
+          "api_ms": 5377,
+          "out_tokens": 74,
+          "cost_usd": 0.04611,
+          "is_error": false
+        },
+        {
+          "prompt": "What's a good name for a debug LED that blinks when the watchdog is about to bite?",
+          "reply": "How about calling it the Last Gasp LED? Or if you want something more playful, Bark Before Bite works nicely.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1258.0053999554366,
+          "ttfs_ms": 1542.1596999512985,
+          "end_ms": 1820.3423999948427,
+          "api_ms": 7173,
+          "out_tokens": 40,
+          "cost_usd": 0.06400639999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "Quick one: is a CRC16 enough for 64 byte packets over USB?",
+          "reply": "For 64-byte packets a CRC16 is plenty, since a good polynomial like CCITT catches every burst error up to 16 bits at that length. USB also already puts its own CRC16 on every data packet and retries bulk transfers, so yours mostly guards against firmware or buffer bugs rather than the wire.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1999.6278999606147,
+          "ttfs_ms": 2573.0429999530315,
+          "end_ms": 2950.295199989341,
+          "api_ms": 10103,
+          "out_tokens": 192,
+          "cost_usd": 0.0846994,
+          "is_error": false
+        },
+        {
+          "prompt": "Remind me, what's the difference between COBS and SLIP framing?",
+          "reply": "SLIP marks the end of a frame with a special byte and escapes that byte inside the data, so the worst case nearly doubles the packet size. COBS rewrites the data so a zero byte never appears and then uses zero as the delimiter, which caps the overhead at about one byte per 254 and makes it predictable.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1007.0989999803714,
+          "ttfs_ms": 1409.136899979785,
+          "end_ms": 1871.7845000210218,
+          "api_ms": 11951,
+          "out_tokens": 102,
+          "cost_usd": 0.10479039999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "I'm thinking of using LVGL on the F469 discovery. Good idea?",
+          "reply": "Yeah, it's a solid fit: the board has plenty of SDRAM for frame buffers and the DMA2D engine, which LVGL can use to speed up fills and blending. The main thing to watch is the DSI display's bandwidth, so plan for double buffering and syncing to the display refresh, or you'll see tearing on big redraws.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 2120.428299997002,
+          "ttfs_ms": 2754.957800032571,
+          "end_ms": 3358.990700042341,
+          "api_ms": 15289,
+          "out_tokens": 245,
+          "cost_usd": 0.127097,
+          "is_error": false
+        },
+        {
+          "prompt": "What should I have for lunch?",
+          "reply": "Something you can eat with one hand at your desk, so a good burrito or a toastie. Or take a proper break and go for a bowl of ramen, since the watchdog can mind itself for half an hour.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 954.7821000451222,
+          "ttfs_ms": 1310.6550000375137,
+          "end_ms": 1824.8320000129752,
+          "api_ms": 17093,
+          "out_tokens": 65,
+          "cost_usd": 0.146838,
+          "is_error": false
+        },
+        {
+          "prompt": "Tell me something interesting about storms.",
+          "reply": "Thunderstorms can actually make antimatter: the strong electric fields inside them fire off bursts of gamma rays that produce positrons, and satellites have picked up the signal. And the air around a lightning bolt briefly gets to about 30,000 degrees, roughly five times hotter than the surface of the sun.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1932.687199965585,
+          "ttfs_ms": 2475.8637999766506,
+          "end_ms": 2887.4991999473423,
+          "api_ms": 19953,
+          "out_tokens": 184,
+          "cost_usd": 0.16759459999999998,
+          "is_error": false
+        },
+        {
+          "prompt": "Can you summarise what we've talked about so far?",
+          "reply": "We started with small talk, then you asked me to name a watchdog warning LED, check whether CRC16 is enough for USB packets, compare COBS with SLIP, and say if LVGL suits the F469 Discovery. After that we wandered off to lunch ideas and the fact that storms make antimatter.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1097.6607000338845,
+          "ttfs_ms": 1816.2527999957092,
+          "end_ms": 2080.5667000240646,
+          "api_ms": 22002,
+          "out_tokens": 110,
+          "cost_usd": 0.18786339999999999,
+          "is_error": false
+        },
+        {
+          "prompt": "Okay, thanks Synth, that's all for now.",
+          "reply": "No worries, Brett, have a good one, and enjoy that lunch.",
+          "model": "claude-opus-5-5",
+          "ttft_ms": 1054.0080000064336,
+          "ttfs_ms": 1292.0502999913879,
+          "end_ms": 1337.3531000106595,
+          "api_ms": 23315,
+          "out_tokens": 25,
+          "cost_usd": 0.2058968,
+          "is_error": false
+        }
+      ]
+    }
+  }
+}

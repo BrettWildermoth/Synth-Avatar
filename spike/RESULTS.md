@@ -16,11 +16,11 @@ Fill in per `docs/02-spike-plan.md`.
 | LivePortrait fps with STT+TTS loaded | ≥ 20 fps | | |
 | Whisper end-of-speech → text | ≤ 0.5 s | | |
 | Kokoro time to first audio | ≤ 0.3 s | | |
-| Agent SDK time to first sentence | ≤ 1.5 s | | |
+| Agent SDK time to first sentence | ≤ 1.5 s | **Haiku 5.5: 0.95 s** median, p90 1.35 s · Opus 5.5: 1.68 s · Sonnet 5.5: 1.50–1.61 s | ✅ Haiku only; worst cases 2.8–4.3 s (mostly turn 2) |
 | End of user speech → avatar speaking | ≤ 2.5 s | | |
 | Total VRAM, all loaded | ≤ 6 GB | | |
 | LivePortrait fps, 5 min sustained | ≥ 20 fps | **28.6 fps** median, p90 36.8 ms, max 49.3 ms (8500 frames) | ✅ no throttling: SM 2295→2280 MHz, 110 W, 76→85 °C (max 88) |
-| Agent SDK session start-up | report | | |
+| Agent SDK session start-up | report | **1.9–2.0 s** (`connect()`, spawns CLI) | once per call; hide behind push-to-talk |
 | Visual quality | Brett happy | | |
 | Mouth sync | looks like talking | | |
 
@@ -68,5 +68,30 @@ for the engine and does paste-back on the GPU). Results in `01b_fasterlp/results
   ~110 W the whole time → fans loud, and little headroom for Whisper/Kokoro on the same GPU (test 6 will say).
   Supports the design's idea: pre-rendered idle loop, live inference only while speaking / changing state.
 - Clips `01b_fasterlp/clips/trt_*.mp4` not yet reviewed by Brett.
+
+### 4. Claude Agent SDK — call-mode latency on the Max plan — 2026-12-08
+`spike/04_agent_sdk/bench_sdk.py`, claude-agent-sdk 0.2.190 (bundled CLI). One persistent `ClaudeSDKClient`
+per config, 10 spoken-style prompts, persona **Synth**, no tools, `setting_sources=[]`, partial messages on.
+Auth: `apiKeySource: none` → Max-plan OAuth login (already present from Claude Code; no sign-in needed).
+TTFS = first `. ! ?` in the streamed text (what TTS would start on).
+
+| Config | TTFT med | TTFS med | TTFS p90 | TTFS max | 10-turn cost (API-equiv) |
+|---|---|---|---|---|---|
+| **haiku, effort low** | 0.84 s | **0.95 s** | 1.35 s | 3.74 s | $0.01 |
+| haiku, thinking disabled | 0.91 s | 1.02 s | 1.37 s | 3.85 s | — |
+| sonnet, effort low | 1.07 s | 1.50 s | 2.48 s | 2.79 s | $0.42 |
+| sonnet, default effort | 1.25 s | 1.61 s | 2.88 s | 4.06 s | — |
+| opus, effort low | 1.49 s | 1.72 s | 2.24 s | 3.69 s | $0.81 |
+| opus, default effort | 1.30 s | 1.68 s | 2.76 s | 4.33 s | $0.21 |
+
+- Haiku is the only model inside 1.5 s. Disabling thinking doesn't help: at low effort it barely thinks on chat.
+- 0/60 errors, 0 markdown. Replies run 33–57 words median (2–3 sentences), longer than asked but fine with
+  sentence-by-sentence TTS. Opus sounds most natural (e.g. "CANARY_LED … the canary that dies just before the
+  watchdog bites"); Haiku is good, slightly more generic.
+- **Turn 2 is slow** in most configs (2.8–4.3 s) and some sessions bill a one-off $0.04–0.65 there; the
+  CLI appears to do one-off work after the first turn. Mitigation to test: a hidden warm-up turn right after
+  `connect()`. Otherwise latency is server TTFT, which varies 0.7–3.6 s turn to turn (see `probe_sdk.py`).
+- `ResultMessage.total_cost_usd`, `usage` and `duration_api_ms` are **session cumulative**, not per turn.
+- Suggests for O2: Haiku for chat; Opus when Brett asks for real work (accept ~1.7 s, maybe a spoken "one sec").
 
 ## Recommendation
