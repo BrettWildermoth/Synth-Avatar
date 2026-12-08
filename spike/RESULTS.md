@@ -122,5 +122,10 @@ TTFS = first `. ! ?` in the streamed text (what TTS would start on).
   frame, shoulder lift 5 px (0.35 s up, 0.25 s hold, 0.5 s down) at t = 1.4 / 4.9 / 8.1 s. No tearing;
   shoulders, piping and choker move together. In the app the lifts would fire on sentence starts or loud speech.
 - Needs Brett's eye on `variants_grid.mp4`: crown, V2 softness, body-layer amplitude.
+- Brett asked for **V2 + a stronger body layer** → V5: full head pose, scale 2.7 + headroom, breathing 3 px,
+  sway ±1.0°, shoulder lift 8 px, five lifts in 10 s (0.8 / 2.9 / 4.9 / 7.0 / 8.9 s).
+  Clip `clips/var_V5_V2_bodyplus.mp4`; side by side with V2 and V4 in `clips/grid_V2_bodyplus.mp4`.
+  Body layer 1.1–1.4 ms. Total 39–46 ms in this run, but StarCraft II was using the GPU (37 % util at idle):
+  TRT stage 37–42 ms vs 31 ms clean. Re-time on an idle GPU before trusting frame-rate numbers from this run.
 
 ## Recommendation

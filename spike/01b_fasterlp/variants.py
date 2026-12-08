@@ -6,11 +6,12 @@ Variants (all TensorRT fp16 warp+SPADE, GPU paste-back, driven by the `talking` 
   V2 pad+wide   + wider face crop (scale 2.7) so the crown sits further from the crop edge
   V3 +pose0.4   + head pose scaled to 40 % (expression, lips, eyes untouched)
   V4 +body      + procedural body layer: breathing, slow sway, occasional shoulder lift
+  V5 V2+body+   V2 (full head pose) + stronger body layer (Brett, 2026-12-08)
 
 Outputs: clips/var_*.mp4, clips/variants_grid.mp4 (side by side), results/variants.json
 (crown-band change vs source, per-stage ms), results/variants_worst_crown.png.
 
-  .venv/Scripts/python variants.py [--frames 250]
+  .venv/Scripts/python variants.py [--frames 250] [--only V2_pad_wide V5_V2_bodyplus] [--grid-name NAME]
 """
 from __future__ import annotations
 
@@ -144,9 +145,10 @@ class BodyLayer:
 
 # ---------------------------------------------------------------------------- run
 def render(name, src_path, frame_y0, scale, pose, body, n, trt_ws):
+    """body: None/False for no layer, True for defaults, or a dict of BodyLayer kwargs."""
     rig = B.Rig(src_path, fp16=True, crop_scale=scale)
     paste = GpuPaste(rig)
-    layer = BodyLayer() if body else None
+    layer = (BodyLayer(**body) if isinstance(body, dict) else BodyLayer()) if body else None
     ref = torch.from_numpy(rig.src_rgb[frame_y0:frame_y0 + FH]).cuda().float()
     frames, crown, T = [], [], {"motion": [], "trt": [], "paste": [], "body": [], "total": []}
     gen = list(template_scaled(rig, "talking", n + 25, pose))
@@ -178,12 +180,18 @@ def render(name, src_path, frame_y0, scale, pose, body, n, trt_ws):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", type=int, default=250)
+    ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--grid-name", default="variants_grid")
     a = ap.parse_args()
     src = make_sources(HERE / "clips")
     trt_ws = TrtWarpSpade(CK / "warping_spade_fp16.trt")
     V = [("V0_base", "plain", 2.3, 1.0, False), ("V1_pad", "pad", 2.3, 1.0, False),
          ("V2_pad_wide", "pad", 2.7, 1.0, False), ("V3_pose0.4", "pad", 2.7, 0.4, False),
-         ("V4_body", "pad", 2.7, 0.4, True)]
+         ("V4_body", "pad", 2.7, 0.4, True),
+         ("V5_V2_bodyplus", "pad", 2.7, 1.0, dict(breath_px=3.0, sway_deg=1.0, shrug_px=8.0,
+                                                   shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9)))]
+    if a.only:
+        V = [v for v in V if v[0] in a.only]
     out, clips = {}, {}
     for name, s, scale, pose, body in V:
         path, y0 = src[s]
@@ -206,11 +214,12 @@ def main():
             cv2.putText(f, nme, (10, FH - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
             tiles.append(f)
         grid.append(np.concatenate(tiles, 1))
-    imageio.mimwrite(HERE / "clips" / "variants_grid.mp4", grid, fps=FPS, quality=8, macro_block_size=8)
-    wf = out["V0_base"]["worst_frame"]
-    strip = np.concatenate([clips[nme][wf][0:220] for nme in names], 1)
-    Image.fromarray(strip).save(HERE / "results" / "variants_worst_crown.png")
-    save_results(HERE / "results" / "variants.json", out)
+    imageio.mimwrite(HERE / "clips" / f"{a.grid_name}.mp4", grid, fps=FPS, quality=8, macro_block_size=8)
+    if "V0_base" in out:
+        wf = out["V0_base"]["worst_frame"]
+        strip = np.concatenate([clips[nme][wf][0:220] for nme in names], 1)
+        Image.fromarray(strip).save(HERE / "results" / "variants_worst_crown.png")
+    save_results(HERE / "results" / f"{a.grid_name}.json", out)
 
 
 if __name__ == "__main__":
