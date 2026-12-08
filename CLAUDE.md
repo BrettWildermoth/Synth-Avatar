@@ -28,10 +28,7 @@ small companion display that mirrors the avatar's state.
 Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTorch 12 fps → **TensorRT fp16
 27–29 fps**, passes ≥ 25). Resume with:
 
-1. **5-min sustained run** (was interrupted mid-run; no results kept):
-   `cd spike/01b_fasterlp && .venv/Scripts/python.exe bench_trt.py --engine fp16 --modes retarget --frames 8500 --no-clips --tag sustained`
-   then compare first vs last minute of `results/gpu_trt_fp16_sustained.csv` (SM clock, power, temp) and
-   fill the sustained row. Run on AC, Turbo plan.
+1. ~~5-min sustained run~~ done 2026-12-08: 28.6 fps, no throttling (110 W, 88 °C max).
 2. Brett reviews clips: `spike/01_liveportrait/clips/*.mp4` (PyTorch) and `spike/01b_fasterlp/clips/trt_*.mp4`.
 3. Then, in the agreed order: test 4 Agent SDK (Brett signs in to Claude once; check no `ANTHROPIC_*`
    env vars) → test 2 Whisper (Brett records 10 utterances) → test 3 Kokoro (GPU and CPU) → 5 mouth sync → 6 all together.
