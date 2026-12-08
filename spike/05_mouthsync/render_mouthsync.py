@@ -120,7 +120,8 @@ def head_pose_frames(rig: B.Rig, n: int, pose: float):
 
 def render(name: str, wav: Path, rig: B.Rig, trt_ws, paste, body, y0: int, pose: float, lookahead: float,
            attack: float = 0.0, release: float = 60.0, lip_max: float = LIP_MAX, nod_deg: float = 0.0,
-           mouth: str = "retarget", open_gain: float = 1.0, width_gain: float = 0.6, write: bool = True):
+           mouth: str = "retarget", open_gain: float = 1.0, width_gain: float = 0.6, lip_cover: float = 0.0,
+           write: bool = True):
     lip_at, nod_at, shape_at, dur, env_info = envelope(wav, lookahead, attack, release, lip_max)
     n = int(round(dur * FPS))
     poses = head_pose_frames(rig, n, pose)
@@ -147,6 +148,9 @@ def render(name: str, wav: Path, rig: B.Rig, trt_ws, paste, body, y0: int, pose:
                 sh = shape_at(t)                           # -1 narrow .. +1 wide
                 x_d = x_d + open_gain * e * shapes["open"] \
                     + width_gain * (sh * shapes["wide"] if sh > 0 else -sh * shapes["narrow"])
+                if lip_cover:                              # raise the lower lip (kp 19) over the lower teeth, with opening
+                    x_d = x_d.clone()
+                    x_d[0, 19, 1] -= float(xs["scale"]) * lip_cover * e
             x_d = w.stitching(rig.x_s, x_d)
             x_d = x_d + w.retarget_eye(rig.x_s, w.calc_combined_eye_ratio([[EYE_OPEN * blink]], rig.src_lmk))
             if shapes is None:
@@ -184,6 +188,9 @@ VARIANTS = {
     # Brett 2026-12-09: C "looks like talking through her teeth" (no jaw drop) and needs sideways lip motion
     "D_template": dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=1.5, mouth="template", open_gain=1.0, width_gain=0.6),
     "E_template_more": dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=1.5, mouth="template", open_gain=1.25, width_gain=0.9),
+    # Brett: D is best; raise the lower lip slightly to cover the lower teeth
+    "D2_cover02": dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=1.5, mouth="template", open_gain=1.0, width_gain=0.6, lip_cover=0.02),
+    "D3_cover03": dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=1.5, mouth="template", open_gain=1.0, width_gain=0.6, lip_cover=0.03),
 }
 
 
