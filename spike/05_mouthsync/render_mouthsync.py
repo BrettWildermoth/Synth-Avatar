@@ -53,11 +53,19 @@ def envelope(wav: Path, lookahead_ms: float, attack_ms: float = 0.0, release_ms:
     ka = 1.0 if attack_ms <= 0 else 1 - np.exp(-HOP_S * 1000 / attack_ms)
     kr = 1 - np.exp(-HOP_S * 1000 / release_ms)
     kn = 1 - np.exp(-HOP_S * 1000 / nod_ms)
-    env, slow = np.zeros(n, np.float32), np.zeros(n, np.float32)
+    # spectral centroid per hop: low (~500 Hz, "oo") -> narrow lips, high (~2.5 kHz, "ee") -> wide; gated by level
+    spec = np.abs(np.fft.rfft(a[: n * hop].reshape(n, hop) * np.hanning(hop), axis=1))
+    freqs = np.fft.rfftfreq(hop, 1 / sr)
+    cent = (spec * freqs).sum(1) / (spec.sum(1) + 1e-9)
+    bright = np.clip((np.log(cent + 1) - np.log(500)) / (np.log(2500) - np.log(500)) * 2 - 1, -1, 1)
+    env, slow, shape = np.zeros(n, np.float32), np.zeros(n, np.float32), np.zeros(n, np.float32)
+    ks = 1 - np.exp(-HOP_S * 1000 / 80.0)
     for i in range(1, n):
         k = ka if rms[i] > env[i - 1] else kr
         env[i] = env[i - 1] + k * (rms[i] - env[i - 1])
         slow[i] = slow[i - 1] + kn * (rms[i] - slow[i - 1])
+        gate = min(1.0, rms[i] / (np.percentile(rms, 95) * 0.15 + 1e-9))
+        shape[i] = shape[i - 1] + ks * (bright[i] * gate - shape[i - 1])
     env = np.clip(env / (np.percentile(env, 95) + 1e-6), 0, 1)
     slow = np.clip(slow / (np.percentile(slow, 95) + 1e-6), 0, 1)
     lip = lip_max * env ** GAMMA
@@ -68,9 +76,31 @@ def envelope(wav: Path, lookahead_ms: float, attack_ms: float = 0.0, release_ms:
             i = int((t + lookahead_ms / 1000) / HOP_S)
             return float(arr[i]) if 0 <= i < n else 0.0
         return f
-    return at(lip), at(slow), dur, dict(hops=n, peak_rms=float(rms.max()), mean_env=float(env.mean()),
-                                        voiced_frac=float((env > 0.1).mean()), attack_ms=attack_ms, release_ms=release_ms,
-                                        lip_max=lip_max)
+    return at(lip), at(slow), at(shape), dur, dict(hops=n, peak_rms=float(rms.max()), mean_env=float(env.mean()),
+                                                   voiced_frac=float((env > 0.1).mean()), attack_ms=attack_ms,
+                                                   release_ms=release_ms, lip_max=lip_max,
+                                                   shape_mean=float(shape.mean()), shape_std=float(shape.std()))
+
+
+LOWER = [3, 5, 7, 17, 18, 19, 20]      # canonical keypoints on the lower face (y > 0.2): jaw, chin, lips
+
+
+def template_shapes(rig: B.Rig):
+    """Mouth shapes from the 'talking' driver: expression deltas (vs its first frame) on the lower-face keypoints
+    for the most open mouth (projection onto retarget_lip's direction), the narrowest and the widest."""
+    d = pickle.load(open(B.DRIVERS / "talking.pkl", "rb"))
+    E = np.stack([np.asarray(m["exp"]).reshape(21, 3) for m in d["motion"]])
+    E = E - E[0]
+    d_lip = rig.w.retarget_lip(rig.x_s, rig.w.calc_combined_lip_ratio([0.4], rig.src_lmk))[0].cpu().numpy()
+    proj = (E * d_lip[None]).sum((1, 2))
+    kp = rig.x_s_info["kp"][0].cpu().numpy()
+    spread = (kp[None, LOWER, 0] + E[:, LOWER, 0]).std(1)
+    out = {}
+    for name, i in (("open", int(np.argmax(proj))), ("narrow", int(np.argmin(spread))), ("wide", int(np.argmax(spread)))):
+        dl = torch.zeros(21, 3)
+        dl[LOWER] = torch.from_numpy(E[i][LOWER]).float()
+        out[name] = (rig.x_s_info["scale"] * dl.to(rig.dev))[None]       # [1,21,3], already in x_s units
+    return out
 
 
 def head_pose_frames(rig: B.Rig, n: int, pose: float):
@@ -90,11 +120,12 @@ def head_pose_frames(rig: B.Rig, n: int, pose: float):
 
 def render(name: str, wav: Path, rig: B.Rig, trt_ws, paste, body, y0: int, pose: float, lookahead: float,
            attack: float = 0.0, release: float = 60.0, lip_max: float = LIP_MAX, nod_deg: float = 0.0,
-           write: bool = True):
-    lip_at, nod_at, dur, env_info = envelope(wav, lookahead, attack, release, lip_max)
+           mouth: str = "retarget", open_gain: float = 1.0, width_gain: float = 0.6, write: bool = True):
+    lip_at, nod_at, shape_at, dur, env_info = envelope(wav, lookahead, attack, release, lip_max)
     n = int(round(dur * FPS))
     poses = head_pose_frames(rig, n, pose)
     xs, w = rig.x_s_info, rig.w
+    shapes = template_shapes(rig) if mouth == "template" else None
     frames, T = [], {k: [] for k in ("motion", "trt", "paste", "body", "total")}
     for i in range(n):
         t = i / FPS
@@ -111,9 +142,15 @@ def render(name: str, wav: Path, rig: B.Rig, trt_ws, paste, body, y0: int, pose:
             t_new = xs["t"] + t_rel
             t_new[..., 2].fill_(0)
             x_d = xs["scale"] * s_rel * (xs["kp"] @ R_new + xs["exp"]) + t_new
+            if shapes is not None:                        # template mouth: jaw drop + lip width, before stitching
+                e = lip / lip_max                          # 0..1 smoothed envelope
+                sh = shape_at(t)                           # -1 narrow .. +1 wide
+                x_d = x_d + open_gain * e * shapes["open"] \
+                    + width_gain * (sh * shapes["wide"] if sh > 0 else -sh * shapes["narrow"])
             x_d = w.stitching(rig.x_s, x_d)
-            x_d = x_d + w.retarget_eye(rig.x_s, w.calc_combined_eye_ratio([[EYE_OPEN * blink]], rig.src_lmk)) \
-                      + w.retarget_lip(rig.x_s, w.calc_combined_lip_ratio([lip], rig.src_lmk))
+            x_d = x_d + w.retarget_eye(rig.x_s, w.calc_combined_eye_ratio([[EYE_OPEN * blink]], rig.src_lmk))
+            if shapes is None:
+                x_d = x_d + w.retarget_lip(rig.x_s, w.calc_combined_lip_ratio([lip], rig.src_lmk))
             B.sync(); t1 = now()
             crop = trt_ws(rig.f_s, rig.x_s, x_d); B.sync(); t2 = now()
             full = paste(crop)[y0:y0 + FH]; B.sync(); t3 = now()
@@ -144,6 +181,9 @@ VARIANTS = {
     "A_orig":     dict(attack=0.0, release=60.0, lip_max=0.45, nod_deg=0.0),
     "B_smooth":   dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=0.0),
     "C_smooth_nod": dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=1.5),
+    # Brett 2026-12-09: C "looks like talking through her teeth" (no jaw drop) and needs sideways lip motion
+    "D_template": dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=1.5, mouth="template", open_gain=1.0, width_gain=0.6),
+    "E_template_more": dict(attack=40.0, release=120.0, lip_max=0.40, nod_deg=1.5, mouth="template", open_gain=1.25, width_gain=0.9),
 }
 
 
