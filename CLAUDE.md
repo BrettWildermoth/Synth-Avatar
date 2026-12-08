@@ -1,6 +1,6 @@
-# Avatar — project handover for Claude Code
+# Project Miss Synth (Avatar) — project handover for Claude Code
 
-A personal home project: give Claude a face and a voice so talking to it feels like a
+A personal home project: give Claude a face and a voice — the avatar is called **Synth** — so talking to it feels like a
 video call rather than a chat window. A Gemini-generated character on the PC monitor
 listens, thinks, speaks aloud and reacts. An STM32F469I-DISCO board on the desk acts as a
 small companion display that mirrors the avatar's state.

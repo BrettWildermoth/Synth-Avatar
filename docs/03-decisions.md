@@ -18,6 +18,7 @@
 | D12 | Board firmware: **STM32Cube** (CubeMX + CMake in VS Code) + BSP + **LVGL** + **FreeRTOS**, USB **CDC** on OTG FS | Brett's existing toolchain; BSP has the B-02 panel driver |
 | D13 | Board is **rev B-02** → OTM8009A panel; **portrait 480×800** set at panel init | Confirmed by Brett |
 | D14 | **Spike first**, then design review, then build | Brett plans before code |
+| D15 | The avatar is called **Synth** (2026-12-08) | Brett's choice. Used in the call-mode persona; check Whisper transcribes it reliably; candidate wake word for always-listening |
 
 ## Assumed (confirm when convenient)
 

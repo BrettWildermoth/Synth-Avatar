@@ -5,7 +5,7 @@ validates the risky parts before implementation starts.
 
 ## 1. Goal
 
-Make talking to Claude feel like a video call:
+Make talking to Claude feel like a video call. The avatar is called **Synth** (D15).
 
 - Brett speaks; Claude hears him (speech-to-text).
 - Claude answers aloud (text-to-speech) through an animated face on the PC monitor that
