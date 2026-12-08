@@ -21,3 +21,4 @@ spike/06_together/results/*.wav
 spike/**/*.log
 assets/build/
 app/models/
+test recordings/

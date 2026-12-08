@@ -80,17 +80,27 @@ def test_look_blink_schedule():
 def test_look_mouth_and_caption():
     lk = Look(random.Random(1))
     lk.next_blink = 1e9
-    lk.mouth(0.3, 10.0)
-    assert lk.frame(snap(state="speaking", speaking="u1"), 10.0).face == "mouth_small"
-    lk.mouth(0.8, 10.05)
-    first = lk.frame(snap(state="speaking", speaking="u1"), 10.05).face
-    assert first in ("mouth_ah", "mouth_oo")
-    lk.mouth(0.1, 10.1)
-    lk.mouth(0.9, 10.15)
-    assert lk.frame(snap(state="speaking", speaking="u1"), 10.15).face != first   # alternates
-    assert lk.frame(snap(state="speaking", speaking="u1"), 10.6).face == "base"    # stale level -> closed
-    lk.mouth(0.9, 11.0)
-    assert lk.frame(snap(state="idle"), 11.0).face == "base"                       # not speaking: ignore level
+    sp = snap(state="speaking", speaking="u1")
+    assert lk.frame(sp, 9.0).mouth_open == 0.0                                      # no level yet
+    lk.mouth(0.95, 10.0)
+    f = lk.frame(sp, 10.0)
+    assert f.face == "base" and f.mouth_open == pytest.approx(1.0) and not f.mouth_oo  # first value lands at once
+    lk.mouth(0.6, 10.033, shape=-0.6)
+    f = lk.frame(sp, 10.033)
+    assert 0.3 < f.mouth_open < 0.95 and f.mouth_oo                                # smoothed on the way down, oo
+    opens = []
+    for i in range(1, 15):
+        lk.mouth(0.6, 10.033 + i * 0.033, shape=-0.6)
+        opens.append(lk.frame(sp, 10.033 + i * 0.033).mouth_open)
+    assert all(a >= b for a, b in zip(opens, opens[1:])) and opens[-1] == pytest.approx(((0.6 - 0.35) / 0.6) ** 1.2, abs=0.02)
+    lk.mouth(0.3, 11.0)
+    for i in range(20):
+        lk.frame(sp, 11.0 + i * 0.033)
+    assert lk.frame(sp, 11.7).mouth_open == 0.0                                    # below the floor -> closed
+    lk.mouth(0.9, 12.0)
+    assert lk.frame(sp, 12.4).mouth_open == 0.0                                    # stale level (> 0.3 s) -> closed
+    lk.mouth(0.9, 13.0)
+    assert lk.frame(snap(state="idle"), 13.0).mouth_open == 0.0                    # not speaking: ignore level
     lk.caption("Hello", 1.0, 11.0)
     f = lk.frame(snap(), 11.2)
     assert f.caption == "Hello" and f.caption_alpha == 1.0

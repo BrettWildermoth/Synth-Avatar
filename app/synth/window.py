@@ -56,6 +56,16 @@ class Renderer:
     def draw(self, surf, f: Frame) -> None:
         surf.blit(self.plate, (0, 0))
         surf.blit(self.faces.get(f.face, self.faces["base"]), self.rect[:2])
+        if f.mouth_open > 0:                                          # continuous mouth: closed -> small -> ah / oo
+            small, wide = self.faces["mouth_small"], self.faces["mouth_oo" if f.mouth_oo else "mouth_ah"]
+            if f.mouth_open < 0.5:
+                small.set_alpha(int(255 * f.mouth_open / 0.5))
+                surf.blit(small, self.rect[:2])
+            else:
+                small.set_alpha(255)
+                surf.blit(small, self.rect[:2])
+                wide.set_alpha(int(255 * (f.mouth_open - 0.5) / 0.5))
+                surf.blit(wide, self.rect[:2])
         surf.blit(self.glow_surface(f), (0, 0), special_flags=self.pg.BLEND_RGB_ADD)
         if f.caption:
             self._caption(surf, f.caption, f.caption_alpha)
@@ -114,7 +124,7 @@ class BusClient(threading.Thread):
                         setattr(s, k, v)
                 self.snap = s
             elif t == "mouth":
-                self.look.mouth(float(ev["level"]), now)
+                self.look.mouth(float(ev["level"]), now, float(ev.get("shape", 0.0)))
             elif t == "say":
                 self.look.caption(ev["text"], say_ttl(ev["text"]), now)
             elif t == "summary":

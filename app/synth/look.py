@@ -13,8 +13,12 @@ CYAN = (80, 220, 255)
 MOOD = {"happy": (255, 190, 80), "puzzled": (190, 120, 255), "concerned": (255, 140, 60)}
 RED = (255, 60, 60)
 BLINK_SEQ = (("halfblink", 0.04), ("blink", 0.08), ("halfblink", 0.04))
-MOUTH_SMALL, MOUTH_OPEN = 0.15, 0.45           # mouth level thresholds
 MOUTH_HOLD = 0.3                                # s without a mouth event -> closed
+MOUTH_FLOOR, MOUTH_SPAN = 0.35, 0.6             # level -> opening: (level - floor) / span, clipped, ^MOUTH_GAMMA
+MOUTH_GAMMA = 1.2                               # the p95-normalised envelope sits at 0.5-0.9 while voiced; the floor
+MOUTH_SMOOTH_S = 0.04                           # makes syllable troughs (~0.45) close the mouth. One-pole on the drawn
+OO_SHAPE = 0.0                                  # opening avoids 30 Hz steps. Shape below 0 (this voice's low quartile)
+                                                # -> rounded "oo" sprite instead of "ah"
 CAPTION_FADE = 0.5
 
 
@@ -24,6 +28,8 @@ class Frame:
     glow: tuple = CYAN
     gain: float = 0.7                           # 0..1 glow brightness
     chase: float | None = None                  # 0..1 phase of a light travelling down the piping, None = steady
+    mouth_open: float = 0.0                     # 0 closed .. 1 fully open; the window cross-fades the mouth sprites
+    mouth_oo: bool = False                      # rounded (oo) rather than open (ah) at the top of the range
     caption: str | None = None
     caption_alpha: float = 0.0
 
@@ -33,17 +39,15 @@ class Look:
         self.rng = rng or random.Random()
         self.next_blink = 0.0
         self.blink_start: float | None = None
-        self.mouth_level, self.mouth_at = 0.0, -1e9
-        self.oo = False
-        self._was_open = False
+        self.mouth_level, self.mouth_shape, self.mouth_at = 0.0, 0.0, -1e9
+        self.open_drawn, self.open_at = 0.0, None
         self.captions: list[tuple[str, float]] = []   # (text, until)
 
     # -- transient inputs ------------------------------------------------------------------------------------------
-    def mouth(self, level: float, now: float) -> None:
-        if level > MOUTH_OPEN and not self._was_open:
-            self.oo = not self.oo                     # alternate ah / oo per loud syllable
-        self._was_open = level > MOUTH_OPEN
-        self.mouth_level, self.mouth_at = max(0.0, min(1.0, level)), now
+    def mouth(self, level: float, now: float, shape: float = 0.0) -> None:
+        self.mouth_level = max(0.0, min(1.0, level))
+        self.mouth_shape = max(-1.0, min(1.0, shape))
+        self.mouth_at = now
 
     def caption(self, text: str, ttl_s: float, now: float) -> None:
         self.captions = [(t, u) for t, u in self.captions if u > now] + [(text, now + ttl_s)]
@@ -78,13 +82,18 @@ class Look:
             face = "concerned"
         speaking = st == "speaking" or snap.get("speaking")
         level = self.mouth_level if (speaking and now - self.mouth_at < MOUTH_HOLD) else 0.0
-        if level > MOUTH_OPEN:
-            face = "mouth_oo" if self.oo else "mouth_ah"
-        elif level > MOUTH_SMALL:
-            face = "mouth_small"
+        target = max(0.0, min(1.0, (level - MOUTH_FLOOR) / MOUTH_SPAN)) ** MOUTH_GAMMA
+        if self.open_at is None or now - self.open_at > 1.0:
+            self.open_drawn = target
+        else:
+            k = 1 - math.exp(-(now - self.open_at) / MOUTH_SMOOTH_S)
+            self.open_drawn += k * (target - self.open_drawn)
+        self.open_at = now
+        f.mouth_open = self.open_drawn if self.open_drawn > 0.01 else 0.0
+        f.mouth_oo = self.mouth_shape < OO_SHAPE
         if st == "sleeping":
             face = "blink"
-        elif level <= MOUTH_SMALL:
+        else:
             b = self._blink_face(now)
             if b:
                 face = b

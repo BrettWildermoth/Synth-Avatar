@@ -67,20 +67,31 @@ def chunks(text: str) -> list[str]:
 
 
 # -- envelope ------------------------------------------------------------------------------------------------------
-def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 120.0) -> np.ndarray:
-    """Mouth level per 20 ms hop, 0..1 (D19: RMS, attack/release one-pole, p95-normalised, gamma 0.8)."""
+def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 120.0) -> tuple[np.ndarray, np.ndarray]:
+    """Per 20 ms hop: (level 0..1, shape -1..1).
+
+    level: D19 recipe — RMS, attack/release one-pole, p95-normalised, gamma 0.8.
+    shape: spectral centroid, 500 Hz ("oo", rounded) -> -1 … 2.5 kHz ("ee", wide) -> +1, level-gated, 80 ms smoothed.
+    """
     hop = int(sr * HOP_S)
     n = max(1, len(audio) // hop)
     a = audio[: n * hop].reshape(n, hop).astype(np.float32)
     rms = np.sqrt((a * a).mean(1))
+    spec = np.abs(np.fft.rfft(a * np.hanning(hop), axis=1))
+    freqs = np.fft.rfftfreq(hop, 1 / sr)
+    cent = (spec * freqs).sum(1) / (spec.sum(1) + 1e-9)
+    bright = np.clip((np.log(cent + 1) - np.log(500)) / (np.log(2500) - np.log(500)) * 2 - 1, -1, 1)
     ka = 1 - np.exp(-HOP_S * 1000 / attack_ms)
     kr = 1 - np.exp(-HOP_S * 1000 / release_ms)
-    env = np.zeros(n, np.float32)
+    ks = 1 - np.exp(-HOP_S * 1000 / 80.0)
+    gate_ref = np.percentile(rms, 95) * 0.15 + 1e-9
+    env, shape = np.zeros(n, np.float32), np.zeros(n, np.float32)
     for i in range(1, n):
         k = ka if rms[i] > env[i - 1] else kr
         env[i] = env[i - 1] + k * (rms[i] - env[i - 1])
+        shape[i] = shape[i - 1] + ks * (bright[i] * min(1.0, rms[i] / gate_ref) - shape[i - 1])
     env = np.clip(env / (np.percentile(env, 95) + 1e-6), 0, 1)
-    return env ** GAMMA
+    return env ** GAMMA, shape
 
 
 # -- synthesis -----------------------------------------------------------------------------------------------------
@@ -110,11 +121,11 @@ class KokoroSynth:
 
 # -- playback ------------------------------------------------------------------------------------------------------
 class Player:
-    """Queue of (utt_id, audio, env, last) chunks played by a sounddevice callback. The callback is the clock."""
+    """Queue of (utt_id, audio, (env, shape), last) chunks played by a sounddevice callback. The callback is the clock."""
 
     def __init__(self, device=None, stream=True):
         self.lock = threading.Lock()
-        self.items: list[tuple[str, np.ndarray, np.ndarray, bool]] = []
+        self.items: list[tuple[str, np.ndarray, tuple[np.ndarray, np.ndarray], bool]] = []
         self.pos = 0
         self.started: queue.Queue = queue.Queue()      # utt_ids whose first chunk began playing
         self.finished: queue.Queue = queue.Queue()     # utt_ids whose last chunk finished
@@ -126,7 +137,7 @@ class Player:
                                           blocksize=int(SR * 0.02), callback=self.callback)
             self.stream.start()
 
-    def enqueue(self, utt_id: str, audio: np.ndarray, env: np.ndarray, last: bool) -> None:
+    def enqueue(self, utt_id: str, audio: np.ndarray, env: tuple[np.ndarray, np.ndarray], last: bool) -> None:
         with self.lock:
             self.items.append((utt_id, audio, env, last))
 
@@ -156,14 +167,14 @@ class Player:
                         self.finished.put(utt)
         outdata[:, 0] = out
 
-    def level(self) -> tuple[str | None, float]:
-        """(utt_id, mouth level) for the sample being played now."""
+    def level(self) -> tuple[str | None, float, float]:
+        """(utt_id, mouth level, shape) for the sample being played now."""
         with self.lock:
             if not self.items:
-                return None, 0.0
-            utt, _, env, _ = self.items[0]
-            i = int(self.pos / (SR * HOP_S))
-            return utt, float(env[min(i, len(env) - 1)])
+                return None, 0.0, 0.0
+            utt, _, (env, shape), _ = self.items[0]
+            i = min(int(self.pos / (SR * HOP_S)), len(env) - 1)
+            return utt, float(env[i]), float(shape[i])
 
 
 # -- the voice -----------------------------------------------------------------------------------------------------
@@ -224,9 +235,9 @@ class Voice:
             self.publish(make("speech", "core", phase="start", utt_id=utt, text=m.get("text", "")))
             if m.get("emotion"):
                 self.publish(make("emotion", "core", emotion=m["emotion"], ttl_ms=int(2000 + len(m.get("text", "")) * 70)))
-        utt, level = self.player.level()
+        utt, level, shape = self.player.level()
         if utt is not None:
-            self.publish(make("mouth", "core", utt_id=utt, level=round(level, 3)))
+            self.publish(make("mouth", "core", utt_id=utt, level=round(level, 3), shape=round(shape, 2)))
         while not self.player.finished.empty():
             utt = self.player.finished.get()
             self.publish(make("speech", "core", phase="end", utt_id=utt))
@@ -241,7 +252,7 @@ def run(test_line: str | None = None) -> None:
     log.info("Kokoro ready on %s in %.1f s (voice %s)", synth.provider, time.time() - t0, cfg["voice"])
     player = Player(cfg["device"])
     if test_line:
-        v = Voice(lambda ev: print(ev["type"], {k: ev[k] for k in ev if k in ("phase", "level", "text")}), synth.synth, player)
+        v = Voice(lambda ev: print(ev["type"], {k: ev[k] for k in ev if k in ("phase", "level", "shape", "text")}), synth.synth, player)
         v.request(test_line, "test", None)
         end = time.time() + 60
         while time.time() < end and "test" in v.meta:                 # meta entry goes when speech end is published

@@ -82,7 +82,8 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
   rectangles + tintable piping glow). Same events, no GPU needed. This is also the art
   path for the board. *(built, phase 2, D23: `synth window`, pygame-ce, 30 fps, ~8 ms a frame; `synth assets`
   builds plate / glow / face sprites + manifest into `assets/build/`; the Look state machine in `synth/look.py`
-  implements the table in 3.4 — mouth from `mouth` level thresholds 0.15 / 0.45, ah/oo alternating, blinks
+  implements the table in 3.4 — mouth cross-faded closed → small → ah/oo from the `mouth` level (floor 0.35 of the
+  normalised envelope, so syllable troughs close it), oo from the spectral `shape`, blinks
   every 3–5 s, chase = brightness sweep down the glow; `say` / `summary` / `caption` show as captions.)*
 - **Piping glow = status light:** the jacket's neon piping is a separate glow layer
   (`base − piping_off`) recoloured per state.

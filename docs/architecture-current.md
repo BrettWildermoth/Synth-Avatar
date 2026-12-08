@@ -20,7 +20,7 @@ Stop → one-sentence summary.
 layer = base − piping_off, nine face sprites composited with feathered diff masks, one 180×126 face rectangle,
 `manifest.json`). `synth window` (pygame-ce, 480×800, borderless, always-on-top, 30 fps, ~8 ms per frame) draws
 plate → face sprite → tinted glow → caption from the bus snapshot via the Look state machine (`synth/look.py`):
-idle pulse + blinks, listening bright, thinking/working chase, speaking mouth from `mouth` levels, moods tint the
+idle pulse + blinks, listening bright, thinking/working chase, speaking mouth cross-faded from `mouth` level + shape, moods tint the
 piping, error red, sleeping dim; `say` / `summary` / `caption` appear as captions.
 
 **App, phase 3:** `synth voice` — Kokoro-82M on CUDA (TF32 off, `af_jessica`, 2.3 s load) in its own process, fed by

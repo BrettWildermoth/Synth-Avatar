@@ -28,7 +28,7 @@ copy ..\spike\03_kokoro\models\kokoro-v1.0.onnx models\kokoro\   # + voices-v1.0
 | MCP server | `synth/mcp_server.py`, `.mcp.json` | stdio; tools `speak`, `set_state`, `show_caption`, `set_mute`, `get_status`. Project-scoped: approve once when Claude Code asks |
 | Console | `synth/console.py` | one line per event, piping colour hint per state |
 | Assets | `synth/assets.py`, `synth assets` | framing B crop → plate (piping off), glow (base − piping_off), face sprites with feathered diff masks, `manifest.json` in `assets/build/` (gitignored) |
-| Look | `synth/look.py` | pure state machine: snapshot + time → face, glow colour/gain/chase, caption. Mouth thresholds 0.15 / 0.45, blinks every 3–5 s |
+| Look | `synth/look.py` | pure state machine: snapshot + time → face, glow colour/gain/chase, caption. Mouth opening = (level − 0.35) / 0.6 smoothed 40 ms, cross-faded closed → small → ah/oo (oo when shape < 0), blinks every 3–5 s |
 | Voice | `synth/voice.py`, `synth voice` | own process; Kokoro on CUDA (TF32 off, `af_jessica`); `say` → sentence chunks (first clause early) → sounddevice queue; the callback is the clock for `mouth` at 30 Hz; `speech start/end`; mute; summaries spoken unless Claude spoke (D24); `~/.synth/voice.json` |
 | Window | `synth/window.py`, `synth window` | pygame-ce 480×800, 30 fps; plate → face → tinted glow (additive) → caption; bus client thread with reconnect; position/top/border remembered in `~/.synth/window.json` |
 

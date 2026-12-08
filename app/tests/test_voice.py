@@ -22,11 +22,15 @@ def tone(seconds, freq=220.0, amp=0.5):
 
 def test_envelope_follows_audio():
     a = np.concatenate([np.zeros(int(SR * 0.3), np.float32), tone(0.4), np.zeros(int(SR * 0.3), np.float32)])
-    e = envelope(a)
-    assert len(e) == int(len(a) / (SR * HOP_S))
+    e, s = envelope(a)
+    assert len(e) == len(s) == int(len(a) / (SR * HOP_S))
     assert e[:10].max() == 0.0 and e[20:30].min() > 0.8 and e[-5:].max() < 0.3
     assert e[16] > e[15] > e[14] >= 0                                    # 40 ms attack ramps, not a step
     assert e.max() <= 1.0
+    # shape: a 220 Hz tone is "oo" (negative), a 3 kHz tone is "ee" (positive); silence stays near 0
+    assert s[25:30].mean() < -0.5 and abs(s[:10]).max() < 0.01
+    _, s2 = envelope(np.concatenate([np.zeros(int(SR * 0.3), np.float32), tone(0.4, 3000.0)]))
+    assert s2[25:30].mean() > 0.5
 
 
 def test_player_fill_and_events():
@@ -34,7 +38,7 @@ def test_player_fill_and_events():
     a1, a2 = tone(0.05), tone(0.03, 440)
     p.enqueue("u1", a1, envelope(a1), last=False)
     p.enqueue("u1", a2, envelope(a2), last=True)
-    p.enqueue("u2", tone(0.02), np.ones(1, np.float32), last=True)
+    p.enqueue("u2", tone(0.02), (np.ones(1, np.float32), np.zeros(1, np.float32)), last=True)
     frames = int(SR * 0.02)
     out = np.zeros((frames, 1), np.float32)
     played = []
@@ -46,7 +50,11 @@ def test_player_fill_and_events():
     assert np.allclose(audio[: len(expected)], expected) and np.all(audio[len(expected):] == 0)
     assert [p.started.get(), p.started.get()] == ["u1", "u2"] and p.started.empty()
     assert [p.finished.get(), p.finished.get()] == ["u1", "u2"] and p.finished.empty()
-    assert p.level() == (None, 0.0)
+    assert p.level() == (None, 0.0, 0.0)
+    p.enqueue("u3", tone(0.1), (np.linspace(0, 1, 5, dtype=np.float32), np.full(5, -0.5, np.float32)), last=True)
+    assert p.level() == ("u3", 0.0, -0.5)
+    p.callback(out, frames)                                              # one hop in -> second env entry
+    assert p.level()[1] == pytest.approx(0.25)
 
 
 class FakePlayer(Player):
@@ -84,7 +92,7 @@ def test_voice_event_order():
     assert [e["type"] for e in events] == ["speech", "emotion", "mouth"]
     assert events[0]["phase"] == "start" and events[0]["utt_id"] == "m1" and events[0]["text"].startswith("Build")
     assert events[1]["emotion"] == "happy" and events[1]["ttl_ms"] > 2000
-    assert events[2]["utt_id"] == "m1" and 0.0 <= events[2]["level"] <= 1.0
+    assert events[2]["utt_id"] == "m1" and 0.0 <= events[2]["level"] <= 1.0 and -1.0 <= events[2]["shape"] <= 1.0
     player.play_all()
     v.tick(1.0)
     assert events[-1] == {**events[-1], "type": "speech", "phase": "end", "utt_id": "m1"}
