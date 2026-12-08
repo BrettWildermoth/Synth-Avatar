@@ -1,4 +1,4 @@
-"""Swimlane diagram of the current Project Synth implementation (spike 1b + 4).
+"""Swimlane diagram of the current Project Synth implementation (spike 1b + 1d + 4).
 
 Run: python tools/diagrams/swim_current.py  -> docs/diagrams/avatar-architecture-current.{png,svg}
 Needs matplotlib, numpy, Pillow. Update the text when the implementation changes.
@@ -77,19 +77,20 @@ def path(pts, label=None, lpos=None):
 
 # Files lane (0)
 box("A", 0, "warping_spade.onnx", "stock LivePortrait ONNX")
-box("B", 0, "source_b_480x800.png", "framing B crop of base.jpg")
-box("C", 0, "motion templates (.pkl)", "d0 · talking · shake_face", dot=True)
+box("B", 0, "src_framingB_pad.png", "framing B + 170 px headroom\n(background extended)")
+box("C", 0, "motion templates (.pkl)", "d0 · talking · shake_face")
 box("F", 0, "clips/*.mp4", "results/*.json · gpu_*.csv")
 # Build lane (1)
 box("A", 1, "ONNX → fp16 → engine", "GridSample kept fp32 · 28 s\nwarping_spade_fp16.trt")
 # CPU lane (2)
-box("B", 2, "Face detect + crop", "InsightFace · onnxruntime (CPU)")
+box("B", 2, "Face detect + crop", "InsightFace (CPU)\nwide crop: scale 2.7")
 box("C", 2, "Driver generator", "template ping-pong, or\nsynthetic blink + lip-open")
 box("F", 2, "d2h → uint8 frame", "0.4 ms · imageio MP4 writer")
 # PyTorch lane (3)
 box("B", 3, "Source features", "appearance f_s · keypoints x_s\npaste-back mask")
 box("C", 3, "Motion + stitching MLP", "keypoints x_d · 1.3 ms")
-box("E", 3, "GPU paste-back", "grid_sample + mask blend\n0.4 ms → 480×800")
+box("E", 3, "GPU paste-back", "grid_sample + mask blend\n0.6 ms · cut to 480×800")
+box("F", 3, "Body layer", "breathing · sway ·\nshoulder lifts · 1.1 ms", dot=True)
 # TRT lane (4)
 box("D", 4, "Warping + SPADE engine", "fp16 · 32–35 ms → 512² crop\n5 min sustained: 28.6 fps")
 # Measurement lane (5)
@@ -111,7 +112,8 @@ arrow((cols["C"], lane_y[2] - h), (cols["C"], lane_y[3] + h), "targets", lx=2.8)
 arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
 arrow((cols["C"] + BW / 2, lane_y[3] - 1.2), (cols["D"] - BW / 2 + 1.5, lane_y[4] + h), "f_s, x_s, x_d", lx=1.8, ly=0.9)
 arrow((cols["D"] + BW / 2 - 1.5, lane_y[4] + h), (cols["E"] - BW / 2, lane_y[3] - 1.2), "512² crop", lx=-1.8, ly=0.9)
-arrow((cols["E"] + BW / 2, lane_y[3] + 1.2), (cols["F"] - BW / 2 + 1.0, lane_y[2] - h), "480×800 frame", lx=-3.6, ly=1.0)
+arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))
+arrow((cols["F"], lane_y[3] + h), (cols["F"], lane_y[2] - h), "480×800 frame", lx=4.2)
 arrow((cols["F"], lane_y[2] + h), (cols["F"], lane_y[0] - h), "25 fps MP4")
 # measurement wraps everything
 ax.text(cols["B"], lane_y[5], "wraps every stage  ⟶", ha="center", va="center", fontsize=10, color=MUTED, style="italic")
@@ -137,21 +139,21 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, 61.4, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike 1b + 4", fontsize=15, color="#b9c6e4", va="center")
-ax.text(tx, 58.4, "LivePortrait animating the Gemini base image at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit 17f7994 · 2026-12-08", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike 1b + 1d + 4", fontsize=15, color="#b9c6e4", va="center")
+ax.text(tx, 58.4, "LivePortrait (wide crop + headroom) + procedural body layer at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
+ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit cd6aa23 · 2026-12-08", fontsize=10.5, color="#9aa8c7", va="center")
 # frame budget bar
 bx, by, bw, bh = 61, 57.6, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Per-frame budget at 25 fps = 40 ms", fontsize=10.5, color="#dfe6f5", va="center")
-ax.text(bx + bw, by + bh + 1.2, "34–37 ms  ·  27–29 fps  ✓", fontsize=11.5, color="#7ef0a6", va="center", ha="right", weight="bold")
-segs = [(1.3, "#f8dcc0"), (33.5, "#9fd3ae"), (0.4, "#f8dcc0"), (0.4, "#d6e6f7")]
+ax.text(bx + bw, by + bh + 1.2, "≈ 34.5 ms  ·  ≈ 29 fps  ✓ (est.)", fontsize=11.5, color="#7ef0a6", va="center", ha="right", weight="bold")
+segs = [(1.2, "#f8dcc0"), (31.3, "#9fd3ae"), (0.6, "#f8dcc0"), (1.1, "#f8dcc0"), (0.4, "#d6e6f7")]
 s_ = bw / 40.0; x = bx
 for ms, c in segs:
     ax.add_patch(Rectangle((x, by), ms * s_, bh, fc=c, ec="#2a3350", lw=0.6, zorder=3)); x += ms * s_
 ax.add_patch(Rectangle((x, by), bx + bw - x, bh, fc="none", ec="#9aa8c7", lw=0.8, hatch="//", zorder=3))
-ax.text(bx + 1.3 * s_ + 33.5 * s_ / 2, by + bh / 2, "TensorRT warp + SPADE  32–35 ms", ha="center", va="center", fontsize=9.5, color=INK, zorder=4)
-ax.text(bx + 0.1, by - 0.95, "motion 1.3 · paste 0.4 · d2h 0.4 ms · p90 ≤ 38 ms", fontsize=9, color="#9aa8c7", va="center")
-ax.text(bx + bw, by - 0.95, "headroom ~3–6 ms", fontsize=9, color="#9aa8c7", va="center", ha="right")
+ax.text(bx + 1.2 * s_ + 31.3 * s_ / 2, by + bh / 2, "TensorRT warp + SPADE  31–35 ms", ha="center", va="center", fontsize=9.5, color=INK, zorder=4)
+ax.text(bx + 0.1, by - 0.95, "motion 1.2 · paste 0.6 · body 1.1 · d2h 0.4 ms", fontsize=9, color="#9aa8c7", va="center")
+ax.text(bx + bw, by - 0.95, "headroom ~5 ms", fontsize=9, color="#9aa8c7", va="center", ha="right")
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
@@ -170,7 +172,7 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending check: hair crown stretches under head pose (talking / shake templates)", fontsize=9.8, color=INK, va="center")
+ax.text(3.0, 1.6, "pending check: re-time V5 on an idle GPU (StarCraft II was running) · body lifts not yet tied to speech", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((44, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(47.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((61, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))

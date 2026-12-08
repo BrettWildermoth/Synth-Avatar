@@ -4,24 +4,26 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-08, commit 17f7994 — spike 1b + 4
+**As of:** 2026-12-08, commit cd6aa23 — spike 1b + 1d + 4
 
-**What exists:** LivePortrait animating the Gemini base image (framing B, 480×800) on an RTX 4070 Laptop GPU (8 GB), Windows. Benchmark spike only; no app yet.
+**What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
+plus a procedural body layer (breathing, sway, shoulder lifts) — variant **V5**, chosen by Brett 2026-12-08, on an RTX 4070 Laptop GPU (8 GB), Windows. Benchmark spike only; no app yet.
 
 ## Pipeline (swimlanes: layer × stage)
 
 | Layer | Build once (offline) | Source prep (once, 1.1 s) | Drive (per frame) | Render (per frame) | Compose (per frame) | Output |
 |---|---|---|---|---|---|---|
-| Files on disk | warping_spade.onnx (stock LivePortrait) | source_b_480x800.png (framing B crop of base.jpg) | motion templates .pkl (d0, talking, shake_face) | | | clips/*.mp4, results/*.json, gpu_*.csv |
+| Files on disk | warping_spade.onnx (stock LivePortrait) | src_framingB_pad.png (framing B + 170 px headroom, background extended) | motion templates .pkl (d0, talking, shake_face) | | | clips/*.mp4, results/*.json, gpu_*.csv |
 | Offline build | build_engine.py: ONNX → fp16 (GridSample kept fp32) → TensorRT engine, 28 s | | | | | |
-| CPU · Python 3.11 (uv venv per test) | | Face detect + crop (InsightFace, onnxruntime CPU) | Driver generator (template ping-pong, or synthetic blink + lip-open) | | | d2h → uint8 frame 0.4 ms, imageio MP4 writer |
-| GPU · PyTorch 2.3 cu121 fp16 | | Source features (f_s, keypoints x_s, paste-back mask) | Motion + stitching MLP → x_d, 1.3 ms | | GPU paste-back (grid_sample + mask) 0.4 ms → 480×800 | |
+| CPU · Python 3.11 (uv venv per test) | | Face detect + crop (InsightFace, CPU); wide crop scale 2.7 | Driver generator (template ping-pong, or synthetic blink + lip-open) | | | d2h → uint8 frame 0.4 ms, imageio MP4 writer |
+| GPU · PyTorch 2.3 cu121 fp16 | | Source features (f_s, keypoints x_s, paste-back mask) | Motion + stitching MLP → x_d, 1.3 ms | | GPU paste-back (grid_sample + mask) 0.6 ms, cut to 480×800 → body layer (breathing 3 px · sway ±1° · shoulder lifts 8 px) 1.1 ms | |
 | GPU · TensorRT 11.5 fp16 | | | | Warping + SPADE engine 32–35 ms → 512×512 face crop; 5 min sustained 28.6 fps | | |
 | Measurement (spike/common/bench.py) | Shared harness | | Per-stage timers (perf_counter + cuda sync) | Fidelity: PSNR vs PyTorch 54–56 dB | GpuLogger (nvidia-smi → CSV) | Stats → JSON → RESULTS.md |
 
 ## Numbers
 
-- Per-frame budget at 25 fps = 40 ms; measured **34–37 ms → 27–29 fps** (p90 ≤ 38 ms). Headroom ~3–6 ms.
+- Per-frame budget at 25 fps = 40 ms. V5 estimate **≈ 34.5 ms → ≈ 29 fps** (clean V2 run 33.3 ms + body layer
+  1.1 ms); V5's own run read 39–46 ms because StarCraft II was using the GPU. Headroom ~5 ms.
 - PyTorch-only path: ~12 fps (warp 22 + decode 42 ms on GPU).
 - VRAM +1.9 GB over desktop baseline (peak 3.5 GB of 8).
 - 5-min sustained: 28.6 fps median, p90 36.8 ms; no throttling (SM 2295→2280 MHz, 110 W, max 88 °C).
@@ -29,8 +31,8 @@
 
 ## Pending checks
 
-- **Hair crown stretches under head pose** (Brett, clip review 2026-12-08): worst with `talking` / `shake_face`,
-  minimal with lip/eye retarget only. TensorRT clips preferred over PyTorch.
+- Re-time V5 on an idle GPU (StarCraft II was running during its run).
+- Body-layer shoulder lifts fire on a fixed schedule; to be tied to sentence starts / speech energy.
 - Agent SDK turn-2 latency spike (2.8–4.3 s) — try a warm-up turn.
 - Spike tests 2, 3, 5, 6: Whisper → Kokoro → mouth sync → everything together.
 

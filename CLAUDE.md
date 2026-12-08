@@ -29,7 +29,8 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
 27–29 fps**, passes ≥ 25). Resume with:
 
 1. ~~5-min sustained run~~ done 2026-12-08: 28.6 fps, no throttling (110 W, 88 °C max).
-2. Brett reviews clips: `spike/01_liveportrait/clips/*.mp4` (PyTorch) and `spike/01b_fasterlp/clips/trt_*.mp4`.
+2. ~~Clip review~~ done: TensorRT preferred; crown stretch fixed; **V5 adopted** (wide crop + headroom + body layer,
+   `spike/01b_fasterlp/variants.py`). Re-time V5 on an idle GPU.
 3. ~~Test 4 Agent SDK~~ done 2026-12-08: Haiku 0.95 s to first sentence; turn-2 slowness open (try warm-up turn).
 4. Then: test 2 Whisper (Brett records 10 utterances) → test 3 Kokoro (GPU and CPU) → 5 mouth sync → 6 all together.
 

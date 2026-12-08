@@ -21,7 +21,7 @@ Fill in per `docs/02-spike-plan.md`.
 | Total VRAM, all loaded | ≤ 6 GB | | |
 | LivePortrait fps, 5 min sustained | ≥ 20 fps | **28.6 fps** median, p90 36.8 ms, max 49.3 ms (8500 frames) | ✅ no throttling: SM 2295→2280 MHz, 110 W, 76→85 °C (max 88) |
 | Agent SDK session start-up | report | **1.9–2.0 s** (`connect()`, spawns CLI) | once per call; hide behind push-to-talk |
-| Visual quality | Brett happy | TensorRT clips preferred; **hair crown stretches** when talking (both paths) | ⚠️ fix to test — see 1c |
+| Visual quality | Brett happy | TensorRT preferred; crown stretch fixed (headroom + wide crop); **V5 chosen** | ✅ Brett likes V5 (2026-12-08) |
 | Mouth sync | looks like talking | | |
 
 ## Observations
@@ -127,5 +127,6 @@ TTFS = first `. ! ?` in the streamed text (what TTS would start on).
   Clip `clips/var_V5_V2_bodyplus.mp4`; side by side with V2 and V4 in `clips/grid_V2_bodyplus.mp4`.
   Body layer 1.1–1.4 ms. Total 39–46 ms in this run, but StarCraft II was using the GPU (37 % util at idle):
   TRT stage 37–42 ms vs 31 ms clean. Re-time on an idle GPU before trusting frame-rate numbers from this run.
+- **Brett: "like V5"** → adopted: headroom source, crop scale 2.7, full head pose, stronger body layer.
 
 ## Recommendation
