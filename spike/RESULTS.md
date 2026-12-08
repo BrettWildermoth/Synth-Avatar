@@ -187,6 +187,7 @@ and a 5-sentence paragraph streamed sentence by sentence (next sentence synthesi
   output is not available on any GPU path. **Brett: listen to `samples/_ab_cpu_stock_then_gpu_patched.wav`** (3 sentences,
   stock CPU then patched GPU each) and say if the patched one sounds any different.
 - **Voice audition** (`samples/<voice>.wav`, 15 female en voices, 5 Synth-style sentences each; `_all_voices_intro.wav`
-  = one line per voice): Brett to pick. `af_heart` used for all timings above.
+  = one line per voice): **Brett picked `af_jessica`** (D16). `af_heart` was used for the timings above; the voice is
+  just a 256-float style vector, so timing is voice-independent.
 
 ## Recommendation
