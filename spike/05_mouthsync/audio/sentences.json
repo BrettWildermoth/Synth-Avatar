@@ -1,0 +1,5 @@
+{
+ "s1": "Hi Brett, I am here. What are we working on today?",
+ "s2": "The build passed, and all forty-two tests are green. The TensorRT engine is using about one point nine gigabytes of VRAM.",
+ "s3": "Hmm, that is odd. The panel stays black after reset, so let us check the DSI clock first. If that is fine, I would look at the backlight enable pin next."
+}

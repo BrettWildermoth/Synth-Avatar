@@ -1,0 +1,308 @@
+{
+  "timestamp": "2026-12-09T00:00:09",
+  "environment": {
+    "python": "3.11.18",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU, 617.14, 8188 MiB, [N/A]",
+    "torch": "2.3.0+cu121",
+    "torch_cuda": "12.1",
+    "cudnn": 8801,
+    "packages": [
+      "Jinja2==3.1.6",
+      "MarkupSafe==2.1.5",
+      "PyYAML==6.0.1",
+      "Pygments==2.21.0",
+      "aiofiles==23.2.1",
+      "albucore==0.3.13",
+      "albumentations==1.4.10",
+      "annotated-doc==0.0.7",
+      "annotated-types==0.8.0",
+      "anyio==4.16.0",
+      "certifi==2026.11.20",
+      "cffi==2.1.1",
+      "charset-normalizer==3.5.3",
+      "click==8.5.1",
+      "cloudpickle==3.1.3",
+      "colorama==0.4.6",
+      "coloredlogs==15.0.1",
+      "contourpy==1.3.3",
+      "cycler==0.12.1",
+      "docstring_parser==0.18.0",
+      "fastapi==0.165.2",
+      "ffmpeg-python==0.2.0",
+      "ffmpy==1.0.0",
+      "filelock==4.2.4",
+      "flatbuffers==25.12.19",
+      "fonttools==4.69.1",
+      "fsspec==2026.9.0",
+      "future==1.0.0",
+      "gradio==5.1.0",
+      "gradio_client==1.4.0",
+      "h11==0.16.0",
+      "httpcore==1.0.9",
+      "httpx==0.29.0",
+      "huggingface_hub==0.36.2",
+      "humanfriendly==10.1",
+      "idna==3.21",
+      "imageio-ffmpeg==0.5.1",
+      "imageio==2.34.2",
+      "inquirerpy==0.3.4",
+      "intel-openmp==2021.4.0",
+      "joblib==1.6.0",
+      "kiwisolver==1.5.1",
+      "lazy-loader==0.6",
+      "lmdb==1.4.1",
+      "markdown-it-py==4.3.0",
+      "matplotlib==3.9.0",
+      "mdurl==0.1.2",
+      "mkl==2021.4.0",
+      "mpmath==1.3.0",
+      "narwhals==2.30.0",
+      "networkx==3.6.1",
+      "numkong==7.8.7",
+      "numpy==1.26.4",
+      "onnx==1.16.1",
+      "onnxconverter-common==1.16.0",
+      "onnxruntime-gpu==1.18.0",
+      "opencv-python-headless==4.11.0.86",
+      "opencv-python==4.10.0.84",
+      "opentelemetry-api==1.46.1",
+      "orjson==3.13.0",
+      "packaging==26.4",
+      "pandas==2.3.3",
+      "pfzy==0.3.4",
+      "pillow==10.4.0",
+      "prompt_toolkit==3.0.53",
+      "protobuf==7.36.2",
+      "pycparser==3.12",
+      "pydantic==2.14.4",
+      "pydantic_core==2.50.5",
+      "pydub==0.25.1",
+      "pykalman==0.9.7",
+      "pyparsing==3.3.3",
+      "pyreadline3==3.5.6",
+      "python-dateutil==4.0.0",
+      "python-multipart==0.0.34",
+      "pytz==2026.6",
+      "regex==2026.12.6",
+      "requests==2.34.2",
+      "rich==13.7.1",
+      "ruff==0.17.6",
+      "safetensors==0.8.0",
+      "scikit-image==0.24.0",
+      "scikit-learn==1.9.1",
+      "scipy==1.13.1",
+      "semantic-version==2.10.0",
+      "setuptools==84.2.1",
+      "shellingham==1.5.4",
+      "shtab==1.14.1",
+      "soundfile==0.14.0",
+      "starlette==1.10.0",
+      "stringzilla==5.3.2",
+      "sympy==1.14.0",
+      "tbb==2021.13.1",
+      "tensorrt_cu12==11.5.0.63",
+      "tensorrt_cu12_bindings==11.5.0.63",
+      "tensorrt_cu12_libs==11.5.0.63",
+      "threadpoolctl==3.8.0",
+      "tifffile==2026.3.3",
+      "tokenizers==0.15.2",
+      "tomlkit==0.12.0",
+      "torch==2.3.0+cu121",
+      "torchvision==0.18.0+cu121",
+      "tqdm==4.66.4",
+      "transformers==4.38.0",
+      "truststore==0.10.5",
+      "typer==0.24.2",
+      "typing-inspection==0.4.5",
+      "typing_extensions==4.16.0",
+      "tyro==0.8.5",
+      "tzdata==2026.6",
+      "urllib3==2.8.0",
+      "uvicorn==0.55.0",
+      "wcwidth==0.9.6",
+      "websockets==12.0"
+    ]
+  },
+  "gpu_at_save": {
+    "memory.used": "3827",
+    "memory.total": "8188",
+    "utilization.gpu": "0",
+    "temperature.gpu": "57",
+    "power.draw": "20.09",
+    "clocks.sm": "2505",
+    "clocks.mem": "8101",
+    "pstate": "P0",
+    "clocks_throttle_reasons.active": "0x0000000000000400"
+  },
+  "results": {
+    "pose": 0.6,
+    "lookahead_ms": 0.0,
+    "lip_max": 0.45,
+    "gamma": 0.8,
+    "sentences": {
+      "s1": {
+        "frames": 67,
+        "audio_s": 2.6666666666666665,
+        "envelope": {
+          "hops": 133,
+          "peak_rms": 0.21812179684638977,
+          "mean_env": 0.5028026700019836,
+          "voiced_frac": 0.9172932330827067
+        },
+        "ms": {
+          "motion": {
+            "n": 67,
+            "median": 1.664999988861382,
+            "p90": 2.803299983497709,
+            "min": 1.277600007597357,
+            "max": 26.443299953825772,
+            "mean": 2.313308952960061
+          },
+          "trt": {
+            "n": 67,
+            "median": 30.391800042707473,
+            "p90": 31.451100017875433,
+            "min": 29.2512999731116,
+            "max": 95.8229000098072,
+            "mean": 31.459055226747946
+          },
+          "paste": {
+            "n": 67,
+            "median": 0.5295000155456364,
+            "p90": 0.636699958704412,
+            "min": 0.2959999837912619,
+            "max": 22.42709998972714,
+            "mean": 0.8336059686574918
+          },
+          "body": {
+            "n": 67,
+            "median": 1.2811000342480838,
+            "p90": 1.4427999849431217,
+            "min": 0.4420999903231859,
+            "max": 1.559099997393787,
+            "mean": 1.058459705012892
+          },
+          "total": {
+            "n": 67,
+            "median": 33.87420001672581,
+            "p90": 35.430399992037565,
+            "min": 32.213600003160536,
+            "max": 146.02519996697083,
+            "mean": 35.664429853378394
+          }
+        },
+        "clip": "s1.mp4",
+        "text": "Hi Brett, I am here. What are we working on today?"
+      },
+      "s2": {
+        "frames": 178,
+        "audio_s": 7.125333333333334,
+        "envelope": {
+          "hops": 356,
+          "peak_rms": 0.2576937973499298,
+          "mean_env": 0.4755735397338867,
+          "voiced_frac": 0.898876404494382
+        },
+        "ms": {
+          "motion": {
+            "n": 178,
+            "median": 1.799999998183921,
+            "p90": 2.7649999829009175,
+            "min": 1.2610999983735383,
+            "max": 3.209599992260337,
+            "mean": 1.9704438196599818
+          },
+          "trt": {
+            "n": 178,
+            "median": 30.04080001846887,
+            "p90": 30.53869999712333,
+            "min": 28.579599980730563,
+            "max": 31.210299988742918,
+            "mean": 30.03744550606529
+          },
+          "paste": {
+            "n": 178,
+            "median": 0.47530001029372215,
+            "p90": 0.6174000445753336,
+            "min": 0.29739999445155263,
+            "max": 1.0711000068113208,
+            "mean": 0.4867713501431006
+          },
+          "body": {
+            "n": 178,
+            "median": 0.7682000286877155,
+            "p90": 1.4398000203073025,
+            "min": 0.4343999898992479,
+            "max": 1.7167999758385122,
+            "mean": 0.9105904482362603
+          },
+          "total": {
+            "n": 178,
+            "median": 33.386449998943135,
+            "p90": 34.59140000632033,
+            "min": 31.286699988413602,
+            "max": 35.351799975614995,
+            "mean": 33.40525112410463
+          }
+        },
+        "clip": "s2.mp4",
+        "text": "The build passed, and all forty-two tests are green. The TensorRT engine is using about one point nine gigabytes of VRAM."
+      },
+      "s3": {
+        "frames": 213,
+        "audio_s": 8.533333333333333,
+        "envelope": {
+          "hops": 426,
+          "peak_rms": 0.24744732677936554,
+          "mean_env": 0.484092116355896,
+          "voiced_frac": 0.8755868544600939
+        },
+        "ms": {
+          "motion": {
+            "n": 213,
+            "median": 2.1241000504232943,
+            "p90": 2.8740999987348914,
+            "min": 1.281399978324771,
+            "max": 4.211899999063462,
+            "mean": 2.1588610337080847
+          },
+          "trt": {
+            "n": 213,
+            "median": 30.29590001096949,
+            "p90": 31.06170002138242,
+            "min": 28.694899985566735,
+            "max": 31.95959998993203,
+            "mean": 30.284411268431185
+          },
+          "paste": {
+            "n": 213,
+            "median": 0.5222000181674957,
+            "p90": 0.6286000134423375,
+            "min": 0.29479997465386987,
+            "max": 0.8997999830171466,
+            "mean": 0.5005882624449305
+          },
+          "body": {
+            "n": 213,
+            "median": 0.9240999934263527,
+            "p90": 1.4541999553330243,
+            "min": 0.4525999538600445,
+            "max": 1.724699977785349,
+            "mean": 0.9838568069644167
+          },
+          "total": {
+            "n": 213,
+            "median": 33.98750000633299,
+            "p90": 35.10500001721084,
+            "min": 31.82340000057593,
+            "max": 37.20859996974468,
+            "mean": 33.92771737154862
+          }
+        },
+        "clip": "s3.mp4",
+        "text": "Hmm, that is odd. The panel stays black after reset, so let us check the DSI clock first. If that is fine, I would look at the backlight enable pin next."
+      }
+    }
+  }
+}

@@ -22,7 +22,7 @@ Fill in per `docs/02-spike-plan.md`.
 | LivePortrait fps, 5 min sustained | ≥ 20 fps | **28.6 fps** median, p90 36.8 ms, max 49.3 ms (8500 frames) | ✅ no throttling: SM 2295→2280 MHz, 110 W, 76→85 °C (max 88) |
 | Agent SDK session start-up | report | **1.9–2.0 s** (`connect()`, spawns CLI) | once per call; hide behind push-to-talk |
 | Visual quality | Brett happy | TensorRT preferred; crown stretch fixed (headroom + wide crop); **V5 chosen** | ✅ Brett likes V5 (2026-12-08) |
-| Mouth sync | looks like talking | | |
+| Mouth sync | looks like talking | RMS envelope → retarget_lip, offline render with audio: `spike/05_mouthsync/clips/s1–s3.mp4` | 🟡 Brett to judge (lag? 40 ms look-ahead variant `s1_la40.mp4`) |
 
 ## Observations
 
@@ -246,5 +246,21 @@ and a 5-sentence paragraph streamed sentence by sentence (next sentence synthesi
 - **Voice audition** (`samples/<voice>.wav`, 15 female en voices, 5 Synth-style sentences each; `_all_voices_intro.wav`
   = one line per voice): **Brett picked `af_jessica`**, also likes `af_heart` (D16) — keep the voice a config setting. `af_heart` was used for the timings above; the voice is
   just a 256-float style vector, so timing is voice-independent.
+
+### 5. Mouth sync — Kokoro audio → lip-open envelope → LivePortrait TRT + body layer — 2026-12-09
+
+`spike/05_mouthsync/render_mouthsync.py` (01b venv). Three `af_jessica` sentences (2.7 / 7.1 / 8.5 s). Per frame: head
+pose from the `talking` template at 0.6× (rotation/scale/translation only — the driver's mouth is *not* used), scheduled
+blinks, V9 body layer, and the lips from the audio: RMS per 20 ms hop, instant attack / ~60 ms release, normalised to the
+95th percentile, `lip_open = 0.45 · env^0.8` into `retarget_lip`. Audio muxed with ffmpeg (imageio-ffmpeg).
+
+- Mouth clearly open on loud hops, closed in pauses (checked frame-by-frame); 88–92 % of hops are "voiced" at the
+  0.1 threshold — the release tail bridges short gaps, which reads as natural rather than flappy. Judgement is Brett's.
+- Cost: motion + stitching + eye/lip retarget MLPs **1.7–2.1 ms** per frame (was 0.7 without retargeting); frame total
+  **33.4–34.0 ms**, unchanged within noise. The envelope itself is microseconds.
+- Real-time path for the app: the same per-frame function with `lip_at(t_playback + lookahead)`; the look-ahead is the
+  only tunable. Variant with 40 ms look-ahead: `clips/s1_la40.mp4`.
+- Caveat: amplitude-only — no viseme shapes, so "mm" and "ah" look the same width; fine for a video-call feel, revisit
+  only if Brett wants more.
 
 ## Recommendation
