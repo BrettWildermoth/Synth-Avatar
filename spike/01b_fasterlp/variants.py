@@ -101,7 +101,7 @@ class BodyLayer:
     def __init__(self, breath_px=2.0, breath_period=4.6, sway_deg=0.6, shrug_px=5.0,
                  shrug_times=(1.4, 4.9, 8.1), shoulders=((70, 455), (415, 445)),
                  calm=False, head_frac=0.25, expand=0.004,
-                 chest=None, chest_sigma=(110, 90), chest_expand=0.0, chest_box=None):
+                 chest=None, chest_sigma=(110, 90), chest_expand=0.0, chest_box=None, bust=None):
         """calm: chest/shoulder-weighted breath (head moves head_frac of it), quicker inhale than
         exhale (40/60) and a slowly wandering period, instead of a symmetric whole-upper-body sine."""
         ys, xs = torch.meshgrid(torch.arange(FH, device="cuda", dtype=torch.float32),
@@ -113,12 +113,20 @@ class BodyLayer:
         self.shoulder = sum(torch.exp(-(((xs - sx) / 115) ** 2 + ((ys - sy) / 95) ** 2)) for sx, sy in shoulders)
         self.shoulder = self.shoulder.clamp(max=1)
         self.chest_w = None
+        self.bust_w = None
         if chest_box:  # breath on a full-width chest band (Brett's red box), 40 px soft edges
-            y0, y1 = chest_box
-            a = ((ys - y0) / 40).clamp(0, 1); b_ = ((y1 - ys) / 40).clamp(0, 1)
-            self.chest_w = (a * a * (3 - 2 * a)) * (b_ * b_ * (3 - 2 * b_))
-            self.cx, self.cy = FW / 2, (y0 + y1) / 2
+            if len(chest_box) == 2:   # (y0, y1): full-width band, 40 px soft edges
+                (y0, y1), (x0, x1), e = chest_box, (-1e4, 1e4), 40.0
+            else:                     # (x0, y0, x1, y1): rectangle, 30 px soft edges
+                (x0, y0, x1, y1), e = chest_box, 30.0
+            ss = lambda v: (lambda c: c * c * (3 - 2 * c))(v.clamp(0, 1))
+            self.chest_w = ss((ys - y0) / e) * ss((y1 - ys) / e) * ss((xs - x0) / e) * ss((x1 - xs) / e)
+            self.cx, self.cy = (FW / 2, (y0 + y1) / 2) if len(chest_box) == 2 else ((x0 + x1) / 2, (y0 + y1) / 2)
             self.breath_w = self.chest_w
+            self.bust_w, self.bust_px = None, 0.0
+            if bust:   # extra lift on the bust (cx, cy, sx, sy, px), kept inside the band
+                bx, by, bsx, bsy, self.bust_px = bust
+                self.bust_w = torch.exp(-(((xs - bx) / bsx) ** 2 + ((ys - by) / bsy) ** 2)) * self.chest_w
         elif chest:  # breath on the chest only: Gaussian on the sternum, shoulders and head held still
             cx, cy = chest
             g = torch.exp(-(((xs - cx) / chest_sigma[0]) ** 2 + ((ys - cy) / chest_sigma[1]) ** 2))
@@ -162,6 +170,8 @@ class BodyLayer:
         b = self.breath(t)
         dy = -p["breath_px"] * b * self.breath_w - p["shrug_px"] * self.envelope(t) * self.shoulder
         dx = p["expand"] * b * (self.x - FW / 2) * self.upper * (1 - self.upper)   # slight chest expansion
+        if getattr(self, "bust_w", None) is not None:
+            dy = dy - self.bust_px * b * self.bust_w
         if self.chest_w is not None and p["chest_expand"]:                        # chest swells about its centre
             e = p["chest_expand"] * b * self.chest_w
             dx = dx + e * (self.x - self.cx)
@@ -258,7 +268,15 @@ def main():
          # Brett: chest = red box (frame y ~490-680, full width) -> V6d breath applied to that band
          ("V7d_box", "pad", 2.7, 1.0, dict(breath_px=0.7, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
                                             shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True, expand=0.0,
-                                            chest_box=(490, 680)))]
+                                            chest_box=(490, 680))),
+         # Brett: "the region in the box needs to rise and fall, the breasts move up and down slightly"
+         # Brett: bust box (screen 98-417 x 544-682 -> frame x 97-411, y 536-672) rises and falls
+         ("V8a_bust", "pad", 2.7, 1.0, dict(breath_px=1.5, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                             shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True, expand=0.0,
+                                             chest_box=(97, 536, 411, 672), bust=(254, 604, 90, 45, 0.8))),
+         ("V8b_bust_more", "pad", 2.7, 1.0, dict(breath_px=2.2, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                                  shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True, expand=0.0,
+                                                  chest_box=(97, 536, 411, 672), bust=(254, 604, 90, 45, 1.2)))]
     if a.only:
         V = [v for v in V if v[0] in a.only]
     out, clips = {}, {}
