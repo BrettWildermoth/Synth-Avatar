@@ -30,7 +30,7 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
 
 1. ~~5-min sustained run~~ done 2026-12-08: 28.6 fps, no throttling (110 W, 88 °C max).
 2. ~~Clip review~~ done: TensorRT preferred; crown stretch fixed; **V5 adopted** (wide crop + headroom + body layer,
-   `spike/01b_fasterlp/variants.py`). Re-timed idle: 29.7 fps. Breathing too huffy → V7d (slow, chest band only) to review.
+   `spike/01b_fasterlp/variants.py`). Re-timed idle: 29.7 fps. Body layer now **V9**: slow chest/bust breath, sway, no idle shoulder lifts.
 3. ~~Test 4 Agent SDK~~ done 2026-12-08: Haiku 0.95 s to first sentence; turn-2 slowness open (try warm-up turn).
 4. Then: test 2 Whisper (Brett records 10 utterances) → test 3 Kokoro (GPU and CPU) → 5 mouth sync → 6 all together.
 

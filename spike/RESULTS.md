@@ -150,5 +150,10 @@ TTFS = first `. ! ?` in the streamed text (what TTS would start on).
   wandering period) on that band only, 40 px soft edges; head, shoulders and hips 0.00 px from breathing.
   Grids: `clips/grid_breathing2.mp4`, `grid_breathing3.mp4`, `grid_breathing_chest.mp4`, `grid_V6d_chest.mp4`,
   **`grid_chest_box.mp4` (V6d · V7c · V7d)**. Body layer 0.55–0.62 ms in every variant; totals 33.5–34.6 ms.
+- Brett: "the region in the box needs to rise and fall, the breasts move up and down slightly", with a tighter box
+  (frame x 97–411, y 536–672) → **V8a** (box 1.5 px + bust bump 0.8 px) and **V8b** (2.2 + 1.2 → 3.4 px peak at the bust).
+- Brett: "V8b from 0:11 on … before that is the shoulders" → the five scheduled shoulder lifts (0.8–10 s) were too much.
+  **V9 adopted** = V8b breathing (8 s, 40/60, wandering period) + sway 0.8°, **no idle shoulder lifts**.
+  Timing 33.7 ms (motion 0.7 · TRT 31.8 · paste 0.4 · body 0.54), p90 35.0. Clip `clips/var_V9_adopted.mp4`.
 
 ## Recommendation

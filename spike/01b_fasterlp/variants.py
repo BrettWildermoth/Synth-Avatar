@@ -276,7 +276,12 @@ def main():
                                              chest_box=(97, 536, 411, 672), bust=(254, 604, 90, 45, 0.8))),
          ("V8b_bust_more", "pad", 2.7, 1.0, dict(breath_px=2.2, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
                                                   shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True, expand=0.0,
-                                                  chest_box=(97, 536, 411, 672), bust=(254, 604, 90, 45, 1.2)))]
+                                                  chest_box=(97, 536, 411, 672), bust=(254, 604, 90, 45, 1.2))),
+         # Brett: "V8b from 0:11 on" -> the only change at ~10 s is the last shoulder lift ending, so
+         # V9 = V8b breathing + sway, no shoulder lifts in the idle loop (lifts to be driven by speech later)
+         ("V9_adopted", "pad", 2.7, 1.0, dict(breath_px=2.2, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                               shrug_times=(), calm=True, expand=0.0,
+                                               chest_box=(97, 536, 411, 672), bust=(254, 604, 90, 45, 1.2)))]
     if a.only:
         V = [v for v in V if v[0] in a.only]
     out, clips = {}, {}
