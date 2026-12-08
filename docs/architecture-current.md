@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-08, commit cd6aa23 — spike 1b + 1d + 4
+**As of:** 2026-12-08, commit 8d1f8c5 — spike 1b + 1d + 4
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (breathing, sway, shoulder lifts) — variant **V5**, chosen by Brett 2026-12-08, on an RTX 4070 Laptop GPU (8 GB), Windows. Benchmark spike only; no app yet.
@@ -16,14 +16,14 @@ plus a procedural body layer (breathing, sway, shoulder lifts) — variant **V5*
 | Files on disk | warping_spade.onnx (stock LivePortrait) | src_framingB_pad.png (framing B + 170 px headroom, background extended) | motion templates .pkl (d0, talking, shake_face) | | | clips/*.mp4, results/*.json, gpu_*.csv |
 | Offline build | build_engine.py: ONNX → fp16 (GridSample kept fp32) → TensorRT engine, 28 s | | | | | |
 | CPU · Python 3.11 (uv venv per test) | | Face detect + crop (InsightFace, CPU); wide crop scale 2.7 | Driver generator (template ping-pong, or synthetic blink + lip-open) | | | d2h → uint8 frame 0.4 ms, imageio MP4 writer |
-| GPU · PyTorch 2.3 cu121 fp16 | | Source features (f_s, keypoints x_s, paste-back mask) | Motion + stitching MLP → x_d, 1.3 ms | | GPU paste-back (grid_sample + mask) 0.6 ms, cut to 480×800 → body layer (breathing 3 px · sway ±1° · shoulder lifts 8 px) 1.1 ms | |
+| GPU · PyTorch 2.3 cu121 fp16 | | Source features (f_s, keypoints x_s, paste-back mask) | Motion + stitching MLP → x_d, 0.7 ms | | GPU paste-back (grid_sample + mask) 0.4 ms, cut to 480×800 → body layer (breathing 3 px · sway ±1° · shoulder lifts 8 px) 0.55 ms | |
 | GPU · TensorRT 11.5 fp16 | | | | Warping + SPADE engine 32–35 ms → 512×512 face crop; 5 min sustained 28.6 fps | | |
 | Measurement (spike/common/bench.py) | Shared harness | | Per-stage timers (perf_counter + cuda sync) | Fidelity: PSNR vs PyTorch 54–56 dB | GpuLogger (nvidia-smi → CSV) | Stats → JSON → RESULTS.md |
 
 ## Numbers
 
-- Per-frame budget at 25 fps = 40 ms. V5 estimate **≈ 34.5 ms → ≈ 29 fps** (clean V2 run 33.3 ms + body layer
-  1.1 ms); V5's own run read 39–46 ms because StarCraft II was using the GPU. Headroom ~5 ms.
+- Per-frame budget at 25 fps = 40 ms. V5 re-timed on an idle GPU: **33.7 ms → 29.7 fps** (p90 34.4 ms;
+  motion 0.7 · TRT 31.5 · paste 0.4 · body 0.55 · d2h 0.4). Headroom ~6 ms.
 - PyTorch-only path: ~12 fps (warp 22 + decode 42 ms on GPU).
 - VRAM +1.9 GB over desktop baseline (peak 3.5 GB of 8).
 - 5-min sustained: 28.6 fps median, p90 36.8 ms; no throttling (SM 2295→2280 MHz, 110 W, max 88 °C).
@@ -31,7 +31,7 @@ plus a procedural body layer (breathing, sway, shoulder lifts) — variant **V5*
 
 ## Pending checks
 
-- Re-time V5 on an idle GPU (StarCraft II was running during its run).
+- V5 breathing reads as huffing (Brett); slow chest-only breath (V7d: 0.7 px, 8 s, chest band y 490–680) under review.
 - Body-layer shoulder lifts fire on a fixed schedule; to be tied to sentence starts / speech energy.
 - Agent SDK turn-2 latency spike (2.8–4.3 s) — try a warm-up turn.
 - Spike tests 2, 3, 5, 6: Whisper → Kokoro → mouth sync → everything together.

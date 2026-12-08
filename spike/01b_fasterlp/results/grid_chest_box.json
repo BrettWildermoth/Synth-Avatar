@@ -1,0 +1,372 @@
+{
+  "timestamp": "2026-12-08T20:52:45",
+  "environment": {
+    "python": "3.11.18",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU, 617.14, 8188 MiB, [N/A]",
+    "torch": "2.3.0+cu121",
+    "torch_cuda": "12.1",
+    "cudnn": 8801,
+    "packages": [
+      "Jinja2==3.1.6",
+      "MarkupSafe==2.1.5",
+      "PyYAML==6.0.1",
+      "Pygments==2.21.0",
+      "aiofiles==23.2.1",
+      "albucore==0.3.13",
+      "albumentations==1.4.10",
+      "annotated-doc==0.0.7",
+      "annotated-types==0.8.0",
+      "anyio==4.16.0",
+      "certifi==2026.11.20",
+      "charset-normalizer==3.5.3",
+      "click==8.5.1",
+      "cloudpickle==3.1.3",
+      "colorama==0.4.6",
+      "coloredlogs==15.0.1",
+      "contourpy==1.3.3",
+      "cycler==0.12.1",
+      "docstring_parser==0.18.0",
+      "fastapi==0.165.2",
+      "ffmpeg-python==0.2.0",
+      "ffmpy==1.0.0",
+      "filelock==4.2.4",
+      "flatbuffers==25.12.19",
+      "fonttools==4.69.1",
+      "fsspec==2026.9.0",
+      "future==1.0.0",
+      "gradio==5.1.0",
+      "gradio_client==1.4.0",
+      "h11==0.16.0",
+      "httpcore==1.0.9",
+      "httpx==0.29.0",
+      "huggingface_hub==0.36.2",
+      "humanfriendly==10.1",
+      "idna==3.21",
+      "imageio-ffmpeg==0.5.1",
+      "imageio==2.34.2",
+      "inquirerpy==0.3.4",
+      "intel-openmp==2021.4.0",
+      "joblib==1.6.0",
+      "kiwisolver==1.5.1",
+      "lazy-loader==0.6",
+      "lmdb==1.4.1",
+      "markdown-it-py==4.3.0",
+      "matplotlib==3.9.0",
+      "mdurl==0.1.2",
+      "mkl==2021.4.0",
+      "mpmath==1.3.0",
+      "narwhals==2.30.0",
+      "networkx==3.6.1",
+      "numkong==7.8.7",
+      "numpy==1.26.4",
+      "onnx==1.16.1",
+      "onnxconverter-common==1.16.0",
+      "onnxruntime-gpu==1.18.0",
+      "opencv-python-headless==4.11.0.86",
+      "opencv-python==4.10.0.84",
+      "opentelemetry-api==1.46.1",
+      "orjson==3.13.0",
+      "packaging==26.4",
+      "pandas==2.3.3",
+      "pfzy==0.3.4",
+      "pillow==10.4.0",
+      "prompt_toolkit==3.0.53",
+      "protobuf==7.36.2",
+      "pydantic==2.14.4",
+      "pydantic_core==2.50.5",
+      "pydub==0.25.1",
+      "pykalman==0.9.7",
+      "pyparsing==3.3.3",
+      "pyreadline3==3.5.6",
+      "python-dateutil==4.0.0",
+      "python-multipart==0.0.34",
+      "pytz==2026.6",
+      "regex==2026.12.6",
+      "requests==2.34.2",
+      "rich==13.7.1",
+      "ruff==0.17.6",
+      "safetensors==0.8.0",
+      "scikit-image==0.24.0",
+      "scikit-learn==1.9.1",
+      "scipy==1.13.1",
+      "semantic-version==2.10.0",
+      "setuptools==84.2.1",
+      "shellingham==1.5.4",
+      "shtab==1.14.1",
+      "starlette==1.10.0",
+      "stringzilla==5.3.2",
+      "sympy==1.14.0",
+      "tbb==2021.13.1",
+      "tensorrt_cu12==11.5.0.63",
+      "tensorrt_cu12_bindings==11.5.0.63",
+      "tensorrt_cu12_libs==11.5.0.63",
+      "threadpoolctl==3.8.0",
+      "tifffile==2026.3.3",
+      "tokenizers==0.15.2",
+      "tomlkit==0.12.0",
+      "torch==2.3.0+cu121",
+      "torchvision==0.18.0+cu121",
+      "tqdm==4.66.4",
+      "transformers==4.38.0",
+      "truststore==0.10.5",
+      "typer==0.24.2",
+      "typing-inspection==0.4.5",
+      "typing_extensions==4.16.0",
+      "tyro==0.8.5",
+      "tzdata==2026.6",
+      "urllib3==2.8.0",
+      "uvicorn==0.55.0",
+      "wcwidth==0.9.6",
+      "websockets==12.0"
+    ]
+  },
+  "gpu_at_save": {
+    "memory.used": "3999",
+    "memory.total": "8188",
+    "utilization.gpu": "4",
+    "temperature.gpu": "63",
+    "power.draw": "3.64",
+    "clocks.sm": "210",
+    "clocks.mem": "405",
+    "pstate": "P8",
+    "clocks_throttle_reasons.active": "0x0000000000000001"
+  },
+  "results": {
+    "V6d_slow": {
+      "crop_scale": 2.7,
+      "pose": 1.0,
+      "body": {
+        "breath_px": 0.7,
+        "breath_period": 8.0,
+        "sway_deg": 0.8,
+        "shrug_px": 8.0,
+        "shrug_times": [
+          0.8,
+          2.9,
+          4.9,
+          7.0,
+          8.9
+        ],
+        "calm": true,
+        "head_frac": 0.05,
+        "expand": 0.0
+      },
+      "headroom_rows": 170,
+      "crop_top_y_in_frame": [
+        -16,
+        -89
+      ],
+      "crown": {
+        "n": 450,
+        "median": 19.603796005249023,
+        "p90": 27.848526000976562,
+        "min": 4.589762210845947,
+        "max": 35.88353729248047,
+        "mean": 19.96420403904385
+      },
+      "worst_frame": 393,
+      "ms": {
+        "motion": {
+          "n": 450,
+          "median": 0.7236499805003405,
+          "p90": 1.3241000124253333,
+          "min": 0.6018000422045588,
+          "max": 4.541600006632507,
+          "mean": 0.8953646664869868
+        },
+        "trt": {
+          "n": 450,
+          "median": 31.6099000046961,
+          "p90": 32.9261000151746,
+          "min": 29.659799998626113,
+          "max": 58.2313000340946,
+          "mean": 31.82212644398937
+        },
+        "paste": {
+          "n": 450,
+          "median": 0.42284998926334083,
+          "p90": 0.6683000246994197,
+          "min": 0.32980000833049417,
+          "max": 1.7999999690800905,
+          "mean": 0.4875344436408745
+        },
+        "body": {
+          "n": 450,
+          "median": 0.5620500014629215,
+          "p90": 1.3963999808765948,
+          "min": 0.4251999780535698,
+          "max": 2.873699995689094,
+          "mean": 0.7939011103007942
+        },
+        "total": {
+          "n": 450,
+          "median": 33.75324999797158,
+          "p90": 35.254199989140034,
+          "min": 32.10760001093149,
+          "max": 61.17589998757467,
+          "mean": 33.99892666441802
+        }
+      }
+    },
+    "V7c_V6d_chest": {
+      "crop_scale": 2.7,
+      "pose": 1.0,
+      "body": {
+        "breath_px": 0.7,
+        "breath_period": 8.0,
+        "sway_deg": 0.8,
+        "shrug_px": 8.0,
+        "shrug_times": [
+          0.8,
+          2.9,
+          4.9,
+          7.0,
+          8.9
+        ],
+        "calm": true,
+        "expand": 0.0,
+        "chest": [
+          250,
+          590
+        ],
+        "chest_expand": 0.006
+      },
+      "headroom_rows": 170,
+      "crop_top_y_in_frame": [
+        -16,
+        -89
+      ],
+      "crown": {
+        "n": 450,
+        "median": 19.598215103149414,
+        "p90": 27.8472900390625,
+        "min": 4.564432144165039,
+        "max": 35.882389068603516,
+        "mean": 19.960435416963364
+      },
+      "worst_frame": 393,
+      "ms": {
+        "motion": {
+          "n": 450,
+          "median": 0.7091000152286142,
+          "p90": 1.2362999841570854,
+          "min": 0.57050003670156,
+          "max": 2.663999970536679,
+          "mean": 0.874857334420085
+        },
+        "trt": {
+          "n": 450,
+          "median": 32.427950034616515,
+          "p90": 33.298399997875094,
+          "min": 30.667299986816943,
+          "max": 34.502100024838,
+          "mean": 32.459397110829336
+        },
+        "paste": {
+          "n": 450,
+          "median": 0.41640002746134996,
+          "p90": 0.7404999923892319,
+          "min": 0.32970000756904483,
+          "max": 1.4111000346019864,
+          "mean": 0.49524311092682183
+        },
+        "body": {
+          "n": 450,
+          "median": 0.6201000069268048,
+          "p90": 1.2923000031150877,
+          "min": 0.48699998296797276,
+          "max": 3.6938999546691775,
+          "mean": 0.8471540003342347
+        },
+        "total": {
+          "n": 450,
+          "median": 34.601549996295944,
+          "p90": 35.7979999971576,
+          "min": 32.732399995438755,
+          "max": 39.38370000105351,
+          "mean": 34.67665155651048
+        }
+      }
+    },
+    "V7d_box": {
+      "crop_scale": 2.7,
+      "pose": 1.0,
+      "body": {
+        "breath_px": 0.7,
+        "breath_period": 8.0,
+        "sway_deg": 0.8,
+        "shrug_px": 8.0,
+        "shrug_times": [
+          0.8,
+          2.9,
+          4.9,
+          7.0,
+          8.9
+        ],
+        "calm": true,
+        "expand": 0.0,
+        "chest_box": [
+          490,
+          680
+        ]
+      },
+      "headroom_rows": 170,
+      "crop_top_y_in_frame": [
+        -16,
+        -89
+      ],
+      "crown": {
+        "n": 450,
+        "median": 19.598215103149414,
+        "p90": 27.8472900390625,
+        "min": 4.564432144165039,
+        "max": 35.882389068603516,
+        "mean": 19.960435416963364
+      },
+      "worst_frame": 393,
+      "ms": {
+        "motion": {
+          "n": 450,
+          "median": 0.7307999767363071,
+          "p90": 1.644000003580004,
+          "min": 0.5507000023499131,
+          "max": 3.6696000024676323,
+          "mean": 0.9385442196960665
+        },
+        "trt": {
+          "n": 450,
+          "median": 31.877250032266602,
+          "p90": 32.5458999723196,
+          "min": 30.02910001669079,
+          "max": 47.419700014870614,
+          "mean": 31.99363200006903
+        },
+        "paste": {
+          "n": 450,
+          "median": 0.42764999670907855,
+          "p90": 0.8274000138044357,
+          "min": 0.28899998869746923,
+          "max": 2.3821000359021127,
+          "mean": 0.5286075569327093
+        },
+        "body": {
+          "n": 450,
+          "median": 0.5535000236704946,
+          "p90": 1.8213000148534775,
+          "min": 0.4352999967522919,
+          "max": 6.395300035364926,
+          "mean": 0.840721999346796
+        },
+        "total": {
+          "n": 450,
+          "median": 33.91440000268631,
+          "p90": 35.75290000298992,
+          "min": 31.892700004391372,
+          "max": 50.218400021549314,
+          "mean": 34.3015057760446
+        }
+      }
+    }
+  }
+}

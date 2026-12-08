@@ -99,7 +99,11 @@ class BodyLayer:
     """
 
     def __init__(self, breath_px=2.0, breath_period=4.6, sway_deg=0.6, shrug_px=5.0,
-                 shrug_times=(1.4, 4.9, 8.1), shoulders=((70, 455), (415, 445))):
+                 shrug_times=(1.4, 4.9, 8.1), shoulders=((70, 455), (415, 445)),
+                 calm=False, head_frac=0.25, expand=0.004,
+                 chest=None, chest_sigma=(110, 90), chest_expand=0.0, chest_box=None):
+        """calm: chest/shoulder-weighted breath (head moves head_frac of it), quicker inhale than
+        exhale (40/60) and a slowly wandering period, instead of a symmetric whole-upper-body sine."""
         ys, xs = torch.meshgrid(torch.arange(FH, device="cuda", dtype=torch.float32),
                                 torch.arange(FW, device="cuda", dtype=torch.float32), indexing="ij")
         self.x, self.y = xs, ys
@@ -108,8 +112,38 @@ class BodyLayer:
         self.upper = t * t * (3 - 2 * t)
         self.shoulder = sum(torch.exp(-(((xs - sx) / 115) ** 2 + ((ys - sy) / 95) ** 2)) for sx, sy in shoulders)
         self.shoulder = self.shoulder.clamp(max=1)
+        self.chest_w = None
+        if chest_box:  # breath on a full-width chest band (Brett's red box), 40 px soft edges
+            y0, y1 = chest_box
+            a = ((ys - y0) / 40).clamp(0, 1); b_ = ((y1 - ys) / 40).clamp(0, 1)
+            self.chest_w = (a * a * (3 - 2 * a)) * (b_ * b_ * (3 - 2 * b_))
+            self.cx, self.cy = FW / 2, (y0 + y1) / 2
+            self.breath_w = self.chest_w
+        elif chest:  # breath on the chest only: Gaussian on the sternum, shoulders and head held still
+            cx, cy = chest
+            g = torch.exp(-(((xs - cx) / chest_sigma[0]) ** 2 + ((ys - cy) / chest_sigma[1]) ** 2))
+            self.chest_w = g * (1 - self.shoulder)
+            self.cx, self.cy = cx, cy
+            self.breath_w = self.chest_w
+        elif calm:   # full breath below the neck (y > 400), head_frac of it above y = 320
+            n = ((ys - 320) / 80).clamp(0, 1)
+            n = n * n * (3 - 2 * n)
+            self.breath_w = self.upper * (head_frac + (1 - head_frac) * n)
+        else:
+            self.breath_w = self.upper
         self.p = dict(breath_px=breath_px, breath_period=breath_period, sway_deg=sway_deg,
-                      shrug_px=shrug_px, shrug_times=shrug_times)
+                      shrug_px=shrug_px, shrug_times=shrug_times, calm=calm, expand=expand,
+                      chest_expand=chest_expand)
+
+    def breath(self, t: float) -> float:
+        p = self.p
+        if not p["calm"]:
+            return 0.5 - 0.5 * math.cos(2 * math.pi * t / p["breath_period"])
+        ph = t / p["breath_period"] + 0.12 * math.sin(2 * math.pi * t / 17.0) + 0.06 * math.sin(2 * math.pi * t / 6.1)
+        f = ph % 1.0
+        if f < 0.4:                                           # inhale
+            return 0.5 - 0.5 * math.cos(math.pi * f / 0.4)
+        return 0.5 + 0.5 * math.cos(math.pi * (f - 0.4) / 0.6)  # slower exhale
 
     def envelope(self, t: float) -> float:
         s = 0.0
@@ -125,9 +159,13 @@ class BodyLayer:
 
     def grid(self, t: float):
         p = self.p
-        b = 0.5 - 0.5 * math.cos(2 * math.pi * t / p["breath_period"])
-        dy = -p["breath_px"] * b * self.upper - p["shrug_px"] * self.envelope(t) * self.shoulder
-        dx = 0.004 * b * (self.x - FW / 2) * self.upper * (1 - self.upper)   # slight chest expansion
+        b = self.breath(t)
+        dy = -p["breath_px"] * b * self.breath_w - p["shrug_px"] * self.envelope(t) * self.shoulder
+        dx = p["expand"] * b * (self.x - FW / 2) * self.upper * (1 - self.upper)   # slight chest expansion
+        if self.chest_w is not None and p["chest_expand"]:                        # chest swells about its centre
+            e = p["chest_expand"] * b * self.chest_w
+            dx = dx + e * (self.x - self.cx)
+            dy = dy + e * (self.y - self.cy)
         th = math.radians(p["sway_deg"]) * (0.6 * math.sin(2 * math.pi * t / 7.3) + 0.4 * math.sin(2 * math.pi * t / 3.1 + 1))
         px, py = FW / 2, FH + 250                                            # pivot below the frame (hips)
         c, s = math.cos(th), math.sin(th)
@@ -189,7 +227,38 @@ def main():
          ("V2_pad_wide", "pad", 2.7, 1.0, False), ("V3_pose0.4", "pad", 2.7, 0.4, False),
          ("V4_body", "pad", 2.7, 0.4, True),
          ("V5_V2_bodyplus", "pad", 2.7, 1.0, dict(breath_px=3.0, sway_deg=1.0, shrug_px=8.0,
-                                                   shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9)))]
+                                                   shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9))),
+         # V6: V5 with calm breathing (Brett: V5 breathing looks like huffing)
+         ("V6a_calm", "pad", 2.7, 1.0, dict(breath_px=1.5, breath_period=5.2, sway_deg=1.0, shrug_px=8.0,
+                                             shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True,
+                                             head_frac=0.25, expand=0.002)),
+         ("V6b_calmer", "pad", 2.7, 1.0, dict(breath_px=1.0, breath_period=5.8, sway_deg=1.0, shrug_px=8.0,
+                                               shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True,
+                                               head_frac=0.1, expand=0.0)),
+         # Brett: "a little bit calmer" -> smaller, slower breath, head almost still, gentler sway
+         ("V6c_calmest", "pad", 2.7, 1.0, dict(breath_px=0.7, breath_period=6.3, sway_deg=0.8, shrug_px=8.0,
+                                                shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True,
+                                                head_frac=0.05, expand=0.0)),
+         # Brett: "slower sine wave" -> V6c with an 8 s breath (7.5 breaths/min)
+         ("V6d_slow", "pad", 2.7, 1.0, dict(breath_px=0.7, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                             shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True,
+                                             head_frac=0.05, expand=0.0)),
+         # Brett: "should be the chest moving for breathing, not the shoulders" -> V7: chest-only
+         # breath (rise + slight swell), 8 s, shoulders and head still apart from lifts and sway
+         ("V7a_chest", "pad", 2.7, 1.0, dict(breath_px=1.5, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                              shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True, expand=0.0,
+                                              chest=(250, 590), chest_expand=0.012)),
+         ("V7b_chest_sine", "pad", 2.7, 1.0, dict(breath_px=1.5, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                                   shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=False, expand=0.0,
+                                                   chest=(250, 590), chest_expand=0.012)),
+         # Brett: "V6d but on the chest" -> V6d timing/shape/amplitude, chest region
+         ("V7c_V6d_chest", "pad", 2.7, 1.0, dict(breath_px=0.7, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                                  shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True, expand=0.0,
+                                                  chest=(250, 590), chest_expand=0.006)),
+         # Brett: chest = red box (frame y ~490-680, full width) -> V6d breath applied to that band
+         ("V7d_box", "pad", 2.7, 1.0, dict(breath_px=0.7, breath_period=8.0, sway_deg=0.8, shrug_px=8.0,
+                                            shrug_times=(0.8, 2.9, 4.9, 7.0, 8.9), calm=True, expand=0.0,
+                                            chest_box=(490, 680)))]
     if a.only:
         V = [v for v in V if v[0] in a.only]
     out, clips = {}, {}

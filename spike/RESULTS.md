@@ -128,5 +128,27 @@ TTFS = first `. ! ?` in the streamed text (what TTS would start on).
   Body layer 1.1–1.4 ms. Total 39–46 ms in this run, but StarCraft II was using the GPU (37 % util at idle):
   TRT stage 37–42 ms vs 31 ms clean. Re-time on an idle GPU before trusting frame-rate numbers from this run.
 - **Brett: "like V5"** → adopted: headroom source, crop scale 2.7, full head pose, stronger body layer.
+- **Re-timed on an idle GPU** (300 frames, `results/grid_breathing.json`), median ms:
+
+  | Variant | motion | TRT | paste | body | total | p90 |
+  |---|---|---|---|---|---|---|
+  | V2 (no body) | 0.75 | 31.3 | 0.39 | — | 32.5 | 33.1 |
+  | V5 | 0.70 | 31.5 | 0.39 | 0.55 | 33.3 | 34.0 |
+  | V6a calm | 0.75 | 31.9 | 0.43 | 0.57 | 34.0 | 35.0 |
+  | V6b calmer | 0.76 | 32.3 | 0.43 | 0.57 | 34.3 | 35.4 |
+
+  Plus d2h ~0.4 ms → V5 ≈ 33.7 ms, **29.7 fps**. Body layer costs 0.55 ms (the earlier 1.1 ms was contention).
+  V6 TRT creep (31.3 → 32.3 ms) is the GPU warming over the run, not the variant.
+- **Brett: V5 breathing looks like huffing.** Cause: 3 px lift of the whole upper body *including the head*,
+  symmetric sine, plus chest widening. V6 (`calm=True`): breath weighted to chest/shoulders (head moves 25 % / 10 %),
+  40/60 inhale/exhale, period wanders ±~15 %. V6a 1.5 px / 5.2 s; V6b 1.0 px / 5.8 s, no widening.
+  Side by side: `clips/grid_breathing.mp4` (V2 · V5 · V6a · V6b).
+- Brett, live feedback: "a little bit calmer" → **V6c** (0.7 px, 6.3 s, head 5 %, sway 0.8°); "slower sine wave" →
+  **V6d** (as V6c, 8 s = 7.5 breaths/min); "should be the chest moving, not the shoulders" → **V7a/b** (sternum
+  Gaussian, 1.5 px + 1.2 % swell; b = pure sine); "V6d but on the chest" → **V7c** (V6d on the sternum Gaussian);
+  chest = red box he marked (frame y ≈ 490–680, full width) → **V7d**: V6d breath (0.7 px, 8 s, 40/60 in/out,
+  wandering period) on that band only, 40 px soft edges; head, shoulders and hips 0.00 px from breathing.
+  Grids: `clips/grid_breathing2.mp4`, `grid_breathing3.mp4`, `grid_breathing_chest.mp4`, `grid_V6d_chest.mp4`,
+  **`grid_chest_box.mp4` (V6d · V7c · V7d)**. Body layer 0.55–0.62 ms in every variant; totals 33.5–34.6 ms.
 
 ## Recommendation
