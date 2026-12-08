@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-08, commit 48effce — spike 1b + 1d + 3 + 4
+**As of:** 2026-12-08, commit 548e7b5 — spike 1b + 1d + 3 + 4
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08, on an RTX 4070 Laptop GPU (8 GB), Windows. Benchmark spike only; no app yet.
@@ -42,4 +42,4 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
 
 ## Designed, not built yet
 
-Mic + VAD (push-to-talk) · Whisper STT · Agent SDK session (Max plan; spike measured 0.95 s) · Kokoro TTS (spike measured 0.15 s GPU) · Event bus (local WebSocket) · MCP server + hooks (Claude Code) · Avatar window (live renderer) · Board bridge (STM32F469I-DISCO companion display).
+Mic + VAD (push-to-talk) · Whisper STT · Agent SDK session (Max plan; spike measured 0.95 s) · Kokoro TTS (spike measured 0.15–0.2 s GPU) · Event bus (local WebSocket) · MCP server + hooks (Claude Code) · Avatar window (live renderer) · Board bridge (STM32F469I-DISCO companion display).
