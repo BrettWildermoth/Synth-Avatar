@@ -4,19 +4,20 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-09, commit 606a6a7 — spike 1b + 1d + 2 + 3 + 4 + 5
+**As of:** 2026-12-09, D20 (test 6, all together) — spike complete
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
-plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08, on an RTX 4070 Laptop GPU (8 GB), Windows. Benchmark spike only; no app yet.
+plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08 — and an audio-driven mouth (D19), on an RTX 4070 Laptop GPU (8 GB), Windows. Test 6 ran all of it together: STT, TTS and the avatar loop as three worker
+processes plus an orchestrator with a live Agent SDK session, in real turns. Benchmark spike only (all six tests done); no app yet.
 
 ## Pipeline (swimlanes: layer × stage)
 
 | Layer | Build once (offline) | Source prep (once, 1.1 s) | Drive (per frame) | Render (per frame) | Compose (per frame) | Output |
 |---|---|---|---|---|---|---|
-| Files on disk | warping_spade.onnx (stock LivePortrait) | src_framingB_pad.png (framing B + 170 px headroom, background extended) | motion templates .pkl (d0, talking, shake_face) | | | clips/*.mp4, results/*.json, gpu_*.csv |
+| Files on disk | warping_spade.onnx (stock LivePortrait) | src_framingB_pad.png (framing B + 170 px headroom, background extended) | motion templates .pkl (d0, talking, shake_face); speech audio .wav (Kokoro, test lines s1–s3) | | | clips/*.mp4 (with audio), results/*.json, gpu_*.csv |
 | Offline build | build_engine.py: ONNX → fp16 (GridSample kept fp32) → TensorRT engine, 28 s | | | | | |
-| CPU · Python 3.11 (uv venv per test) | | Face detect + crop (InsightFace, CPU); wide crop scale 2.7 | Driver generator (template ping-pong, or synthetic blink + lip-open) | | | d2h → uint8 frame 0.4 ms, imageio MP4 writer |
-| GPU · PyTorch 2.3 cu121 fp16 | | Source features (f_s, keypoints x_s, paste-back mask) | Motion + stitching MLP → x_d, 0.7 ms | | GPU paste-back (grid_sample + mask) 0.4 ms, cut to 480×800 → body layer (chest/bust box rises 2.2 px, bust 3.4 px peak, 8 s breath · sway ±0.8°) 0.55 ms | |
+| CPU · Python 3.11 (uv venv per test) | | Face detect + crop (InsightFace, CPU); wide crop scale 2.7 | Driver generator: blinks, nod, audio envelope + spectral centroid → mouth shapes (D19) | | | d2h → uint8 frame 0.4 ms, imageio MP4 writer, speech audio added to clips |
+| GPU · PyTorch 2.3 cu121 fp16 | | Source features (f_s, keypoints x_s, paste-back mask) | Motion + stitching MLP: template jaw/lip shapes, lower lip lifted → x_d, 0.7 ms (+1 ms mouth) | | GPU paste-back (grid_sample + mask) 0.4 ms, cut to 480×800 → body layer (chest/bust box rises 2.2 px, bust 3.4 px peak, 8 s breath · sway ±0.8°) 0.55 ms | |
 | GPU · TensorRT 11.5 fp16 | | | | Warping + SPADE engine 32–35 ms → 512×512 face crop; 5 min sustained 28.6 fps | | |
 | Measurement (spike/common/bench.py) | Shared harness | | Per-stage timers (perf_counter + cuda sync) | Fidelity: PSNR vs PyTorch 54–56 dB | GpuLogger (nvidia-smi → CSV) | Stats → JSON → RESULTS.md |
 
@@ -34,15 +35,19 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
   lifted, head nod; +1 ms per frame (33–34 ms total with pose, blinks, mouth and body layer). Clips `spike/05_mouthsync/clips/`.
 - Kokoro TTS spike (not built in): stock graph on GPU, TF32 off (D17): 0.20 s to first audio (p90 0.49 s), RTF 0.054,
   +1.2 GB VRAM; CPU int8 0.6–0.7 s, RTF 0.2. A CUDA STFT patch (0.15 s) was rejected in a blind listening test.
+- **All together (test 6, `spike/06_together/`):** key release → avatar speaking **1.87 s median, 2.20 s max** over 5 real
+  turns (STT 0.42 · Claude/Haiku 0.96 · TTS 0.43 · avatar 0.09 s); **VRAM 4.7 GB loaded, 5.2 GB after 6 turns**; avatar
+  **30.6 fps idle, 28.1 fps during turns** (worst 24.8). STT and TTS run 2–3× slower beside the render loop than alone.
+  A hidden warm-up turn after `connect()` removes the turn-2 spike.
 
 ## Pending checks
 
 - Shoulder lifts removed from the idle loop (Brett: too much on a fixed schedule); to be driven by speech
   (sentence starts / energy) in the app, and re-judged then.
-- Agent SDK turn-2 latency spike (2.8–4.3 s) — try a warm-up turn.
-- Kokoro GPU (1.2 GB) vs CPU int8 (0 VRAM, 0.6 s): decided in test 6 by the VRAM total.
-- Spike test 6: everything together (VRAM total, end-to-end turn).
+- GPU contention: STT 0.15 → 0.42 s and TTS 0.20 → 0.43 s beside the 30 fps render loop; render p90 up to 62 ms while a
+  sentence is synthesised. App: pre-rendered idle loop while listening/thinking; envelope computed off the render thread.
+- Brett to review `spike/RESULTS.md` (test 6 + recommendation) before phase 1 starts.
 
 ## Designed, not built yet
 
-Mic + VAD (push-to-talk) · Whisper STT (spike measured 0.15 s, small.en) · Agent SDK session (Max plan; spike measured 0.95 s) · Kokoro TTS (spike measured 0.2 s GPU) · Event bus (local WebSocket) · MCP server + hooks (Claude Code) · Avatar window (live renderer) · Board bridge (STM32F469I-DISCO companion display).
+Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Kokoro TTS (spike 0.2 s alone, 0.4 s in test 6; GPU) · Event bus (local WebSocket) · MCP server + hooks (Claude Code) · Avatar window (live renderer) · Board bridge (STM32F469I-DISCO companion display).

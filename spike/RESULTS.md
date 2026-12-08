@@ -13,12 +13,12 @@ Fill in per `docs/02-spike-plan.md`.
 | Measure | Target | Result | Notes |
 |---|---|---|---|
 | LivePortrait fps at 480×800 (alone) | ≥ 25 fps | **27–29 fps** TensorRT 11.5 fp16 + GPU paste-back (PyTorch: 12) | ✅ thin margin: 34–37 ms vs 40 ms |
-| LivePortrait fps with STT+TTS loaded | ≥ 20 fps | | |
+| LivePortrait fps with STT+TTS loaded | ≥ 20 fps | **30.6 fps idle, 28.1 fps during turns** (median of 5; worst turn 24.8 while 3 extra sentences were synthesised) | ✅ render p90 34 → 40–62 ms while Whisper/Kokoro run |
 | Whisper end-of-speech → text | ≤ 0.5 s | **small.en int8 + glossary prompt: 0.15 s** median (p90 0.20) · large-v3-turbo int8: 0.22 s · medium.en: 0.26–0.31 s | ✅ all models; WER 2 % on 11 lines, "Synth" 4/4 |
 | Kokoro time to first audio | ≤ 0.3 s | **GPU stock, TF32 off: 0.20 s** median (p90 0.49 s) · CPU int8 0.6–0.7 s · (patched 0.15 s rejected: audible) | ✅ GPU; ❌ CPU (but RTF 0.2, streams fine) |
 | Agent SDK time to first sentence | ≤ 1.5 s | **Haiku 5.5: 0.95 s** median, p90 1.35 s · Opus 5.5: 1.68 s · Sonnet 5.5: 1.50–1.61 s | ✅ Haiku only; worst cases 2.8–4.3 s (mostly turn 2) |
-| End of user speech → avatar speaking | ≤ 2.5 s | | |
-| Total VRAM, all loaded | ≤ 6 GB | | |
+| End of user speech → avatar speaking | ≤ 2.5 s | **1.87 s** median, p90/max **2.20 s** (5 real turns, Haiku) · STT 0.42 + Claude 0.96 + TTS 0.43 + avatar 0.09 | ✅ warm-up turn 2.66 s (first Claude turn 2.0 s) |
+| Total VRAM, all loaded | ≤ 6 GB | **4.7 GB** loaded, **5.2 GB** after 6 turns (+2.4 / +2.9 GB over a 2.4 GB desktop baseline) | ✅ Kokoro stays on the GPU (D17 stands) |
 | LivePortrait fps, 5 min sustained | ≥ 20 fps | **28.6 fps** median, p90 36.8 ms, max 49.3 ms (8500 frames) | ✅ no throttling: SM 2295→2280 MHz, 110 W, 76→85 °C (max 88) |
 | Agent SDK session start-up | report | **1.9–2.0 s** (`connect()`, spawns CLI) | once per call; hide behind push-to-talk |
 | Visual quality | Brett happy | TensorRT preferred; crown stretch fixed (headroom + wide crop); **V5 chosen** | ✅ Brett likes V5 (2026-12-08) |
@@ -274,4 +274,58 @@ blinks, V9 body layer, and the lips from the audio: RMS per 20 ms hop, instant a
 - Final per-frame cost unchanged: 33–34 ms with pose, blinks, mouth shapes, nod and body layer. Variants all in
   `render_mouthsync.py` (`--variant`, `--grid`), grids in `clips/s2_grid_*.mp4`.
 
+### 6. Everything together — one GPU, four processes, real turns — 2026-12-09
+
+`spike/06_together/`: `worker_stt.py` (02 venv, small.en int8 + glossary), `worker_tts.py` (03 venv, Kokoro stock graph on
+GPU, TF32 off, `af_jessica`), `worker_avatar.py` (01b venv, free-running TRT render loop with the V9 body and D2 mouth,
+every frame copied to the CPU as a window would), each behind a JSON-lines TCP socket; `orchestrator.py` (04 venv)
+drives one persistent Agent SDK session (Haiku, effort low, no tools). A turn = Brett's recording → STT → Claude streamed
+until the first `. ! ?` → Kokoro → `{"speak": wav}` to the avatar → first speaking frame rendered. The rest of the reply
+is synthesised sentence by sentence and queued while she speaks, so the STT/TTS load lands on the GPU during real playback.
+One hidden warm-up turn after `connect()`, then 5 measured turns; wall-clock stamps shared across the processes.
+
+| Turn | Utterance | STT | Claude → 1st sentence | TTS (sentence 1) | → first frame | **Total** | fps during turn |
+|---|---|---|---|---|---|---|---|
+| 0 warm-up | "OK, that looks good, thanks." | 330 | 1999 | 270 | 61 | 2661 | 28.7 |
+| 1 | "Hey Synth, are you there?" | 325 | 962 | 307 | 67 | **1661** | 28.2 |
+| 2 | COBS vs SLIP framing | 419 | 962 | 429 | 57 | **1868** | 24.8 |
+| 3 | open the results file, read the latency numbers | 427 | 914 | 411 | 95 | **1847** | 27.8 |
+| 4 | remind me to order JST connectors | 394 | 1044 | 537 | 88 | **2063** | 28.5 |
+| 5 | use the HAL instead of the LL drivers | 477 | 1048 | 575 | 101 | **2200** | 28.1 |
+
+ms; the fps window is key release → end of sentence 1. Raw: `results/together.json`, console log `results_run.log`.
+
+- **End to end 1.87 s median, 2.20 s worst (target ≤ 2.5 s).** Budget: STT 0.42 · Claude 0.96 · TTS 0.43 · avatar 0.09.
+  Claude's first sentence is half of it and the only stage not under local control.
+- **VRAM 4.7 GB with everything loaded, 5.2 GB after six turns** (desktop baseline 2.4 GB in this run, 1.4–1.7 GB in
+  earlier ones); 0.8 GB under the 6 GB target. Kokoro stays on the GPU (D17 stands); the CPU int8 fallback is not needed.
+- **Avatar 30.6 fps idle with everything loaded, 28.1 fps median during turns** (target ≥ 20). Worst turn 24.8 fps: the
+  4-sentence COBS/SLIP reply had three extra sentences synthesised while she spoke; render p90 rose from 34 to 62 ms,
+  max 89 ms. STT and TTS contend with the render loop for the GPU: STT **0.33–0.48 s** here vs 0.15 s alone, TTS
+  **0.31–0.57 s** vs 0.20 s alone (whole sentences, 1.4–5.8 s of audio, RTF ≈ 0.1). Both still inside their own targets.
+  In the app the pre-rendered idle loop from the design spec, shown while listening/thinking, hands them the GPU back.
+- **The warm-up turn works:** the first Claude turn after `connect()` took 2.0 s to the first sentence, the five after it
+  0.91–1.05 s with no turn-2 spike (spike 4 saw 2.8–4.3 s). Keep one hidden turn at session start.
+- First-frame latency 57–101 ms after the wav is written: the avatar loop reads the wav, computes the envelope and
+  spectral centroid (one STFT pass) on the render thread, then renders one frame. Computing the envelope in the TTS
+  worker (or off-thread) makes it one frame, ~33 ms.
+- STT text was right on all six utterances (glossary). Haiku answered sensibly; with `tools=[]` it says "I can't open
+  files from this session" to the file / reminder / code requests, which is correct for the spike and is what the MCP
+  tools give it in the app. Sentence 1 is 1.4–5.8 s of audio, so sentence-level chunks are a good TTS unit; spike 3's
+  first-clause rule would trim the 0.5 s TTS cases.
+- Harness shutdown was noisy (socket resets after `quit`); tidied in the committed version.
+
 ## Recommendation
+
+All eleven measures pass (2026-12-09). The design in `docs/01-design-spec.md` holds as drawn, with these locked in:
+
+- **Avatar:** LivePortrait via TensorRT fp16, wide crop + headroom source, V9 body layer, D2 template mouth — 30 fps
+  alone, 28 fps with everything else on the GPU. The sprite fallback is not needed for the PC window; keep it for the board.
+- **STT** faster-whisper small.en int8 + glossary prompt (D18). **TTS** Kokoro stock graph on GPU, TF32 off, `af_jessica`
+  (D16/D17). **Chat** Haiku, effort low, one persistent session with a hidden warm-up turn (D20); Opus on request.
+- **Turn latency 1.9 s median**, Claude's first sentence is half of it. **VRAM 5.2 GB of 8** after use: ~0.8 GB margin,
+  enough for large-v3-turbo (+0.6 GB over small.en) if STT accuracy needs it, not for much else.
+- Carry into the build: idle loop while listening/thinking (gives STT/TTS the GPU, cuts fan noise), envelope computed off
+  the render thread, speak the first clause early, shoulder lifts on speech, Whisper glossary from project context.
+
+Next: Brett reviews this file, then phase 1 of `docs/01-design-spec.md` §6 (event bus + hooks + MCP server).

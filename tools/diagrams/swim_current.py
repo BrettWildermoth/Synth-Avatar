@@ -1,10 +1,11 @@
-"""Swimlane diagram of the current Project Synth implementation (spike 1b + 1d + 2 + 3 + 4 + 5).
+"""Swimlane diagram of the current Project Synth implementation (spikes 1–6, as of D20).
 
 Run: python tools/diagrams/swim_current.py  -> docs/diagrams/avatar-architecture-current.{png,svg}
 Needs matplotlib, numpy, Pillow. Update the text when the implementation changes.
 """
 import matplotlib
 matplotlib.use("Agg")
+matplotlib.rcParams["font.family"] = "DejaVu Sans"  # ships with matplotlib: same look on every machine
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle, Circle
 
@@ -79,16 +80,17 @@ def path(pts, label=None, lpos=None):
 box("A", 0, "warping_spade.onnx", "stock LivePortrait ONNX")
 box("B", 0, "src_framingB_pad.png", "framing B + 170 px headroom\n(background extended)")
 box("C", 0, "motion templates (.pkl)", "d0 · talking · shake_face")
-box("F", 0, "clips/*.mp4", "results/*.json · gpu_*.csv")
+box("D", 0, "speech audio (.wav)", "Kokoro output · test lines s1–s3")
+box("F", 0, "clips/*.mp4 (with audio)", "results/*.json · gpu_*.csv")
 # Build lane (1)
 box("A", 1, "ONNX → fp16 → engine", "GridSample kept fp32 · 28 s\nwarping_spade_fp16.trt")
 # CPU lane (2)
 box("B", 2, "Face detect + crop", "InsightFace (CPU)\nwide crop: scale 2.7")
-box("C", 2, "Driver generator", "template ping-pong, or\nsynthetic blink + lip-open")
-box("F", 2, "d2h → uint8 frame", "0.4 ms · imageio MP4 writer")
+box("C", 2, "Driver generator", "blinks · nod · envelope + spectral\ncentroid → mouth shapes (D19)")
+box("F", 2, "d2h → uint8 frame", "0.4 ms · imageio MP4 writer\nspeech audio added to clips")
 # PyTorch lane (3)
 box("B", 3, "Source features", "appearance f_s · keypoints x_s\npaste-back mask")
-box("C", 3, "Motion + stitching MLP", "keypoints x_d · 0.7 ms")
+box("C", 3, "Motion + stitching MLP", "template jaw/lip shapes, lower lip\nlifted → x_d · 0.7 ms (+1 mouth)")
 box("E", 3, "GPU paste-back", "grid_sample + mask blend\n0.4 ms · cut to 480×800")
 box("F", 3, "Body layer", "chest breath (8 s) · sway\n0.55 ms", dot=True)
 # TRT lane (4)
@@ -108,6 +110,7 @@ path([(cols["A"], lane_y[1] - h), (cols["A"], lane_y[4]), (cols["D"] - BW / 2, l
 arrow((cols["B"], lane_y[0] - h), (cols["B"], lane_y[2] + h), "image", ly=0)
 arrow((cols["B"], lane_y[2] - h), (cols["B"], lane_y[3] + h), "256² crop", lx=3.2)
 arrow((cols["C"], lane_y[0] - h), (cols["C"], lane_y[2] + h), "motion")
+arrow((cols["D"] - 2.0, lane_y[0] - h), (cols["C"] + BW / 2 - 1.5, lane_y[2] + h), "audio", lx=1.6, ly=0.4)
 arrow((cols["C"], lane_y[2] - h), (cols["C"], lane_y[3] + h), "targets", lx=2.8)
 arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
 arrow((cols["C"] + BW / 2, lane_y[3] - 1.2), (cols["D"] - BW / 2 + 1.5, lane_y[4] + h), "f_s, x_s, x_d", lx=1.8, ly=0.9)
@@ -139,28 +142,28 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, 61.4, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike 1b + 1d + 2 + 3 + 4 + 5", fontsize=15, color="#b9c6e4", va="center")
-ax.text(tx, 58.4, "LivePortrait (wide crop + headroom) + procedural body layer at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · commit 606a6a7 · 2026-12-09", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike complete (tests 1–6)", fontsize=15, color="#b9c6e4", va="center")
+ax.text(tx, 58.4, "LivePortrait (wide crop + headroom) + body layer + audio-driven mouth at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
+ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · as of D20 (test 6, all together) · 2026-12-09", fontsize=10.5, color="#9aa8c7", va="center")
 # frame budget bar
 bx, by, bw, bh = 61, 57.6, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Per-frame budget at 25 fps = 40 ms", fontsize=10.5, color="#dfe6f5", va="center")
-ax.text(bx + bw, by + bh + 1.2, "33.7 ms  ·  29.7 fps  ✓", fontsize=11.5, color="#7ef0a6", va="center", ha="right", weight="bold")
-segs = [(0.7, "#f8dcc0"), (31.5, "#9fd3ae"), (0.4, "#f8dcc0"), (0.55, "#f8dcc0"), (0.4, "#d6e6f7")]
+ax.text(bx + bw, by + bh + 1.2, "33–34 ms  ·  ~29–30 fps  ✓", fontsize=11.5, color="#7ef0a6", va="center", ha="right", weight="bold")
+segs = [(0.7, "#f8dcc0"), (31.5, "#9fd3ae"), (0.4, "#f8dcc0"), (0.55, "#f8dcc0"), (0.4, "#d6e6f7")]  # + ~1 ms mouth shown in the caption
 s_ = bw / 40.0; x = bx
 for ms, c in segs:
     ax.add_patch(Rectangle((x, by), ms * s_, bh, fc=c, ec="#2a3350", lw=0.6, zorder=3)); x += ms * s_
 ax.add_patch(Rectangle((x, by), bx + bw - x, bh, fc="none", ec="#9aa8c7", lw=0.8, hatch="//", zorder=3))
 ax.text(bx + 0.7 * s_ + 31.5 * s_ / 2, by + bh / 2, "TensorRT warp + SPADE  31–32 ms", ha="center", va="center", fontsize=9.5, color=INK, zorder=4)
-ax.text(bx + 0.1, by - 0.95, "motion 0.7 · paste 0.4 · body 0.55 · d2h 0.4 ms · p90 34.4", fontsize=9, color="#9aa8c7", va="center")
+ax.text(bx + 0.1, by - 0.95, "motion 0.7 (+1 mouth) · paste 0.4 · body 0.55 · d2h 0.4 ms", fontsize=9, color="#9aa8c7", va="center")
 ax.text(bx + bw, by - 0.95, "headroom ~6 ms", fontsize=9, color="#9aa8c7", va="center", ha="right")
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(design spec phases 1–7; spike tests 2–6 measure the voice and Claude parts next)",
+ax.text(17.5, 10.9, "(design spec phases 1–7; next: Brett reviews the spike, then phase 1: event bus + hooks + MCP server)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Mic + VAD", "push-to-talk"), ("Whisper STT", "spike: 0.15 s (small.en)"), ("Agent SDK session", "spike: 0.95 s (Haiku)"),
-        ("Kokoro TTS", "spike: 0.2 s (GPU)"), ("Event bus", "local WebSocket"), ("MCP server + hooks", "Claude Code"),
+todo = [("Mic + VAD", "push-to-talk"), ("Whisper STT", "spike: 0.15 s · 0.4 s in test 6"), ("Agent SDK session", "spike: 0.95 s (Haiku + warm-up)"),
+        ("Kokoro TTS", "spike: 0.2 s · 0.4 s in test 6"), ("Event bus", "local WebSocket"), ("MCP server + hooks", "Claude Code"),
         ("Avatar window", "live renderer"), ("Board bridge", "STM32F469I-DISCO")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):
@@ -172,12 +175,12 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: shoulder lifts → speech-driven · Kokoro GPU vs CPU: VRAM total, test 6", fontsize=9.8, color=INK, va="center")
-ax.add_patch(FancyBboxPatch((44, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
-ax.text(47.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
-ax.add_patch(FancyBboxPatch((61, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
-ax.text(64.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "VRAM +1.9 GB (peak 3.5 GB of 8) · 5 min: no throttling, 110 W, 88 °C · PyTorch-only: 12 fps · spike/RESULTS.md",
+ax.text(3.0, 1.6, "pending: shoulder lifts → speech-driven · GPU contention: STT/TTS 2–3× slower beside the render loop → idle loop while listening", fontsize=9.8, color=INK, va="center")
+ax.add_patch(FancyBboxPatch((63, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
+ax.text(66.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
+ax.add_patch(FancyBboxPatch((81, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
+ax.text(84.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
+ax.text(98.5, 10.9, "all together (test 6): 1.9 s turn, max 2.2 · 5.2 GB of 8 · 28 fps with STT + TTS · 5 min: no throttling, 110 W · spike/RESULTS.md",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")

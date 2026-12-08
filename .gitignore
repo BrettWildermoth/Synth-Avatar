@@ -17,3 +17,5 @@ spike/02_whisper/recordings/*.wav
 spike/01b_fasterlp/clips/*.png
 spike/03_kokoro/samples/
 spike/05_mouthsync/audio/*.wav
+spike/06_together/results/*.wav
+spike/**/*.log

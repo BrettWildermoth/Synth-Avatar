@@ -19,10 +19,11 @@
 | D13 | Board is **rev B-02** → OTM8009A panel; **portrait 480×800** set at panel init | Confirmed by Brett |
 | D14 | **Spike first**, then design review, then build | Brett plans before code |
 | D15 | The avatar is called **Synth** (2026-12-08) | Brett's choice. Used in the call-mode persona; check Whisper transcribes it reliably; candidate wake word for always-listening |
+| D20 | **Spike complete, all 11 targets met** (2026-12-09, test 6): key release → avatar speaking 1.87 s median / 2.20 s max, 5.2 GB VRAM with everything loaded and used, avatar 28 fps during turns. Chat model is **Haiku, effort low, with a hidden warm-up turn** after connect (closes O2); Kokoro stays on the GPU (closes the D16/D17 fallback) | Nothing else gets built until Brett reviews `spike/RESULTS.md`. Opus on request for real work (~1.7 s). The warm-up turn removed spike 4's turn-2 spike (0.91–1.05 s after it) |
 | D19 | Mouth sync is **template mouth shapes driven by the audio envelope** (2026-12-09): jaw-drop / narrow / wide expression deltas from the `talking` driver on the lower-face keypoints; opening = 40 ms attack / 120 ms release loudness envelope; width = spectral centroid; lower lip raised 0.02 × opening; 1.5° head nod on a 300 ms envelope | Brett picked D2 over retarget-lip ("talking through her teeth") and over stronger gains. Amplitude + brightness only, no phoneme visemes; ~1 ms per frame. Look-ahead 0 ms ("on time") |
 | D18 | STT is **faster-whisper `small.en`, int8_float16, beam 1, with a glossary `initial_prompt`** (2026-12-08) | 0.15 s key-release → text, WER 2 % on Brett's 11 lines, +0.5–0.7 GB. The glossary (Synth, HAL, LL, F469, TensorRT, VRAM, baud, COBS, SLIP, JST…) fixed every vocabulary miss on every model; large-v3-turbo int8 (0.22 s, 1.3 GB) is the upgrade if real use shows misrecognitions. Glossary to be built from project context in the app |
-| D17 | Kokoro runs the **stock ONNX graph on the GPU with TF32 off** (onnxruntime CUDA EP, `use_tf32=0`); the STFT-on-CUDA patch is rejected (2026-12-08) | Blind test: Brett picked the patched audio as worse 4/4; stock-GPU and CPU-int8 were indistinguishable from stock CPU. 0.20 s to first audio. CPU int8 (0.6 s) if test 6 needs the 1.2 GB |
-| D16 | Synth's voice is Kokoro **`af_jessica`**, with `af_heart` as the alternate — a config setting (2026-12-08) | Brett likes both of the 15 English female voices (`spike/03_kokoro/samples/`). Kokoro-82M v1.0 via onnxruntime; GPU (0.15 s first audio) or CPU int8 (0.6 s) decided in test 6 |
+| D17 | Kokoro runs the **stock ONNX graph on the GPU with TF32 off** (onnxruntime CUDA EP, `use_tf32=0`); the STFT-on-CUDA patch is rejected (2026-12-08) | Blind test: Brett picked the patched audio as worse 4/4; stock-GPU and CPU-int8 were indistinguishable from stock CPU. 0.20 s to first audio. Test 6: 5.2 GB total, so the GPU stays; CPU int8 (0.6 s) remains the fallback |
+| D16 | Synth's voice is Kokoro **`af_jessica`**, with `af_heart` as the alternate — a config setting (2026-12-08) | Brett likes both of the 15 English female voices (`spike/03_kokoro/samples/`). Kokoro-82M v1.0 via onnxruntime; GPU, 0.2 s first audio (test 6 confirmed the VRAM fits) |
 
 ## Assumed (confirm when convenient)
 
@@ -32,8 +33,8 @@
 
 ## Open
 
-- O1: Which Kokoro voice (pick during spike).
-- O2: Fast model vs default model for chat — decide from spike latency.
+- ~~O1: Which Kokoro voice~~ → D16, `af_jessica`.
+- ~~O2: Fast model vs default model for chat~~ → D20, Haiku low effort for chat; Opus on request.
 - O3: Background on the PC window: keep the city as-is, or darker/simplified behind captions.
 - O4: Generate the missing optional assets (mouth "ee", empty background plate) when Gemini quota allows.
 - O5: Whether the Stop hook should speak a summary by default or only when muted is off and nothing was spoken.

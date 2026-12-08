@@ -13,20 +13,26 @@ small companion display that mirrors the avatar's state.
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Current status (2026-12-07)
+## Current status (2026-12-09)
 
 - Design agreed in a claude.ai planning chat; captured in `docs/`.
 - Avatar art generated (Gemini) and proven: variants are pixel-aligned with the base and
   the masked face blend is seamless (see `assets/previews/`, `tools/asset_test/`).
-- Spike plan approved 2026-12-07 with changes (8 GB VRAM budget, per-stage latency, sustained run).
-- **Next step: run the benchmark spike in `docs/02-spike-plan.md`** and fill in
-  `spike/RESULTS.md`. Nothing else gets built until those numbers are in and reviewed
-  with Brett.
+- **Benchmark spike complete (2026-12-09): all 11 measures pass** — table, per-test sections and a
+  recommendation in `spike/RESULTS.md`; decisions D16–D20 in `docs/03-decisions.md`.
+- **Next step: Brett reviews `spike/RESULTS.md` (§6 + Recommendation)**, then phase 1 of
+  `docs/01-design-spec.md` §6 (event bus + hooks + MCP server). Nothing else gets built before that review.
 
-## Pick up here (paused 2026-12-07, storm shutdown)
+## Pick up here (2026-12-09, overnight — Brett asleep, back in the morning)
 
-Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTorch 12 fps → **TensorRT fp16
-27–29 fps**, passes ≥ 25). Resume with:
+Test 6 ran while Brett slept and is written up, committed, diagram updated. Headline (5 real turns, Haiku):
+**key release → avatar speaking 1.87 s median / 2.20 s max** (STT 0.42 · Claude 0.96 · TTS 0.43 · avatar 0.09 s);
+**VRAM 4.7 GB loaded, 5.2 GB after 6 turns**; **avatar 30.6 fps idle, 28.1 fps during turns**. Kokoro stays on the GPU.
+For the morning: read `spike/RESULTS.md` §6 + Recommendation, refresh the diagram copy in the claude.ai project
+(it changed), decide go/no-go on phase 1. Build-phase notes carried over: idle loop while listening (GPU contention),
+envelope off the render thread, speak the first clause early, shoulder lifts on speech, Whisper glossary from context.
+
+Spike history (all done):
 
 1. ~~5-min sustained run~~ done 2026-12-08: 28.6 fps, no throttling (110 W, 88 °C max).
 2. ~~Clip review~~ done: TensorRT preferred; crown stretch fixed; **V5 adopted** (wide crop + headroom + body layer,
@@ -37,7 +43,7 @@ Spike progress is in `spike/RESULTS.md`. Done: setup, test 1 LivePortrait (PyTor
 5. ~~Test 2 Whisper~~ done 2026-12-08: all models ≤ 0.3 s; **small.en int8 + glossary prompt 0.15 s, WER 2 %**
    chosen (D18); large-v3-turbo int8 (0.22 s / 1.3 GB) is the upgrade. Mic gain is low (−43 dBFS).
 6. ~~Test 5 mouth sync~~ done 2026-12-09: **D2** (template jaw/lip shapes + envelope, D19), on time, 33–34 ms/frame.
-7. Then: 6 all together (VRAM total, end-to-end turn per stage).
+7. ~~Test 6 all together~~ done 2026-12-09: headline above; `spike/06_together/` (3 workers + orchestrator), RESULTS §6.
 
 Environment notes: uv is on the user PATH (new shells); Python 3.11 venvs per test (`.venv` in each test
 folder, gitignored). Set `UV_SYSTEM_CERTS=1` for uv and use `truststore.inject_into_ssl()` for Python
