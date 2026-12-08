@@ -1,4 +1,7 @@
-"""Replace Kokoro's ONNX STFT node (no CUDA kernel in onnxruntime -> ~95 ms on CPU per call)
+"""REJECTED (D17, 2026-12-08): numerically exact, but Brett picked the result as worse 4/4 in a blind test —
+the generator is chaotic to 1e-7 in this tensor and the stock kernel's rounding is what it was tuned on. Kept as a record.
+
+Replace Kokoro's ONNX STFT node (no CUDA kernel in onnxruntime -> ~95 ms on CPU per call)
 with an exact Conv-based DFT that runs on the GPU.
 
 STFT here: signal [B, L] (or [B, L, 1]), hop 5, periodic Hann window 20, frame 20, onesided -> [B, F, 11, 2].

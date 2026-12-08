@@ -15,4 +15,4 @@ spike/01b_fasterlp/checkpoints/
 spike/**/*.trt
 spike/02_whisper/recordings/*.wav
 spike/01b_fasterlp/clips/*.png
-spike/03_kokoro/samples/*.wav
+spike/03_kokoro/samples/

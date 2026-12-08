@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-08, commit 548e7b5 — spike 1b + 1d + 3 + 4
+**As of:** 2026-12-08, commit 6380d2d — spike 1b + 1d + 3 + 4
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08, on an RTX 4070 Laptop GPU (8 GB), Windows. Benchmark spike only; no app yet.
@@ -28,18 +28,17 @@ plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen 
 - VRAM +1.9 GB over desktop baseline (peak 3.5 GB of 8).
 - 5-min sustained: 28.6 fps median, p90 36.8 ms; no throttling (SM 2295→2280 MHz, 110 W, max 88 °C).
 - Agent SDK spike (not built into the pipeline): Haiku 5.5 0.95 s to first sentence, session start-up ~2 s.
-- Kokoro TTS spike (not built in): GPU 0.15 s to first audio (p90 0.24 s), RTF 0.033, +1.1 GB VRAM; CPU int8 0.6–0.7 s,
-  RTF 0.2. The ONNX STFT op has no CUDA kernel — replaced with a Conv DFT (`spike/03_kokoro/fix_stft.py`).
+- Kokoro TTS spike (not built in): stock graph on GPU, TF32 off (D17): 0.20 s to first audio (p90 0.49 s), RTF 0.054,
+  +1.2 GB VRAM; CPU int8 0.6–0.7 s, RTF 0.2. A CUDA STFT patch (0.15 s) was rejected in a blind listening test.
 
 ## Pending checks
 
 - Shoulder lifts removed from the idle loop (Brett: too much on a fixed schedule); to be driven by speech
   (sentence starts / energy) in the app, and re-judged then.
 - Agent SDK turn-2 latency spike (2.8–4.3 s) — try a warm-up turn.
-- Kokoro: voice `af_jessica` / `af_heart` (D16). Patched-STFT GPU audio rang for Brett; the model is chaotic to 1e-7 in
-  its STFT input so no implementation "matches" — Brett to listen to stock-GPU (0.2 s) vs patched (0.15 s); GPU vs CPU in test 6.
+- Kokoro GPU (1.2 GB) vs CPU int8 (0 VRAM, 0.6 s): decided in test 6 by the VRAM total.
 - Spike tests 2, 5, 6: Whisper → mouth sync → everything together.
 
 ## Designed, not built yet
 
-Mic + VAD (push-to-talk) · Whisper STT · Agent SDK session (Max plan; spike measured 0.95 s) · Kokoro TTS (spike measured 0.15–0.2 s GPU) · Event bus (local WebSocket) · MCP server + hooks (Claude Code) · Avatar window (live renderer) · Board bridge (STM32F469I-DISCO companion display).
+Mic + VAD (push-to-talk) · Whisper STT · Agent SDK session (Max plan; spike measured 0.95 s) · Kokoro TTS (spike measured 0.2 s GPU) · Event bus (local WebSocket) · MCP server + hooks (Claude Code) · Avatar window (live renderer) · Board bridge (STM32F469I-DISCO companion display).

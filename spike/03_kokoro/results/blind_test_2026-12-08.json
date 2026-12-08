@@ -1,0 +1,119 @@
+{
+ "voice": "af_jessica",
+ "tf32": false,
+ "note": "each pair = same sentence, A then B; reference = stock model on CPU",
+ "pairs": [
+  {
+   "pair": 1,
+   "sentence": 2,
+   "variant": "gpu_matmul",
+   "reference_is": "B",
+   "brett": "B",
+   "result": "prefers stock CPU"
+  },
+  {
+   "pair": 2,
+   "sentence": 3,
+   "variant": "gpu_matmul",
+   "reference_is": "A",
+   "brett": "A",
+   "result": "prefers stock CPU"
+  },
+  {
+   "pair": 3,
+   "sentence": 0,
+   "variant": "cpu_stock",
+   "reference_is": "B",
+   "brett": "same",
+   "result": "same"
+  },
+  {
+   "pair": 4,
+   "sentence": 1,
+   "variant": "gpu_stock",
+   "reference_is": "B",
+   "brett": "same",
+   "result": "same"
+  },
+  {
+   "pair": 5,
+   "sentence": 3,
+   "variant": "gpu_stock",
+   "reference_is": "A",
+   "brett": "B",
+   "result": "prefers variant"
+  },
+  {
+   "pair": 6,
+   "sentence": 0,
+   "variant": "gpu_matmul",
+   "reference_is": "A",
+   "brett": "A",
+   "result": "prefers stock CPU"
+  },
+  {
+   "pair": 7,
+   "sentence": 3,
+   "variant": "cpu_int8",
+   "reference_is": "A",
+   "brett": "same",
+   "result": "same"
+  },
+  {
+   "pair": 8,
+   "sentence": 1,
+   "variant": "cpu_int8",
+   "reference_is": "A",
+   "brett": "same",
+   "result": "same"
+  },
+  {
+   "pair": 9,
+   "sentence": 1,
+   "variant": "gpu_matmul",
+   "reference_is": "A",
+   "brett": "A",
+   "result": "prefers stock CPU"
+  },
+  {
+   "pair": 10,
+   "sentence": 2,
+   "variant": "cpu_stock",
+   "reference_is": "B",
+   "brett": "B",
+   "result": "prefers stock CPU"
+  },
+  {
+   "pair": 11,
+   "sentence": 0,
+   "variant": "gpu_stock",
+   "reference_is": "A",
+   "brett": "A",
+   "result": "prefers stock CPU"
+  },
+  {
+   "pair": 12,
+   "sentence": 2,
+   "variant": "cpu_int8",
+   "reference_is": "B",
+   "brett": "same",
+   "result": "same"
+  },
+  {
+   "pair": 13,
+   "sentence": 2,
+   "variant": "gpu_stock",
+   "reference_is": "B",
+   "brett": "B",
+   "result": "prefers stock CPU"
+  },
+  {
+   "pair": 14,
+   "sentence": 0,
+   "variant": "cpu_int8",
+   "reference_is": "B",
+   "brett": "A",
+   "result": "prefers variant"
+  }
+ ]
+}

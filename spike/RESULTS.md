@@ -15,7 +15,7 @@ Fill in per `docs/02-spike-plan.md`.
 | LivePortrait fps at 480×800 (alone) | ≥ 25 fps | **27–29 fps** TensorRT 11.5 fp16 + GPU paste-back (PyTorch: 12) | ✅ thin margin: 34–37 ms vs 40 ms |
 | LivePortrait fps with STT+TTS loaded | ≥ 20 fps | | |
 | Whisper end-of-speech → text | ≤ 0.5 s | | |
-| Kokoro time to first audio | ≤ 0.3 s | **GPU 0.15 s** median (p90 0.24 s) · CPU int8 0.6–0.7 s, fp32 0.8 s | ✅ GPU; ❌ CPU (but RTF 0.2, streams fine) |
+| Kokoro time to first audio | ≤ 0.3 s | **GPU stock, TF32 off: 0.20 s** median (p90 0.49 s) · CPU int8 0.6–0.7 s · (patched 0.15 s rejected: audible) | ✅ GPU; ❌ CPU (but RTF 0.2, streams fine) |
 | Agent SDK time to first sentence | ≤ 1.5 s | **Haiku 5.5: 0.95 s** median, p90 1.35 s · Opus 5.5: 1.68 s · Sonnet 5.5: 1.50–1.61 s | ✅ Haiku only; worst cases 2.8–4.3 s (mostly turn 2) |
 | End of user speech → avatar speaking | ≤ 2.5 s | | |
 | Total VRAM, all loaded | ≤ 6 GB | | |
@@ -199,8 +199,21 @@ and a 5-sentence paragraph streamed sentence by sentence (next sentence synthesi
   - Fallback measured: **stock model on GPU, TF32 off: TTFA 199 ms median / 488 p90, RTF 0.054**, +1.2 GB — still passes.
   - Listening files (`samples/`, all `af_jessica`, TF32 off): `_abc_jessica_cpu_then_gpuPatchedNoTF32_then_gpuStockNoTF32.wav`
     (3 sentences × stock CPU, patched-conv GPU, stock GPU) and `_ab2_jessica_cpu_stock_then_gpu_matmul.wav`.
-    **Decision rule:** if stock-GPU sounds clean → use it (0.2 s); if the matmul patch also sounds clean → use it (0.15 s);
-    else CPU int8 (0.6 s).
+    Brett, sighted: the CPU one sounds better in both files.
+  - **Blind test** (14 pairs, random order, `samples/blind/`, key + answers in `results/blind_test_2026-12-08.json`):
+
+    | Variant vs stock CPU | prefers stock CPU | prefers variant | same |
+    |---|---|---|---|
+    | GPU, STFT patch (matmul) | **4** | 0 | 0 |
+    | GPU, stock model, TF32 off | 2 | 1 | 1 |
+    | CPU int8 | 0 | 1 | 3 |
+    | identical controls | 1 | 0 | 1 |
+
+    The patch is reliably audible (4/4) → **rejected**; `fix_stft.py` stays as a documented dead end. Stock-GPU and
+    CPU-int8 are indistinguishable from stock CPU at this sample size.
+  - **Decision (D17): stock graph on GPU, `use_tf32=0` → 0.20 s to first audio (p90 0.49 s), +1.2 GB VRAM.**
+    CPU int8 (0.6–0.7 s) is the fallback if test 6 needs the VRAM. Thread count doesn't help the CPU path
+    (20 cores; default ≈ best, 4 threads is 2× slower).
 - **Voice audition** (`samples/<voice>.wav`, 15 female en voices, 5 Synth-style sentences each; `_all_voices_intro.wav`
   = one line per voice): **Brett picked `af_jessica`**, also likes `af_heart` (D16) — keep the voice a config setting. `af_heart` was used for the timings above; the voice is
   just a 256-float style vector, so timing is voice-independent.

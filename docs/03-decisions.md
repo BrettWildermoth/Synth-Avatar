@@ -19,6 +19,7 @@
 | D13 | Board is **rev B-02** → OTM8009A panel; **portrait 480×800** set at panel init | Confirmed by Brett |
 | D14 | **Spike first**, then design review, then build | Brett plans before code |
 | D15 | The avatar is called **Synth** (2026-12-08) | Brett's choice. Used in the call-mode persona; check Whisper transcribes it reliably; candidate wake word for always-listening |
+| D17 | Kokoro runs the **stock ONNX graph on the GPU with TF32 off** (onnxruntime CUDA EP, `use_tf32=0`); the STFT-on-CUDA patch is rejected (2026-12-08) | Blind test: Brett picked the patched audio as worse 4/4; stock-GPU and CPU-int8 were indistinguishable from stock CPU. 0.20 s to first audio. CPU int8 (0.6 s) if test 6 needs the 1.2 GB |
 | D16 | Synth's voice is Kokoro **`af_jessica`**, with `af_heart` as the alternate — a config setting (2026-12-08) | Brett likes both of the 15 English female voices (`spike/03_kokoro/samples/`). Kokoro-82M v1.0 via onnxruntime; GPU (0.15 s first audio) or CPU int8 (0.6 s) decided in test 6 |
 
 ## Assumed (confirm when convenient)
