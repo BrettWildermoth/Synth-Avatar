@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:8766/hook", "timeout": 2}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:8766/hook", "timeout": 2}]}],
+    "PreToolUse": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:8766/hook", "timeout": 2}]}],
+    "PostToolUse": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:8766/hook", "timeout": 2}]}],
+    "Stop": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:8766/hook", "timeout": 2}]}],
+    "Notification": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:8766/hook", "timeout": 2}]}],
+    "SessionEnd": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:8766/hook", "timeout": 2}]}]
+  }
+}

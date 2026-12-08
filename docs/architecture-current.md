@@ -4,11 +4,17 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-09, D20 (test 6, all together) — spike complete
+**As of:** 2026-12-09, D22 — spike complete, **phase 1 built** (event bus, hooks, MCP server, console)
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08 — and an audio-driven mouth (D19), on an RTX 4070 Laptop GPU (8 GB), Windows. Test 6 ran all of it together: STT, TTS and the avatar loop as three worker
-processes plus an orchestrator with a live Agent SDK session, in real turns. Benchmark spike only (all six tests done); no app yet.
+processes plus an orchestrator with a live Agent SDK session, in real turns.
+
+**App, phase 1 (`app/`, package `synth`, Python 3.11, uv):** the event bus (own process, ws 8765 + http 8766, snapshot,
+validation, TTL revert), Claude Code **http hooks** → `/hook` → state / summary / notify / session events, the **MCP
+server** (`speak`, `set_state`, `show_caption`, `set_mute`, `get_status`, stdio, `.mcp.json`), a **console display**, and
+13 tests. Verified end to end with a headless Claude Code run: tool states per call, `speak` → `say` on the console,
+Stop → one-sentence summary. No audio, no window yet.
 
 ## Pipeline (swimlanes: layer × stage)
 
@@ -46,8 +52,10 @@ processes plus an orchestrator with a live Agent SDK session, in real turns. Ben
   (sentence starts / energy) in the app, and re-judged then.
 - GPU contention: STT 0.15 → 0.42 s and TTS 0.20 → 0.43 s beside the 30 fps render loop; render p90 up to 62 ms while a
   sentence is synthesised. App: pre-rendered idle loop while listening/thinking; envelope computed off the render thread.
-- Brett to review `spike/RESULTS.md` (test 6 + recommendation) before phase 1 starts.
+- `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in an
+  interactive VS Code session.
+- `.mcp.json` is project-scoped: Claude Code asks for approval once per machine before the `synth` tools appear.
 
 ## Designed, not built yet
 
-Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Kokoro TTS (spike 0.2 s alone, 0.4 s in test 6; GPU) · Event bus (local WebSocket) · MCP server + hooks (Claude Code) · Avatar window (live renderer) · Board bridge (STM32F469I-DISCO companion display).
+Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Kokoro TTS (spike 0.2 s alone, 0.4 s in test 6; GPU) · Sprite avatar window (phase 2) · LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO).

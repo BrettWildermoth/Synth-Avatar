@@ -1,7 +1,7 @@
 # 01 — Design specification
 
-Status: **draft for review**. Nothing here is built yet. The spike (`02-spike-plan.md`)
-validates the risky parts before implementation starts.
+Status: **spike complete (2026-12-09, D20), phase 1 built** (event bus, hooks, MCP server, console display — `app/`).
+Amendments from the build are marked *(built: …)*. What exists right now: `architecture-current.md`.
 
 ## 1. Goal
 
@@ -42,9 +42,13 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
 
 ### 3.1 Event bus
 - Local WebSocket server on `127.0.0.1` (port configurable, default 8765), JSON messages.
-- Lives in the conversation core process; the MCP server and hooks CLI connect as clients.
-  If the core isn't running, the MCP server hosts the bus itself (so coding-session status
-  works without call mode).
+- *(built, D21)* Runs as its **own detached process** (`synth bus`), not inside the core or the MCP server:
+  every VS Code session spawns its own MCP server, so a bus hosted there would die with that session.
+  Whoever needs it (`synth-mcp`, the `synth` CLI, later the core) checks the port and spawns it.
+- Also listens on **http://127.0.0.1:8766**: `POST /hook` (Claude Code hook payloads), `POST /event`,
+  `GET /status` — for hooks and one-shot clients that should not hold a WebSocket open.
+- Keeps a **snapshot** (state, emotion + TTL, mute, speaking, caption) and sends it to every new client;
+  validates events; broadcasts to every other client; `state` with `ttl_ms` reverts to idle.
 
 ### 3.2 Conversation core (`avatar-core`, Python)
 - **Audio in:** mic capture, voice activity detection (e.g. Silero VAD). Start with
@@ -97,12 +101,18 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
   - `show_caption(text, duration_ms?)`
   - `set_mute(muted)`
   - `get_status()`
-- **Hooks** call a tiny CLI (`avatar-event <event>`) that publishes to the bus:
-  - `UserPromptSubmit` → listening→thinking
-  - `PreToolUse` / `PostToolUse` → working
-  - `Stop` → idle; if Claude didn't `speak` this turn, optionally speak a trimmed summary
-    (first sentence, code/paths stripped)
-  - `Notification` → attention cue (e.g. waiting for permission)
+- **Hooks** *(built, D22)* use Claude Code's `http` hook type: the hook JSON is POSTed straight to the bus
+  (`.claude/settings.json`), no process per hook (a Python CLI cost 70–180 ms per hook on the laptop; hooks
+  fire twice per tool call). The bus maps them (`synth/hooks.py`):
+  - `SessionStart` / `SessionEnd` → `session` event + idle
+  - `UserPromptSubmit` → thinking
+  - `PreToolUse` → working (tool name as `detail`); `PostToolUse` → thinking
+  - `Stop` → idle + `summary` (first sentence of `last_assistant_message`, code/paths/markdown stripped);
+    whether the core speaks it is O5, decided in phase 3
+  - `Notification` → `notify` with `kind` = notification type (permission_prompt, idle_prompt, …)
+  - If the bus is down the hooks fail silently (checked headless).
+- **`speak` never blocks Claude**: it publishes a `say` request and returns; the core (phase 3) turns it into
+  audio plus `speech` / `mouth` events. `get_status` returns the bus snapshot.
 - Guidance for Claude (in this repo's CLAUDE.md later): use `speak` for short, natural
   status lines only; never read code aloud.
 
@@ -123,7 +133,15 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
 {"v":0,"type":"mouth","utt_id":"u42","level":0.63}          // ~30–60 Hz while speaking
 {"v":0,"type":"speech","phase":"end","utt_id":"u42"}
 {"v":0,"type":"mute","muted":true}
+{"v":0,"type":"say","text":"Build passed.","emotion":"happy","utt_id":"m1a2b3c4"}   // request (MCP speak) → core
+{"v":0,"type":"notify","kind":"permission_prompt","text":"Claude needs your permission"}
+{"v":0,"type":"summary","text":"Build passed, flashing now."}                     // Stop hook
+{"v":0,"type":"session","phase":"start","session_id":"…"}
+{"v":0,"type":"snapshot","state":"idle","emotion":"neutral","muted":false,"speaking":null,"clients":2}  // bus → new client
 ```
+
+Every event also carries `ts` (wall seconds) and `source` (`hook`, `mcp`, `core`, `display`, `cli`, `bus`); hook
+events carry `session_id`. With several Claude Code sessions open the latest `state` still wins (v0).
 
 Rules: displays treat unknown types as no-ops; the latest `state` wins; `emotion` decays
 after `ttl_ms`; `mouth` only valid between speech start/end.
@@ -142,7 +160,7 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 
 ## 6. Phases (after the spike)
 
-1. **Event bus + hooks + MCP server**, with a console "display" that prints events.
+1. ~~**Event bus + hooks + MCP server**, with a console "display" that prints events.~~ Built 2026-12-09 (`app/`).
 2. **Sprite avatar window** on the PC (fallback renderer) — proves states end to end.
 3. **Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.
 4. **Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.

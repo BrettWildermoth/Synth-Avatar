@@ -1,4 +1,4 @@
-"""Swimlane diagram of the current Project Synth implementation (spikes 1–6, as of D20).
+"""Swimlane diagram of the current Project Synth implementation (spikes 1–6 + app phase 1, as of D22).
 
 Run: python tools/diagrams/swim_current.py  -> docs/diagrams/avatar-architecture-current.{png,svg}
 Needs matplotlib, numpy, Pillow. Update the text when the implementation changes.
@@ -9,8 +9,8 @@ matplotlib.rcParams["font.family"] = "DejaVu Sans"  # ships with matplotlib: sam
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle, Circle
 
-W, H = 100, 64
-fig = plt.figure(figsize=(20, 12.8), dpi=110)
+W, H = 100, 70.6
+fig = plt.figure(figsize=(20, 14.1), dpi=110)
 ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis("off")
 
 from pathlib import Path
@@ -28,8 +28,9 @@ lanes = [  # name, sub, fill, box colour
     ("GPU · PyTorch 2.3", "cu121 · fp16", "#fdf6ef", "#f8dcc0"),
     ("GPU · TensorRT 11.5", "fp16 engine", "#f1f8f3", "#cde9d5"),
     ("Measurement", "spike/common/bench.py", "#f3f7f7", "#d3e6e6"),
+    ("App · phase 1", "app/synth · Python 3.11", "#fbf4f4", "#f3d4d4"),
 ]
-LH = 6.6; TOP = 52.5; LX0, LX1 = 1, 99; LABW = 12.5
+LH = 6.6; TOP = 59.1; LX0, LX1 = 1, 99; LABW = 12.5
 lane_y = {}
 for i, (n, s, fill, _) in enumerate(lanes):
     y0 = TOP - (i + 1) * LH
@@ -118,13 +119,23 @@ arrow((cols["D"] + BW / 2 - 1.5, lane_y[4] + h), (cols["E"] - BW / 2, lane_y[3] 
 arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))
 arrow((cols["F"], lane_y[3] + h), (cols["F"], lane_y[2] - h), "480×800 frame", lx=4.2)
 arrow((cols["F"], lane_y[2] + h), (cols["F"], lane_y[0] - h), "25 fps MP4")
+# App lane (6): phase 1
+box("A", 6, "Claude Code hooks", "http hooks → POST /hook\nno process per hook (D22)", dot=True)
+box("B", 6, "MCP server", "speak · set_state · caption\nmute · status · stdio, .mcp.json", dot=True)
+box("C", 6, "Event bus", "own process (D21) · ws 8765\nhttp 8766 · snapshot · TTL revert")
+box("D", 6, "Console display", "one line per event\n+ piping colour hint")
+box("F", 6, "pytest", "13 tests: schema, bus,\nhooks, MCP over stdio")
+ya = lane_y[6] + h + 0.45                                   # hooks → bus, routed over the MCP box
+path([(cols["A"] + 3.0, lane_y[6] + h), (cols["A"] + 3.0, ya), (cols["C"] - 3.0, ya), (cols["C"] - 3.0, lane_y[6] + h)])
+arrow((cols["B"] + BW / 2, lane_y[6]), (cols["C"] - BW / 2, lane_y[6]), "say, state …", ly=1.0)
+arrow((cols["C"] + BW / 2, lane_y[6]), (cols["D"] - BW / 2, lane_y[6]), "events", ly=1.0)
 # measurement wraps everything
 ax.text(cols["B"], lane_y[5], "wraps every stage  ⟶", ha="center", va="center", fontsize=10, color=MUTED, style="italic")
 
 # Header banner
 import numpy as np
 from PIL import Image
-BY0 = 54.9
+BY0 = 61.5
 grad = np.linspace(0, 1, 256)[None, :, None]
 c0 = np.array([0.055, 0.075, 0.14]); c1 = np.array([0.16, 0.10, 0.27])
 ax.imshow(c0 * (1 - grad) + c1 * grad, extent=(0, W, BY0, H), aspect="auto", zorder=0)
@@ -140,13 +151,13 @@ ax.imshow(rgba, extent=(cx - r, cx + r, cy - r, cy + r), zorder=3, interpolation
 for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
     ax.add_patch(Circle((cx, cy), r, fc="none", ec="#37d5ff", lw=lw, alpha=a, zorder=4))
 tx = 11.6
-t_title = ax.text(tx, 61.4, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
+t_title = ax.text(tx, 68.0, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, 61.25, "current implementation  ·  spike complete (tests 1–6)", fontsize=15, color="#b9c6e4", va="center")
-ax.text(tx, 58.4, "LivePortrait (wide crop + headroom) + body layer + audio-driven mouth at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, 56.6, "RTX 4070 Laptop GPU (8 GB) · Windows · as of D20 (test 6, all together) · 2026-12-09", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(bb.x1 + 1.6, 67.85, "spike complete  ·  phase 1 built: bus + hooks + MCP", fontsize=15, color="#b9c6e4", va="center")
+ax.text(tx, 65.0, "LivePortrait (wide crop + headroom) + body layer + audio-driven mouth at 480×800", fontsize=11.5, color="#dfe6f5", va="center")
+ax.text(tx, 63.2, "RTX 4070 Laptop GPU (8 GB) · Windows · as of D22 (phase 1) · 2026-12-09", fontsize=10.5, color="#9aa8c7", va="center")
 # frame budget bar
-bx, by, bw, bh = 61, 57.6, 37, 1.9
+bx, by, bw, bh = 61, 64.2, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Per-frame budget at 25 fps = 40 ms", fontsize=10.5, color="#dfe6f5", va="center")
 ax.text(bx + bw, by + bh + 1.2, "33–34 ms  ·  ~29–30 fps  ✓", fontsize=11.5, color="#7ef0a6", va="center", ha="right", weight="bold")
 segs = [(0.7, "#f8dcc0"), (31.5, "#9fd3ae"), (0.4, "#f8dcc0"), (0.55, "#f8dcc0"), (0.4, "#d6e6f7")]  # + ~1 ms mouth shown in the caption
@@ -160,11 +171,11 @@ ax.text(bx + bw, by - 0.95, "headroom ~6 ms", fontsize=9, color="#9aa8c7", va="c
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(design spec phases 1–7; next: Brett reviews the spike, then phase 1: event bus + hooks + MCP server)",
+ax.text(17.5, 10.9, "(design spec phases 2–7; next: phase 2, sprite avatar window on the PC)",
         fontsize=10, color=MUTED, va="center")
 todo = [("Mic + VAD", "push-to-talk"), ("Whisper STT", "spike: 0.15 s · 0.4 s in test 6"), ("Agent SDK session", "spike: 0.95 s (Haiku + warm-up)"),
-        ("Kokoro TTS", "spike: 0.2 s · 0.4 s in test 6"), ("Event bus", "local WebSocket"), ("MCP server + hooks", "Claude Code"),
-        ("Avatar window", "live renderer"), ("Board bridge", "STM32F469I-DISCO")]
+        ("Kokoro TTS", "spike: 0.2 s · 0.4 s in test 6"), ("Sprite window", "phase 2 · Gemini face set"),
+        ("LivePortrait window", "phase 5 · live renderer"), ("Board bridge", "STM32F469I-DISCO")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):
     cx = gx0 + gw * (i + 0.5)
@@ -175,11 +186,11 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: shoulder lifts → speech-driven · GPU contention: STT/TTS 2–3× slower beside the render loop → idle loop while listening", fontsize=9.8, color=INK, va="center")
-ax.add_patch(FancyBboxPatch((63, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
-ax.text(66.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
-ax.add_patch(FancyBboxPatch((81, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
-ax.text(84.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: SessionStart hook not seen headless · approve .mcp.json once in VS Code · shoulder lifts → speech-driven · idle loop while listening (GPU contention)", fontsize=9.2, color=INK, va="center")
+ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
+ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
+ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
+ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
 ax.text(98.5, 10.9, "all together (test 6): 1.9 s turn, max 2.2 · 5.2 GB of 8 · 28 fps with STT + TTS · 5 min: no throttling, 110 W · spike/RESULTS.md",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 

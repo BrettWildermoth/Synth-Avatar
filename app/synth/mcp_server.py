@@ -1,0 +1,84 @@
+"""MCP server for Claude Code (D10): speak, set_state, show_caption, set_mute, get_status. stdio transport.
+
+Registered in .mcp.json at the repo root. Makes sure the bus is running, then publishes over the bus's HTTP port
+(no persistent connection to look after). `speak` returns at once: it publishes a `say` request; the core (phase 3)
+turns that into audio and speech/mouth events.
+"""
+from __future__ import annotations
+
+import logging
+import uuid
+
+import anyio
+from mcp.server.mcpserver import MCPServer
+
+from . import bus
+from .events import EMOTIONS, STATES, make
+
+log = logging.getLogger("synth.mcp")
+server = MCPServer(
+    "synth",
+    instructions=("Synth is the avatar on Brett's monitor. Use speak for short, natural spoken status lines only "
+                  "(one sentence, no code, paths or lists). The avatar's state follows your work automatically; "
+                  "set_state only for something the hooks can't see."),
+)
+
+
+async def _publish(ev: dict) -> str:
+    try:
+        await anyio.to_thread.run_sync(bus.post, "/event", ev)
+        return "ok"
+    except OSError as e:
+        return f"bus not reachable: {e}"
+
+
+@server.tool()
+async def speak(text: str, emotion: str | None = None) -> str:
+    """Say a short line aloud through the avatar (one natural sentence; no code, paths or markdown).
+    emotion: optional neutral | happy | puzzled | concerned."""
+    if emotion is not None and emotion not in EMOTIONS:
+        return f"unknown emotion {emotion!r}; use one of {', '.join(EMOTIONS)}"
+    ev = make("say", "mcp", text=text.strip(), utt_id=f"m{uuid.uuid4().hex[:8]}")
+    if emotion:
+        ev["emotion"] = emotion
+    return await _publish(ev)
+
+
+@server.tool()
+async def set_state(state: str, duration_ms: int | None = None) -> str:
+    """Set the avatar's state (idle, listening, thinking, working, speaking, happy, puzzled, concerned, error,
+    sleeping). With duration_ms it reverts to idle afterwards."""
+    if state not in STATES:
+        return f"unknown state {state!r}; use one of {', '.join(STATES)}"
+    ev = make("state", "mcp", state=state)
+    if duration_ms:
+        ev["ttl_ms"] = int(duration_ms)
+    return await _publish(ev)
+
+
+@server.tool()
+async def show_caption(text: str, duration_ms: int = 5000) -> str:
+    """Show a short caption under the avatar for duration_ms (default 5 s)."""
+    return await _publish(make("caption", "mcp", text=text.strip(), ttl_ms=int(duration_ms)))
+
+
+@server.tool()
+async def set_mute(muted: bool) -> str:
+    """Mute or unmute the avatar's voice."""
+    return await _publish(make("mute", "mcp", muted=bool(muted)))
+
+
+@server.tool()
+async def get_status() -> dict:
+    """Current avatar state, emotion, mute flag, whether it is speaking, and how many displays are connected."""
+    try:
+        return await anyio.to_thread.run_sync(bus.status)
+    except OSError as e:
+        return {"error": f"bus not reachable: {e}"}
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(name)s %(levelname)s %(message)s")   # stderr; stdout is MCP
+    if not bus.ensure_running():
+        log.warning("could not start the bus; tools will report 'bus not reachable'")
+    server.run(transport="stdio")

@@ -1,0 +1,189 @@
+"""The event bus (D9): one WebSocket hub on 127.0.0.1, plus a plain-HTTP ingest port for hooks and one-shot clients.
+
+  ws://127.0.0.1:8765          every client may publish; each event is validated, applied to the snapshot and
+                               broadcast to every *other* client. New clients get a `snapshot` event first.
+  http://127.0.0.1:8766/hook   POST a Claude Code hook payload -> synth.hooks.to_events -> publish
+  http://127.0.0.1:8766/event  POST one event
+  http://127.0.0.1:8766/status GET the snapshot (what the MCP get_status tool returns)
+
+Runs as its own process (`synth bus`); `ensure_running()` spawns it detached if the port is closed (D21).
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import websockets
+from websockets.asyncio.server import ServerConnection, serve
+
+from . import hooks
+from .events import Snapshot, make, validate
+
+HOST = "127.0.0.1"
+PORT = int(os.environ.get("SYNTH_BUS_PORT", "8765"))
+HTTP_PORT = PORT + 1
+log = logging.getLogger("synth.bus")
+
+
+class Bus:
+    def __init__(self, host: str = HOST, port: int = PORT, http_port: int = HTTP_PORT):
+        self.host, self.port, self.http_port = host, port, http_port
+        self.clients: set[ServerConnection] = set()
+        self.snapshot = Snapshot()
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self._revert: asyncio.TimerHandle | None = None
+        self.n_events = 0
+
+    # -- publishing ----------------------------------------------------------------------------------------------
+    async def publish(self, ev: dict, sender: ServerConnection | None = None) -> None:
+        err = validate(ev)
+        if err:
+            log.warning("dropped event: %s (%s)", err, ev)
+            if sender is not None:
+                await sender.send(json.dumps(make("error", "bus", error=err)))
+            return
+        ev.setdefault("ts", time.time())
+        self.snapshot.apply(ev)
+        self.n_events += 1
+        if ev["type"] == "state":
+            self._schedule_revert(ev.get("ttl_ms"))
+        data = json.dumps(ev)
+        dead = []
+        for c in self.clients:
+            if c is sender:
+                continue
+            try:
+                await c.send(data)
+            except websockets.ConnectionClosed:
+                dead.append(c)
+        for c in dead:
+            self.clients.discard(c)
+
+    def publish_threadsafe(self, ev: dict) -> None:
+        assert self.loop is not None
+        self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self.publish(ev)))
+
+    def _schedule_revert(self, ttl_ms) -> None:
+        """set_state(state, duration_ms): back to idle when the duration ends, unless another state arrived."""
+        if self._revert:
+            self._revert.cancel()
+            self._revert = None
+        if ttl_ms:
+            self._revert = self.loop.call_later(
+                ttl_ms / 1000, lambda: asyncio.ensure_future(self.publish(make("state", "bus", state="idle"))))
+
+    # -- websocket side ----------------------------------------------------------------------------------------------
+    async def handler(self, ws: ServerConnection) -> None:
+        self.clients.add(ws)
+        self.snapshot.clients = len(self.clients)
+        log.info("client connected (%d)", len(self.clients))
+        try:
+            await ws.send(json.dumps(self.snapshot.event()))
+            async for raw in ws:
+                try:
+                    ev = json.loads(raw)
+                except ValueError:
+                    await ws.send(json.dumps(make("error", "bus", error="not JSON")))
+                    continue
+                await self.publish(ev, sender=ws)
+        except websockets.ConnectionClosed:
+            pass
+        finally:
+            self.clients.discard(ws)
+            self.snapshot.clients = len(self.clients)
+            log.info("client left (%d)", len(self.clients))
+
+    # -- http side ---------------------------------------------------------------------------------------------------
+    def _http_server(self) -> ThreadingHTTPServer:
+        bus = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):          # quiet
+                pass
+
+            def _reply(self, code: int, body: bytes = b"", ctype="application/json"):
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if body:
+                    self.wfile.write(body)
+
+            def do_GET(self):
+                if self.path == "/status":
+                    self._reply(200, json.dumps(bus.snapshot.current()).encode())
+                else:
+                    self._reply(404)
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    payload = json.loads(self.rfile.read(n) or b"{}")
+                except ValueError:
+                    return self._reply(400, b'{"error":"not JSON"}')
+                if self.path == "/hook":
+                    for ev in hooks.to_events(payload):
+                        bus.publish_threadsafe(ev)
+                    return self._reply(204)
+                if self.path == "/event":
+                    err = validate(payload)
+                    if err:
+                        return self._reply(400, json.dumps({"error": err}).encode())
+                    bus.publish_threadsafe(payload)
+                    return self._reply(204)
+                self._reply(404)
+
+        return ThreadingHTTPServer((self.host, self.http_port), H)
+
+    async def serve(self) -> None:
+        self.loop = asyncio.get_running_loop()
+        httpd = self._http_server()
+        threading.Thread(target=httpd.serve_forever, daemon=True, name="synth-http").start()
+        async with serve(self.handler, self.host, self.port, max_size=1 << 20) as server:
+            log.info("bus on ws://%s:%d, http://%s:%d", self.host, self.port, self.host, self.http_port)
+            await server.serve_forever()
+
+
+# -- helpers for one-shot clients (MCP server, CLI) --------------------------------------------------------------------
+def port_open(port: int = PORT, host: str = HOST, timeout: float = 0.2) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def ensure_running(port: int = PORT, timeout: float = 5.0) -> bool:
+    """Start a detached `synth bus` if nothing is listening. Returns True once the port answers."""
+    if port_open(port):
+        return True
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen([sys.executable, "-m", "synth.cli", "bus"], creationflags=flags, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if port_open(port):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def post(path: str, payload: dict, http_port: int = HTTP_PORT, timeout: float = 1.0) -> int:
+    req = urllib.request.Request(f"http://{HOST}:{http_port}{path}", data=json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status
+
+
+def status(http_port: int = HTTP_PORT, timeout: float = 1.0) -> dict:
+    with urllib.request.urlopen(f"http://{HOST}:{http_port}/status", timeout=timeout) as r:
+        return json.loads(r.read())

@@ -1,0 +1,36 @@
+from synth.events import Snapshot, make, validate
+
+
+def test_make_fills_header():
+    ev = make("state", "hook", state="thinking")
+    assert ev["v"] == 0 and ev["type"] == "state" and ev["source"] == "hook" and ev["ts"] > 0
+
+
+def test_validate():
+    assert validate(make("state", "cli", state="idle")) is None
+    assert validate(make("state", "cli", state="dancing"))
+    assert validate(make("emotion", "cli")) == "emotion: missing emotion"
+    assert validate(make("mouth", "core", utt_id="u1", level=1.5))
+    assert validate(make("mute", "cli", muted="yes"))
+    assert validate({"v": 1, "type": "state", "state": "idle"})
+    assert validate(make("whatever", "cli")) is None                 # unknown types pass through
+    assert validate("nope")
+
+
+def test_snapshot_state_and_ttls():
+    s = Snapshot()
+    s.apply(make("state", "hook", state="working", detail="Bash", session_id="abc"), now=100)
+    assert s.state == "working" and s.state_detail == "Bash" and s.session_id == "abc" and s.state_since == 100
+    s.apply(make("state", "hook", state="working"), now=105)
+    assert s.state_since == 100                                       # same state: since unchanged
+    s.apply(make("emotion", "mcp", emotion="happy", ttl_ms=2000), now=110)
+    s.apply(make("caption", "mcp", text="hi", ttl_ms=1000), now=110)
+    assert s.current(now=110.5)["emotion"] == "happy" and s.current(now=110.5)["caption"] == "hi"
+    assert s.current(now=111)["caption"] is None and s.current(now=111)["emotion"] == "happy"
+    assert s.current(now=113)["emotion"] == "neutral" and s.current(now=113)["caption"] is None
+    s.apply(make("speech", "core", phase="start", utt_id="u7"))
+    assert s.speaking == "u7"
+    s.apply(make("speech", "core", phase="end", utt_id="u7"))
+    assert s.speaking is None
+    s.apply(make("mute", "mcp", muted=True))
+    assert s.event()["muted"] is True and s.event()["type"] == "snapshot"

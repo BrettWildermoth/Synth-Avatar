@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "synth": {
+      "command": "app/.venv/Scripts/synth.exe",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
