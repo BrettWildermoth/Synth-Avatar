@@ -14,3 +14,4 @@ spike/01b_fasterlp/FasterLivePortrait/
 spike/01b_fasterlp/checkpoints/
 spike/**/*.trt
 spike/02_whisper/recordings/*.wav
+spike/01b_fasterlp/clips/*.png
