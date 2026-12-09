@@ -5,12 +5,13 @@
 
 Pipeline per `say`: text -> chunks (sentences; the first sentence cut at a clause boundary so first audio stays near
 0.2 s) -> Kokoro per chunk -> playback queue. The sounddevice callback is the clock: the mouth level is the audio
-envelope (D19 recipe: 20 ms hops, 40 ms attack, 80 ms release, p95-normalised) at the sample the DAC is playing: the
+envelope (D19 recipe on the 150-1200 Hz vowel band: 20 ms hops, 40 ms attack, 60 ms release, p95-normalised) at the sample the DAC is playing: the
 callback records the DAC time of each block it fills and `level()` reads the stream clock, so the ~200 ms output
 buffer (MME default) does not put the mouth ahead of the sound. `speech start/end` are delayed the same way.
 Events: `speech start` when the first chunk starts, `mouth` at 30 Hz, `speech end` after the last chunk; a `say`
 with an emotion publishes that emotion as soon as the request arrives (the face reacts, then the voice starts) for the
-speech duration plus about 2 s. `muted` drops requests. Stop-hook `summary` events are
+speech duration plus about 2 s, then re-publishes it at `speech end` with EMOTION_TAIL_MS so it ends 1.5 s after the
+voice stops whatever the pace was. `muted` drops requests. Stop-hook `summary` events are
 spoken when `speak_summaries` is on and Claude did not `speak` itself this turn (O5).
 Config ~/.synth/voice.json: voice, speed, device, speak_summaries, model_dir.
 """
@@ -35,7 +36,8 @@ log = logging.getLogger("synth.voice")
 SR = 24000
 HOP_S = 0.02
 MOUTH_HZ = 30
-FIRST_CLAUSE = 100                     # chars: cut the first sentence at a clause boundary beyond this
+FIRST_CLAUSE = 100
+EMOTION_TAIL_MS = 1500                           # the mood face (grin) stays this long after the last word                     # chars: cut the first sentence at a clause boundary beyond this
 GAMMA = 0.8
 CFG = Path.home() / ".synth" / "voice.json"
 APP = Path(__file__).resolve().parents[1]
@@ -71,18 +73,24 @@ def chunks(text: str) -> list[str]:
 
 
 # -- envelope ------------------------------------------------------------------------------------------------------
-def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 80.0) -> tuple[np.ndarray, np.ndarray]:
+VOWEL_BAND = (150.0, 1200.0)                     # Hz: the mouth opens on vowels; fricatives and nasals sit outside it
+
+
+def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 60.0) -> tuple[np.ndarray, np.ndarray]:
     """Per 20 ms hop: (level 0..1, shape -1..1).
 
-    level: D19 recipe — RMS, attack/release one-pole, p95-normalised, gamma 0.8.
+    level: D19 recipe on the vowel band — 150-1200 Hz RMS, attack/release one-pole, p95-normalised, gamma 0.8. The
+           band (not the full-band RMS) gives the dips between syllables that a loudness envelope misses: 1.5 vs 1.0
+           closes/s on Brett's recorded line.
     shape: spectral centroid, 500 Hz ("oo", rounded) -> -1 … 2.5 kHz ("ee", wide) -> +1, level-gated, 80 ms smoothed.
     """
     hop = int(sr * HOP_S)
     n = max(1, len(audio) // hop)
     a = audio[: n * hop].reshape(n, hop).astype(np.float32)
-    rms = np.sqrt((a * a).mean(1))
     spec = np.abs(np.fft.rfft(a * np.hanning(hop), axis=1))
     freqs = np.fft.rfftfreq(hop, 1 / sr)
+    band = (freqs >= VOWEL_BAND[0]) & (freqs <= VOWEL_BAND[1])
+    rms = np.sqrt((spec[:, band] ** 2).sum(1))
     cent = (spec * freqs).sum(1) / (spec.sum(1) + 1e-9)
     bright = np.clip((np.log(cent + 1) - np.log(500)) / (np.log(2500) - np.log(500)) * 2 - 1, -1, 1)
     ka = 1 - np.exp(-HOP_S * 1000 / attack_ms)
@@ -289,8 +297,10 @@ class Voice:
             self.publish(make("mouth", "core", utt_id=utt, level=round(level, 3), shape=round(shape, 2)))
         while not self.player.finished.empty():
             utt = self.player.finished.get()
+            m = self.meta.pop(utt, {})
+            if m.get("emotion"):                                     # grin after the line: a fixed tail, not a guess
+                self.publish(make("emotion", "core", emotion=m["emotion"], ttl_ms=EMOTION_TAIL_MS))
             self.publish(make("speech", "core", phase="end", utt_id=utt))
-            self.meta.pop(utt, None)
 
 
 def run(test_line: str | None = None) -> None:

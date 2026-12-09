@@ -81,6 +81,21 @@ def test_look_states():
     assert lk.frame(snap(state="speaking", speaking="u"), 10.0).face == "base"
 
 
+def test_look_face_crossfade():
+    lk = Look(random.Random(1))
+    lk.next_blink = 1e9
+    happy = snap(emotion="happy", emotion_until=40.0)
+    assert lk.frame(happy, 10.0).face_prev is None                                   # first face: no fade
+    f = lk.frame(dict(happy, state="speaking", speaking="u"), 20.0)                  # grin -> talk face
+    assert f.face == "happy_talk" and f.face_prev == "happy" and f.face_mix == 0.0
+    f = lk.frame(dict(happy, state="speaking", speaking="u"), 20.05)
+    assert f.face_prev == "happy" and f.face_mix == pytest.approx(0.5)
+    assert lk.frame(dict(happy, state="speaking", speaking="u"), 20.2).face_prev is None
+    lk.blink_start = 21.0                                                            # a blink is not faded
+    f = lk.frame(dict(happy, state="speaking", speaking="u"), 21.05)
+    assert f.face == "blink" and f.face_prev is None
+
+
 def test_look_blink_schedule():
     lk = Look(random.Random(3))
     t = 10.0
@@ -102,15 +117,16 @@ def test_look_mouth_and_caption():
     assert lk.frame(sp, 9.0).mouth_open == 0.0                                      # no level yet
     lk.mouth(0.95, 10.0)
     f = lk.frame(sp, 10.0)
-    assert f.face == "base" and f.mouth_open == pytest.approx(1.0) and not f.mouth_oo  # first value lands at once
+    assert f.face == "base" and f.mouth_open == pytest.approx(1.0) and f.mouth_oo == 0  # first value lands at once
     lk.mouth(0.6, 10.033, shape=-0.6)
     f = lk.frame(sp, 10.033)
-    assert 0.3 < f.mouth_open < 0.95 and f.mouth_oo                                # smoothed on the way down, oo
+    assert 0.3 < f.mouth_open < 0.95 and 0.2 < f.mouth_oo < 0.8                     # smoothed on the way down and towards oo
     opens = []
     for i in range(1, 15):
         lk.mouth(0.6, 10.033 + i * 0.033, shape=-0.6)
         opens.append(lk.frame(sp, 10.033 + i * 0.033).mouth_open)
-    assert all(a >= b for a, b in zip(opens, opens[1:])) and opens[-1] == pytest.approx((0.6 - 0.30) / 0.45, abs=0.02)
+    assert all(a >= b for a, b in zip(opens, opens[1:])) and opens[-1] == pytest.approx((0.6 - 0.35) / 0.50, abs=0.02)
+    assert lk.frame(sp, 10.5).mouth_oo > 0.95                                        # shape -0.6 -> fully rounded
     lk.mouth(0.3, 11.0)
     for i in range(20):
         lk.frame(sp, 11.0 + i * 0.033)

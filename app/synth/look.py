@@ -14,11 +14,12 @@ MOOD = {"happy": (255, 190, 80), "puzzled": (190, 120, 255), "concerned": (255, 
 RED = (255, 60, 60)
 BLINK_SEQ = (("halfblink", 0.04), ("blink", 0.08), ("halfblink", 0.04))
 MOUTH_HOLD = 0.3                                # s without a mouth event -> closed
-MOUTH_FLOOR, MOUTH_SPAN = 0.30, 0.45            # level -> opening: (level - floor) / span, clipped, ^MOUTH_GAMMA
-MOUTH_GAMMA = 1.0                               # the p95-normalised envelope sits at 0.5-0.9 while voiced; the floor
-MOUTH_SMOOTH_S = 0.04                           # makes syllable troughs (~0.45) close the mouth. One-pole on the drawn
-OO_SHAPE = 0.0                                  # opening avoids 30 Hz steps. Shape below 0 (this voice's low quartile)
-                                                # -> rounded "oo" sprite instead of "ah"
+MOUTH_FLOOR, MOUTH_SPAN = 0.35, 0.50            # level -> opening: (level - floor) / span, clipped, ^MOUTH_GAMMA
+MOUTH_GAMMA = 1.0                               # (Brett picked this "B" setting from a side-by-side, 2026-12-09)
+MOUTH_SMOOTH_S = 0.04                           # one-pole on the drawn opening: avoids 30 Hz steps
+OO_FULL, OO_NONE = -0.35, 0.0                   # shape <= -0.35 -> all "oo", >= 0 -> all "ah", blended between
+OO_SMOOTH_S = 0.06                              # (a threshold flipped the lips 7 times a second)
+FACE_FADE = 0.1                                 # s cross-fade when the face sprite changes (not for blinks)
 CAPTION_FADE = 0.5
 
 
@@ -29,7 +30,9 @@ class Frame:
     gain: float = 0.7                           # 0..1 glow brightness
     chase: float | None = None                  # 0..1 phase of a light travelling down the piping, None = steady
     mouth_open: float = 0.0                     # 0 closed .. 1 fully open; the window cross-fades the mouth sprites
-    mouth_oo: bool = False                      # rounded (oo) rather than open (ah) at the top of the range
+    mouth_oo: float = 0.0                       # 0 open "ah" .. 1 rounded "oo" at the top of the range
+    face_prev: str | None = None                # fading from this face ...
+    face_mix: float = 1.0                       # ... with this much of the new face (1 = done)
     caption: str | None = None
     caption_alpha: float = 0.0
 
@@ -40,7 +43,8 @@ class Look:
         self.next_blink = 0.0
         self.blink_start: float | None = None
         self.mouth_level, self.mouth_shape, self.mouth_at = 0.0, 0.0, -1e9
-        self.open_drawn, self.open_at = 0.0, None
+        self.open_drawn, self.oo_drawn, self.open_at = 0.0, 0.0, None
+        self.last_face, self.fade_from, self.fade_at = None, None, -1e9
         self.captions: list[tuple[str, float]] = []   # (text, until)
 
     # -- transient inputs ------------------------------------------------------------------------------------------
@@ -85,20 +89,29 @@ class Look:
             face = f"{face}_talk"                                   # expression in the eyes, neutral mouth between words
         level = self.mouth_level if (speaking and now - self.mouth_at < MOUTH_HOLD) else 0.0
         target = max(0.0, min(1.0, (level - MOUTH_FLOOR) / MOUTH_SPAN)) ** MOUTH_GAMMA
+        oo = max(0.0, min(1.0, (OO_NONE - self.mouth_shape) / (OO_NONE - OO_FULL)))
         if self.open_at is None or now - self.open_at > 1.0:
-            self.open_drawn = target
+            self.open_drawn, self.oo_drawn = target, oo
         else:
-            k = 1 - math.exp(-(now - self.open_at) / MOUTH_SMOOTH_S)
-            self.open_drawn += k * (target - self.open_drawn)
+            dt = now - self.open_at
+            self.open_drawn += (1 - math.exp(-dt / MOUTH_SMOOTH_S)) * (target - self.open_drawn)
+            self.oo_drawn += (1 - math.exp(-dt / OO_SMOOTH_S)) * (oo - self.oo_drawn)
         self.open_at = now
         f.mouth_open = self.open_drawn if self.open_drawn > 0.01 else 0.0
-        f.mouth_oo = self.mouth_shape < OO_SHAPE
+        f.mouth_oo = self.oo_drawn
         if st == "sleeping":
             face = "blink"
         else:
             b = self._blink_face(now)
             if b:
                 face = b
+        if face != self.last_face:                                   # cross-fade between expressions, not blinks
+            if self.last_face is not None and face not in ("blink", "halfblink") and self.last_face not in ("blink", "halfblink"):
+                self.fade_from, self.fade_at = self.last_face, now
+            self.last_face = face
+        mix = (now - self.fade_at) / FACE_FADE
+        if self.fade_from is not None and mix < 1.0:
+            f.face_prev, f.face_mix = self.fade_from, max(0.0, mix)
         f.face = face
         # piping
         if st == "error":
