@@ -23,7 +23,9 @@ copy ..\spike\03_kokoro\models\kokoro-v1.0.onnx models\kokoro\   # + voices-v1.0
 ears\.venv\Scripts\synth ears             # push-to-talk: hold Right Ctrl, release → Whisper → `heard`
 ears\.venv\Scripts\synth ears --wav ..\spike\02_whisper\recordings\u01.wav   # a recording as if spoken
 .venv\Scripts\synth console --transcript   # call view: You / Synth / on-screen detail only
-.venv\Scripts\python -m pytest -q         # 36 tests, no GPU
+.venv\Scripts\synth up                     # call mode in one terminal: bus + window + voice + call + ears + transcript
+.venv\Scripts\synth up --windows           # ... each service in its own console; --no-window, --no-transcript
+.venv\Scripts\python -m pytest -q         # 40 tests, no GPU
 ```
 
 | Piece | Where | Notes |
@@ -36,10 +38,11 @@ ears\.venv\Scripts\synth ears --wav ..\spike\02_whisper\recordings\u01.wav   # a
 | Assets | `synth/assets.py`, `synth assets` | framing B crop → plate (piping off), glow (base − piping_off), face sprites with feathered diff masks, mouth_* as lower-face RGBA overlays, `<mood>_talk` = mood minus its mouth; `manifest.json` in `assets/build/` (gitignored) |
 | Look | `synth/look.py` | pure state machine: snapshot + time → face, glow colour/gain/chase, caption. Mouth opening = (level − 0.35) / 0.50 smoothed 40 ms, cross-faded closed → small → wide, where wide blends ah → oo continuously by shape (0 → −0.35); expression changes cross-fade over 100 ms (blinks excepted); blinks every 3–5 s; while speaking a mood uses its `_talk` face (expression in the eyes, neutral mouth between words) |
 | Voice | `synth/voice.py`, `synth voice` | own process; Kokoro on CUDA (TF32 off, `af_jessica`); `say` → sentence chunks (first clause early) → sounddevice queue; mouth level = 150–1200 Hz vowel-band envelope (40/60 ms); emotion published at the request and again at speech end with a 1.5 s tail; the callback is the clock for `mouth` at 30 Hz, read at the DAC time (the ~200 ms output buffer is compensated, so the mouth is on the sound, not ahead of it); `speech start/end`; mute; summaries spoken unless Claude spoke (D24); `~/.synth/voice.json` |
-| Ears | `synth/ears.py`, `ears/.venv/Scripts/synth ears` | own venv (`app/ears/`, CUDA 12 wheels) and process; pynput global key (Right Ctrl, `~/.synth/ears.json`), 16 kHz mic stream kept open, faster-whisper small.en int8_float16 + glossary prompt (D18), cached model loaded offline (the hub check took 40 s behind AVG). Press → `state listening` (+ `interrupt` if Synth is speaking); release ≥ 0.3 s → `heard`. STT 0.12–0.16 s |
+| Ears | `synth/ears.py`, `ears/.venv/Scripts/synth ears` | own venv (`app/ears/`, CUDA 12 wheels) and process; pynput global key (Right Ctrl, `~/.synth/ears.json`), 16 kHz mic stream kept open, faster-whisper small.en int8_float16 + glossary prompt (D18), cached model loaded offline (the hub check took 40 s behind AVG). Press → `interrupt` (always; a speaking flag missed presses between sentences and while thinking) + `state listening`; release ≥ 0.3 s → `heard`. STT 0.12–0.16 s |
+| Launcher | `synth/up.py`, `synth up` | starts the bus if needed, then window, voice, call, ears (from `ears/.venv`) and the transcript console as children; one terminal with `[voice ]`-style prefixes, transcript lines bare; Ctrl-C stops all; a child that exits is reported and restarted once. `--windows` = own console each. `~/.synth/up.json`: `ears` exe path, `skip`. All up in ~6.5 s (GPU loads overlap) |
 | Call core | `synth/call.py`, `synth call` | one persistent Agent SDK session (Haiku, effort low, hidden warm-up, tools off, 3.8 s to connect); `heard` → `transcript user`, `state thinking` → stream → each full sentence → `say` (first one carries the `[happy]`/`[puzzled]`/`[concerned]` tag the model may start with) → `transcript synth`; detail after a `---` line → `transcript screen` (shown, not spoken); `state idle` after the last `speech end`; `interrupt` cancels the turn and the SDK call. `~/.synth/call.json`: model, effort, warmup |
 | Window | `synth/window.py`, `synth window` | pygame-ce 480×800, 30 fps; plate → face → tinted glow (additive) → caption; bus client thread with reconnect; position/top/border remembered in `~/.synth/window.json` |
 
-Call mode, four terminals: `synth window`, `synth voice`, `synth call`, `ears\.venv\Scripts\synth ears` (+ `synth console --transcript`).
+Call mode: `synth up` (or four terminals: `synth window`, `synth voice`, `synth call`, `ears\.venv\Scripts\synth ears`, + `synth console --transcript`).
 Measured over the bus on spike recordings: `heard` → first `say` 1.4–1.5 s (3.4 s for a 140-char first sentence), → `speech start` 1.9–2.0 s
-(+0.2 s output buffer). Phases 5+ add LivePortrait, the board bridge, always-listening and barge-in by VAD, model switching.
+(+0.2 s output buffer). Interrupt: key down → silence ≈ 25 ms (software path < 20 ms, `stream.abort()` 5 ms flushes the 200 ms MME buffer). Phases 5+ add LivePortrait, the board bridge, always-listening and barge-in by VAD, model switching.

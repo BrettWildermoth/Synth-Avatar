@@ -11,7 +11,8 @@ buffer (MME default) does not put the mouth ahead of the sound. `speech start/en
 Events: `speech start` when the first chunk starts, `mouth` at 30 Hz, `speech end` after the last chunk; a `say`
 with an emotion publishes that emotion as soon as the request arrives (the face reacts, then the voice starts) for the
 speech duration plus about 2 s, then re-publishes it at `speech end` with EMOTION_TAIL_MS so it ends 1.5 s after the
-voice stops whatever the pace was. `muted` drops requests; `interrupt` stops playback, drops the queue and ends every open utterance. Stop-hook `summary` events are
+voice stops whatever the pace was. `muted` drops requests; `interrupt` aborts the output
+stream (flushes the buffered 200 ms), drops the queue and ends every open utterance. Stop-hook `summary` events are
 spoken when `speak_summaries` is on and Claude did not `speak` itself this turn (O5).
 Config ~/.synth/voice.json: voice, speed, device, speak_summaries, model_dir.
 """
@@ -162,11 +163,17 @@ class Player:
             self.items.append((utt_id, audio, env, last))
 
     def stop(self) -> None:
+        """Drop the queue *and* the ~200 ms PortAudio has already buffered (abort, 5 ms), then run again.
+        abort() waits for the callback, which takes the lock, so it must come before the lock."""
+        if self.stream is not None:
+            self.stream.abort()
         with self.lock:
             self.items.clear()
             self.pos = 0
             self.blocks.clear()
             self.pending.clear()
+        if self.stream is not None:
+            self.stream.start()
 
     def callback(self, outdata, frames, time_info=None, status=None) -> None:
         out = np.zeros(frames, np.float32)

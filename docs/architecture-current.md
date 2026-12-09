@@ -32,13 +32,16 @@ the envelope at the DAC time (MME buffer 200 ms compensated); level from the 150
 
 **App, phase 4 (D25), call mode:** `synth ears` (own venv `app/ears/` with the CUDA 12 wheels faster-whisper needs; the
 voice's onnxruntime is CUDA 13 and both ship `nvidia/cudnn`) — hold Right Ctrl (pynput), 16 kHz mic stream, release →
-faster-whisper small.en int8 + glossary (D18) → `heard`; a press while Synth speaks → `interrupt` (voice stops, core
-cancels). `synth call` — one persistent Agent SDK session (Haiku, effort low, hidden warm-up turn, tools off): `heard` →
+faster-whisper small.en int8 + glossary (D18) → `heard`; every press → `interrupt` first (the voice aborts the output
+stream, flushing the 200 ms MME buffer in 5 ms, and closes the open utterances; the core cancels the turn and the SDK
+call; key down → silence ≈ 25 ms). `synth call` — one persistent Agent SDK session (Haiku, effort low, hidden warm-up turn, tools off): `heard` →
 `transcript user` + `state thinking` → stream → each complete sentence → `say` (the model may lead with a `[happy]` /
 `[puzzled]` / `[concerned]` tag, stripped and sent as the emotion) → `transcript synth`; detail after a `---` line →
 `transcript screen`; `state idle` after the last `speech end`. `synth console --transcript` is the transcript panel for
 now. Measured over the bus with spike recordings: STT 0.12–0.16 s; `heard` → first `say` 1.4–1.5 s (3.4 s when the first
-sentence was 140 chars) → `speech start` 1.9–2.0 s, + 0.2 s output buffer. 36 tests.
+sentence was 140 chars) → `speech start` 1.9–2.0 s, + 0.2 s output buffer. `synth up` runs call mode from one terminal
+(bus if needed + window, voice, call, ears from their venv, transcript console; prefixed log, Ctrl-C stops all, a dead
+child restarts once; `--windows` for a console each); all services up in ~6.5 s. 40 tests.
 
 ## Pipeline (swimlanes: layer × stage)
 
@@ -79,7 +82,8 @@ sentence was 140 chars) → `speech start` 1.9–2.0 s, + 0.2 s output buffer. 3
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
 - Voice: Brett to judge the summary-speaking default in real sessions. Mouth timing judged and fixed (four recordings).
-- Call mode: live push-to-talk turn timing with Brett (the bus measurement used spike recordings); Haiku first-sentence
+- Call mode: first live call (2026-12-09): latency felt fine, interrupt felt slow → every press now interrupts and the
+  output buffer is flushed; Brett to re-judge the interrupt and the `synth up` single terminal. Haiku first-sentence
   time was 1.4 s here vs 0.95 s in the spike, worth a look if it stays there; quiet sentences still get a full-size mouth
   (per-chunk normalisation) — a fixed loudness reference per voice if it shows.
 

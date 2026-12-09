@@ -164,7 +164,10 @@ def test_interrupt_stops_and_closes_utterances():
     player.callback(np.zeros((frames, 1), np.float32), frames)
     v.tick(0.0)
     assert events[-2]["type"] == "speech" and events[-2]["phase"] == "start"
+    calls = []
+    player.stream = type("S", (), {"abort": lambda s: calls.append("abort"), "start": lambda s: calls.append("start")})()
     v.handle({"type": "interrupt"})
+    assert calls == ["abort", "start"]                                # the buffered 200 ms is flushed, then it runs again
     assert player.items == [] and v.meta == {}
     assert events[-1] == {**events[-1], "type": "speech", "phase": "end", "utt_id": "m1"}
     v.handle({"type": "say", "text": "After.", "utt_id": "m2"})        # the voice still works afterwards

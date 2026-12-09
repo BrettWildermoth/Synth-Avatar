@@ -27,14 +27,17 @@ small companion display that mirrors the avatar's state.
   ah/oo blend, talk faces, face cross-fade; D23 notes).
 - **Phase 4 built (2026-12-09, D25): call mode** — `synth ears` (push-to-talk Right Ctrl → Whisper, own venv
   `app/ears/`) + `synth call` (Agent SDK session, sentence-by-sentence `say`, transcript events, interrupt) +
-  `synth console --transcript`. 36 tests. Measured over the bus: heard → speech start 1.9–2.0 s.
-- **Next step: Brett tries a live call** (four terminals, below) and judges turn latency, interrupt and the
+  `synth console --transcript`. **`synth up`** runs it all from one terminal. 40 tests. Measured over the bus: heard → speech
+  start 1.9–2.0 s. First live call (2026-12-09): latency fine; interrupt felt slow → every press now interrupts and the
+  voice flushes its 200 ms output buffer (key down → silence ≈ 25 ms).
+- **Next step: Brett re-judges the interrupt and `synth up`**, then judges the
   transcript; then phase 5 (LivePortrait renderer) or phase 7 items (always-listening, model switching) — plan
   first, agree with Brett, then build.
 
 ## Pick up here (2026-12-09, phase 4 done)
 
-- Call mode, four terminals: `synth window`, `synth voice`, `synth call` (all `app\.venv\Scripts\synth`) and
+- Call mode: `app\.venv\Scripts\synth up` (one terminal; `--windows` for a console each; `--no-window`, `--no-transcript`),
+  or four terminals: `synth window`, `synth voice`, `synth call` (all `app\.venv\Scripts\synth`) and
   `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`. Hold **Right Ctrl**, talk, release.
   Press again while she speaks to cut her off. `synth say "Hello Brett" --emotion happy` still works for the voice alone.
 - Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then

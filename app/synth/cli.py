@@ -17,6 +17,10 @@ def main(argv: list[str] | None = None) -> None:
     cl = sub.add_parser("call", help="call mode core: Agent SDK session, speaks replies to `heard` (phase 4)")
     cl.add_argument("--model", default=None, help="chat model (default from ~/.synth/call.json, haiku)")
     cl.add_argument("--text", metavar="LINE", help="one typed turn instead of the bus, print the reply, exit")
+    u = sub.add_parser("up", help="call mode from one terminal: bus + window + voice + call + ears + transcript")
+    u.add_argument("--windows", action="store_true", help="each service in its own console window")
+    u.add_argument("--no-window", action="store_true", help="without the avatar window")
+    u.add_argument("--no-transcript", action="store_true", help="without the transcript console")
     e = sub.add_parser("ears", help="push-to-talk + Whisper (phase 4); run from app/ears/.venv")
     e.add_argument("--wav", metavar="FILE", help="transcribe a 16 kHz wav and publish it as `heard` (no mic)")
     e.add_argument("--test", action="store_true", help="print transcripts locally, do not use the bus")
@@ -60,6 +64,10 @@ def main(argv: list[str] | None = None) -> None:
             asyncio.run(call_run(model=a.model, text=a.text))
         except KeyboardInterrupt:
             pass
+    elif a.cmd == "up":
+        from .up import main as up_main
+        skip = tuple(s for s, off in (("window", a.no_window), ("transcript", a.no_transcript)) if off)
+        up_main(windows=a.windows, skip=skip)
     elif a.cmd == "ears":
         from .ears import run as ears_run
         try:

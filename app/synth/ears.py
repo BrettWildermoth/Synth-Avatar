@@ -5,7 +5,8 @@ cannot share a venv with the voice's CUDA 13 onnxruntime: both ship a `nvidia/cu
   ... ears --wav spike\\02_whisper\\recordings\\u01.wav   transcribe a file and publish it as `heard` (no mic)
   ... ears --test                               print transcripts locally, no bus
 
-Press: `state listening` (+ `interrupt` if Synth is speaking). Release after >= 0.3 s: Whisper small.en int8 on CUDA
+Press: `interrupt` (always: the voice and the call core ignore it when nothing is running; a flag tracked from `speech`
+events missed presses between sentences and while she was thinking) then `state listening`. Release after >= 0.3 s: Whisper small.en int8 on CUDA
 with the glossary prompt (D18) -> `heard {text, utt_id, ms}`. Short presses and empty transcripts -> `state idle`.
 Config ~/.synth/ears.json: key (ctrl_r), device (mic index/name), model (small.en), glossary, min_hold.
 """
@@ -15,7 +16,6 @@ import json
 import logging
 import os
 import queue
-import threading
 import time
 import uuid
 from pathlib import Path
@@ -23,7 +23,6 @@ from typing import Callable
 
 import numpy as np
 
-from .bus import HOST, PORT
 from .events import make
 
 log = logging.getLogger("synth.ears")
@@ -35,19 +34,18 @@ DEFAULTS = {"key": "ctrl_r", "device": None, "model": "small.en", "glossary": GL
 
 
 class PushToTalk:
-    """Press/release state machine. `transcribe(audio16k) -> text`; `speaking() -> bool` (is Synth talking now)."""
+    """Press/release state machine. `transcribe(audio16k) -> text`."""
 
     def __init__(self, publish: Callable[[dict], None], transcribe: Callable[[np.ndarray], str],
-                 speaking: Callable[[], bool] = lambda: False, min_hold: float = 0.3):
-        self.publish, self.transcribe, self.speaking, self.min_hold = publish, transcribe, speaking, min_hold
+                 min_hold: float = 0.3):
+        self.publish, self.transcribe, self.min_hold = publish, transcribe, min_hold
         self.down: float | None = None
 
     def press(self, now: float) -> None:
         if self.down is not None:
             return
         self.down = now
-        if self.speaking():
-            self.publish(make("interrupt", "core"))
+        self.publish(make("interrupt", "core"))                       # first: cut her off before anything else
         self.publish(make("state", "core", state="listening"))
 
     def release(self, now: float, audio: np.ndarray) -> str | None:
@@ -170,26 +168,9 @@ def run(wav: str | None = None, test: bool = False) -> None:
         text = ptt.release(len(a) / SR, a)
         print(text)
         return
-    # live: bus reader for the speaking flag, global key, mic
-    speaking = {"on": False}
-    if not test:
-        def reader():
-            from websockets.sync.client import connect
-            while True:
-                try:
-                    with connect(f"ws://{HOST}:{PORT}") as ws:
-                        for raw in ws:
-                            ev = json.loads(raw)
-                            if ev.get("type") == "snapshot":
-                                speaking["on"] = bool(ev.get("speaking"))
-                            elif ev.get("type") == "speech":
-                                speaking["on"] = ev.get("phase") == "start"
-                except Exception:                                    # noqa: BLE001
-                    pass
-                time.sleep(2)
-        threading.Thread(target=reader, daemon=True, name="synth-ears-bus").start()
+    # live: global key, mic
     mic = Mic(cfg["device"])
-    ptt = PushToTalk(publish, w.transcribe, lambda: speaking["on"], cfg["min_hold"])
+    ptt = PushToTalk(publish, w.transcribe, cfg["min_hold"])
     from pynput import keyboard
     key = getattr(keyboard.Key, cfg["key"], None) or keyboard.KeyCode.from_char(cfg["key"])
     todo: queue.Queue = queue.Queue()
