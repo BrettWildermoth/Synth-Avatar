@@ -14,8 +14,8 @@ MOOD = {"happy": (255, 190, 80), "puzzled": (190, 120, 255), "concerned": (255, 
 RED = (255, 60, 60)
 BLINK_SEQ = (("halfblink", 0.04), ("blink", 0.08), ("halfblink", 0.04))
 MOUTH_HOLD = 0.3                                # s without a mouth event -> closed
-MOUTH_FLOOR, MOUTH_SPAN = 0.35, 0.6             # level -> opening: (level - floor) / span, clipped, ^MOUTH_GAMMA
-MOUTH_GAMMA = 1.2                               # the p95-normalised envelope sits at 0.5-0.9 while voiced; the floor
+MOUTH_FLOOR, MOUTH_SPAN = 0.30, 0.45            # level -> opening: (level - floor) / span, clipped, ^MOUTH_GAMMA
+MOUTH_GAMMA = 1.0                               # the p95-normalised envelope sits at 0.5-0.9 while voiced; the floor
 MOUTH_SMOOTH_S = 0.04                           # makes syllable troughs (~0.45) close the mouth. One-pole on the drawn
 OO_SHAPE = 0.0                                  # opening avoids 30 Hz steps. Shape below 0 (this voice's low quartile)
                                                 # -> rounded "oo" sprite instead of "ah"

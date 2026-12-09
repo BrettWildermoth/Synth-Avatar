@@ -5,7 +5,9 @@
 
 Pipeline per `say`: text -> chunks (sentences; the first sentence cut at a clause boundary so first audio stays near
 0.2 s) -> Kokoro per chunk -> playback queue. The sounddevice callback is the clock: the mouth level is the audio
-envelope (D19 recipe: 20 ms hops, 40 ms attack, 120 ms release, p95-normalised) at the sample being played.
+envelope (D19 recipe: 20 ms hops, 40 ms attack, 80 ms release, p95-normalised) at the sample the DAC is playing: the
+callback records the DAC time of each block it fills and `level()` reads the stream clock, so the ~200 ms output
+buffer (MME default) does not put the mouth ahead of the sound. `speech start/end` are delayed the same way.
 Events: `speech start` when the first chunk starts, `mouth` at 30 Hz, `speech end` after the last chunk; a `say`
 with an emotion publishes that emotion as soon as the request arrives (the face reacts, then the voice starts) for the
 speech duration plus about 2 s. `muted` drops requests. Stop-hook `summary` events are
@@ -14,6 +16,7 @@ Config ~/.synth/voice.json: voice, speed, device, speak_summaries, model_dir.
 """
 from __future__ import annotations
 
+import collections
 import json
 import logging
 import os
@@ -68,7 +71,7 @@ def chunks(text: str) -> list[str]:
 
 
 # -- envelope ------------------------------------------------------------------------------------------------------
-def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 120.0) -> tuple[np.ndarray, np.ndarray]:
+def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 80.0) -> tuple[np.ndarray, np.ndarray]:
     """Per 20 ms hop: (level 0..1, shape -1..1).
 
     level: D19 recipe — RMS, attack/release one-pole, p95-normalised, gamma 0.8.
@@ -122,21 +125,29 @@ class KokoroSynth:
 
 # -- playback ------------------------------------------------------------------------------------------------------
 class Player:
-    """Queue of (utt_id, audio, (env, shape), last) chunks played by a sounddevice callback. The callback is the clock."""
+    """Queue of (utt_id, audio, (env, shape), last) chunks played by a sounddevice callback. The callback is the clock.
+
+    The callback fills the output buffer one latency ahead of the loudspeaker (~200 ms on MME), so each filled block is
+    logged with the DAC time PortAudio gives for it, and `level()` / `sync()` look up what the DAC is playing *now*
+    (`clock`, the stream time). Without a stream (tests) everything is immediate, as before."""
 
     def __init__(self, device=None, stream=True):
         self.lock = threading.Lock()
         self.items: list[tuple[str, np.ndarray, tuple[np.ndarray, np.ndarray], bool]] = []
         self.pos = 0
-        self.started: queue.Queue = queue.Queue()      # utt_ids whose first chunk began playing
-        self.finished: queue.Queue = queue.Queue()     # utt_ids whose last chunk finished
+        self.started: queue.Queue = queue.Queue()      # utt_ids whose first chunk began playing (at the DAC)
+        self.finished: queue.Queue = queue.Queue()     # utt_ids whose last chunk finished (at the DAC)
         self._begun: set[str] = set()
+        self.blocks: collections.deque = collections.deque(maxlen=100)   # (dac_time, utt, env, shape, hop) per block
+        self.pending: collections.deque = collections.deque()            # (dac_time, queue, utt) not yet released
+        self.clock = None                              # () -> stream time, same base as the callback's DAC times
         self.stream = None
         if stream:
             import sounddevice as sd
             self.stream = sd.OutputStream(samplerate=SR, channels=1, dtype="float32", device=device,
                                           blocksize=int(SR * 0.02), callback=self.callback)
             self.stream.start()
+            self.clock = lambda: self.stream.time
 
     def enqueue(self, utt_id: str, audio: np.ndarray, env: tuple[np.ndarray, np.ndarray], last: bool) -> None:
         with self.lock:
@@ -146,16 +157,22 @@ class Player:
         with self.lock:
             self.items.clear()
             self.pos = 0
+            self.blocks.clear()
+            self.pending.clear()
 
     def callback(self, outdata, frames, time_info=None, status=None) -> None:
         out = np.zeros(frames, np.float32)
+        dac = time_info.outputBufferDacTime if time_info is not None else None
         i = 0
         with self.lock:
             while i < frames and self.items:
-                utt, audio, env, last = self.items[0]
+                utt, audio, (env, shape), last = self.items[0]
+                t = None if dac is None else dac + i / SR
                 if utt not in self._begun:
                     self._begun.add(utt)
-                    self.started.put(utt)
+                    self._emit(self.started, utt, t)
+                if i == 0 or t is not None:
+                    self.blocks.append((t, utt, env, shape, self.pos / (SR * HOP_S)))
                 n = min(frames - i, len(audio) - self.pos)
                 out[i:i + n] = audio[self.pos:self.pos + n]
                 i += n
@@ -165,16 +182,46 @@ class Player:
                     self.pos = 0
                     if last:
                         self._begun.discard(utt)
-                        self.finished.put(utt)
+                        self._emit(self.finished, utt, None if t is None else t + n / SR)
+            if i < frames and dac is not None:                          # silence from here: the mouth closes at the DAC
+                self.blocks.append((dac + i / SR, None, None, None, 0.0))
         outdata[:, 0] = out
 
-    def level(self) -> tuple[str | None, float, float]:
-        """(utt_id, mouth level, shape) for the sample being played now."""
+    def _emit(self, q: queue.Queue, utt: str, dac_time: float | None) -> None:
+        if dac_time is None or self.clock is None:
+            q.put(utt)
+        else:
+            self.pending.append((dac_time, q, utt))
+
+    def sync(self) -> None:
+        """Release started / finished events whose DAC time has passed. Call before draining the queues."""
+        if self.clock is None:
+            return
+        now = self.clock()
         with self.lock:
-            if not self.items:
+            while self.pending and self.pending[0][0] <= now:
+                _, q, utt = self.pending.popleft()
+                q.put(utt)
+
+    def level(self) -> tuple[str | None, float, float]:
+        """(utt_id, mouth level, shape) for the sample the DAC is playing now (the fill position without a clock)."""
+        with self.lock:
+            if self.clock is None or not self.blocks or self.blocks[0][0] is None:
+                if not self.items:
+                    return None, 0.0, 0.0
+                utt, _, (env, shape), _ = self.items[0]
+                i = min(int(self.pos / (SR * HOP_S)), len(env) - 1)
+                return utt, float(env[i]), float(shape[i])
+            now = self.clock()
+            cur = None
+            for b in reversed(self.blocks):
+                if b[0] <= now:
+                    cur = b
+                    break
+            if cur is None or cur[1] is None:
                 return None, 0.0, 0.0
-            utt, _, (env, shape), _ = self.items[0]
-            i = min(int(self.pos / (SR * HOP_S)), len(env) - 1)
+            t, utt, env, shape, hop = cur
+            i = min(int(hop + (now - t) / HOP_S), len(env) - 1)
             return utt, float(env[i]), float(shape[i])
 
 
@@ -232,6 +279,7 @@ class Voice:
 
     def tick(self, now: float) -> None:
         """Publish started / mouth / finished; call at MOUTH_HZ."""
+        self.player.sync()
         while not self.player.started.empty():
             utt = self.player.started.get()
             m = self.meta.get(utt, {})

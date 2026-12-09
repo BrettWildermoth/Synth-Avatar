@@ -110,7 +110,7 @@ def test_look_mouth_and_caption():
     for i in range(1, 15):
         lk.mouth(0.6, 10.033 + i * 0.033, shape=-0.6)
         opens.append(lk.frame(sp, 10.033 + i * 0.033).mouth_open)
-    assert all(a >= b for a, b in zip(opens, opens[1:])) and opens[-1] == pytest.approx(((0.6 - 0.35) / 0.6) ** 1.2, abs=0.02)
+    assert all(a >= b for a, b in zip(opens, opens[1:])) and opens[-1] == pytest.approx((0.6 - 0.30) / 0.45, abs=0.02)
     lk.mouth(0.3, 11.0)
     for i in range(20):
         lk.frame(sp, 11.0 + i * 0.033)

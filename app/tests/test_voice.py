@@ -121,3 +121,33 @@ def test_voice_mute_and_summary_rule():
     v.handle({"type": "mute", "muted": False})
     v.handle({"type": "say", "text": "Back.", "utt_id": "m4"})
     assert wait_for(lambda: len(player.items) == 1)
+
+
+def test_player_reads_level_at_dac_time():
+    """The callback fills ~200 ms ahead of the loudspeaker; level() and started/finished follow the stream clock."""
+    from types import SimpleNamespace
+    p = Player(stream=False)
+    clock = [0.0]
+    p.clock = lambda: clock[0]
+    n = SR                                                              # 1 s of audio, env ramps 0 -> 1 over the second
+    env = np.linspace(0, 1, int(n / (SR * HOP_S)), dtype=np.float32)
+    p.enqueue("u1", np.zeros(n, np.float32), (env, np.zeros_like(env)), last=True)
+    frames = int(SR * HOP_S)
+    out = np.zeros((frames, 1), np.float32)
+    lat = 0.2
+    for k in range(int(n / frames)):                                    # fill the whole second, each block 0.2 s ahead
+        t = k * HOP_S
+        p.callback(out, frames, SimpleNamespace(currentTime=t, outputBufferDacTime=t + lat))
+    p.sync()
+    assert p.started.empty() and p.finished.empty()                     # nothing has reached the DAC yet
+    assert p.level() == (None, 0.0, 0.0)
+    clock[0] = lat + 0.5                                                # the DAC is half way through the audio
+    p.sync()
+    assert p.started.get_nowait() == "u1" and p.finished.empty()
+    utt, level, _ = p.level()
+    assert utt == "u1" and level == pytest.approx(0.5, abs=0.03)
+    p.callback(out, frames, SimpleNamespace(currentTime=1.0, outputBufferDacTime=1.0 + lat))   # the stream runs on: silence
+    clock[0] = lat + 1.0 + 0.05
+    p.sync()
+    assert p.finished.get_nowait() == "u1"
+    assert p.level()[0] is None                                         # silence block after the audio closes the mouth

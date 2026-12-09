@@ -82,8 +82,9 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
   rectangles + tintable piping glow). Same events, no GPU needed. This is also the art
   path for the board. *(built, phase 2, D23: `synth window`, pygame-ce, 30 fps, ~8 ms a frame; `synth assets`
   builds plate / glow / face sprites + manifest into `assets/build/`; the Look state machine in `synth/look.py`
-  implements the table in 3.4 — mouth cross-faded closed → small → ah/oo from the `mouth` level (floor 0.35 of the
-  normalised envelope, so syllable troughs close it), oo from the spectral `shape`, blinks
+  implements the table in 3.4 — mouth cross-faded closed → small → ah/oo from the `mouth` level (floor 0.30, span 0.45 of the
+  normalised envelope, 80 ms release, so syllable troughs close it; the voice reads the level at the DAC time, not at
+  the buffer-fill position, so the mouth is on the sound and not ~200 ms ahead of it), oo from the spectral `shape`, blinks
   every 3–5 s, chase = brightness sweep down the glow; `say` / `summary` / `caption` show as captions.
   Moods while speaking: the mood face (grin before and after the line) is swapped for a `<mood>_talk` sprite
   — expression in the eyes and cheeks, neutral mouth — and the mouth sprites are lower-face RGBA overlays,
