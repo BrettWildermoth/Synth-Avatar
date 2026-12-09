@@ -41,9 +41,11 @@ def test_assets_build(built):
     mouth_rows = np.where(ah[..., 3].max(1) > 128)[0]                   # feathered edge spills a little above the box
     assert mouth_rows.min() + y >= assets.MOUTH_BOX[1] and ah[..., 3].max() == 255
     talk = np.asarray(Image.open(out / "faces" / "happy_talk.png")).astype(int)
-    eyes, mouth = slice(0, assets.MOUTH_BOX[1] - y), ah[..., 3] > 128
+    eyes, mouth = slice(0, assets.TALK_CUT_Y - y - 3 * assets.FEATHER), ah[..., 3] > 128
     assert np.abs(talk[eyes] - happy[eyes]).max() < 30 and np.abs(talk[eyes] - base_face[eyes].astype(int)).max() > 60
     assert np.abs(talk - base_face.astype(int))[mouth].mean() < np.abs(happy - base_face.astype(int))[mouth].mean() / 4
+    lower = slice(assets.TALK_CUT_Y - y + 3 * assets.FEATHER, h)         # cheeks, lips, jaw: neutral
+    assert np.abs(talk[lower] - base_face[lower].astype(int)).max() < 12
     # glow: cyan-ish light, only along the piping
     glow = np.asarray(Image.open(out / "glow.png")).astype(int)
     lit = glow.max(2) > 60

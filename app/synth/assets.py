@@ -10,9 +10,9 @@
   The glow is subtracted from the variant pixels first so no choker light gets baked into a face sprite.
 - mouth_* sprites are RGBA overlays: alpha = their diff mask limited to MOUTH_BOX (lower face), so they only change
   the lips and jaw and can be drawn over any expression. The eye twitches Gemini put in the mouth variants are dropped.
-- <mood>_talk = the mood face with the mouth region (union of the mouth masks) restored to the neutral plate: the
-  expression stays in the eyes and cheeks while the mouth overlays do the talking (the happy grin would otherwise
-  flash between every word).
+- <mood>_talk = the mood face above TALK_CUT_Y only (eyes, brows, upper cheeks); below the nose line the neutral plate
+  shows, so the lips, jaw and the raised happy cheeks / dimples are all neutral while the mouth overlays do the
+  talking (the happy grin would otherwise flash between every word).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ MOODS = ("happy", "thinking", "puzzled", "concerned")
 FACE_BOX = (126, 110, 366, 340)                  # x0, y0, x1, y1 in frame coords: where variants may differ
 MOUTH_BOX = (150, 232, 400, 340)                 # lower face: lips + jaw (the mouth variants also differ around the eyes)
 DIFF_THRESHOLD, FEATHER, DILATE, PAD = 28, 6, 10, 12
-MOUTH_DILATE = 4                                 # extra margin on the neutral-mouth hole cut into <mood>_talk
+TALK_CUT_Y = 228                                 # <mood>_talk keeps the expression above this row (nose line) only
 
 
 def load(name: str, src: Path = SRC) -> np.ndarray:
@@ -77,9 +77,10 @@ def build(out: Path = OUT, src: Path = SRC) -> dict:
             alphas[v] = mf[..., 0]
         ys, xs = np.where(mf[..., 0] > 0.01)
         bboxes[v] = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
-    hole = _feather(ndi.binary_dilation(np.any([masks[v] for v in MOUTHS], axis=0), iterations=MOUTH_DILATE))
-    for v in MOODS:                                                  # expression minus its mouth
-        w = _feather(masks[v]) * (1 - hole)
+    upper = np.zeros(base.shape[:2], bool)
+    upper[:TALK_CUT_Y] = True
+    for v in MOODS:                                                  # expression above the nose line only
+        w = _feather(masks[v] & upper)
         comps[f"{v}_talk"] = plate * (1 - w) + (imgs[v] - glow) * w
     rx0 = max(0, min(b[0] for b in bboxes.values()) - PAD)
     ry0 = max(0, min(b[1] for b in bboxes.values()) - PAD)
