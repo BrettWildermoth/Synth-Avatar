@@ -114,10 +114,11 @@ class BusClient(threading.Thread):
         self.snap = Snapshot()
         self.lock = threading.Lock()
         self.connected = False
+        self.quit = False                                             # `shutdown` from the bus (synth up, Esc)
 
     def run(self) -> None:
         from websockets.sync.client import connect
-        while True:
+        while not self.quit:
             try:
                 with connect(self.uri) as ws:
                     self.connected = True
@@ -130,6 +131,9 @@ class BusClient(threading.Thread):
 
     def handle(self, ev: dict, now: float) -> None:
         t = ev.get("type")
+        if t == "shutdown":
+            self.quit = True
+            return
         with self.lock:
             if t == "snapshot":
                 s = Snapshot()
@@ -187,7 +191,7 @@ def run(top: bool | None = None, borderless: bool | None = None) -> None:
     clock = pygame.time.Clock()
     drag = None
     running = True
-    while running:
+    while running and not client.quit:
         for e in pygame.event.get():
             if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
                 running = False

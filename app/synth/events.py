@@ -30,7 +30,8 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "snapshot": ("state",),            # bus -> new client: current snapshot
     "heard": ("text", "utt_id"),       # ears: what Brett said (push-to-talk + Whisper), + ms
     "transcript": ("role", "text"),    # call core: role user | synth | screen (detail shown, not spoken)
-    "interrupt": (),                   # ears: Brett pressed to talk while Synth speaks -> voice stops, core cancels
+    "interrupt": (),                   # ears: Brett pressed to talk -> voice stops, core cancels
+    "shutdown": (),                    # launcher (synth up, Esc): every service closes itself and exits; the bus stays
 }
 
 

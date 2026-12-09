@@ -79,6 +79,8 @@ async def run(host: str = HOST, port: int = PORT, transcript: bool = False) -> N
                 print(f"-- connected to {uri}", flush=True)
                 async for raw in ws:
                     ev = json.loads(raw)
+                    if ev.get("type") == "shutdown":
+                        return
                     line = transcript_line(ev) if transcript else fmt(ev)
                     if line is not None:
                         print(line, flush=True)

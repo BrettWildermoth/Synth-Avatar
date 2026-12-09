@@ -134,6 +134,7 @@ class Core:
         self.publish, self.chat, self.now = publish, chat, now
         self.task: asyncio.Task | None = None
         self.last_utt: str | None = None                             # idle again once this utterance has been spoken
+        self.stopping = False                                        # `shutdown` from the bus: run() closes the SDK
 
     async def handle(self, ev: dict) -> None:
         t = ev.get("type")
@@ -143,6 +144,9 @@ class Core:
             self.task = asyncio.create_task(self.turn(ev["text"], ev.get("utt_id", "h")))
         elif t == "interrupt":
             await self.cancel()
+        elif t == "shutdown":
+            await self.cancel()
+            self.stopping = True
         elif t == "speech" and ev.get("phase") == "end" and ev.get("utt_id") == self.last_utt:
             self.last_utt = None
             self.publish(make("state", "core", state="idle"))
@@ -240,6 +244,9 @@ async def run(model: str | None = None, text: str | None = None) -> None:
                     try:
                         async for raw in ws:
                             await core.handle(json.loads(raw))
+                            if core.stopping:
+                                log.info("shutdown")
+                                return
                     finally:
                         st.cancel()
             except (OSError, websockets.ConnectionClosed, websockets.InvalidHandshake) as e:

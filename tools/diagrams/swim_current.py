@@ -137,7 +137,7 @@ arrow((cols["F"] - BW / 2, lane_y[6]), (cols["E"] + BW / 2, lane_y[6]), "mouth",
 box("A", 7, "Ears (PTT + Whisper)", "hold Right Ctrl · 16 kHz mic\nsmall.en int8 · 0.12–0.16 s · own venv", dot=True)
 box("B", 7, "Call core (Agent SDK)", "Haiku · low · warm-up 3.8 s · tools off\nsentence → say · [mood] tag · --- screen")
 box("C", 7, "Transcript", "console --transcript\nYou · Synth · on screen")
-box("D", 7, "Interrupt · synth up", "every press → stream abort ≈ 25 ms\nturn + SDK cancelled · one terminal")
+box("D", 7, "Interrupt · synth up", "every press → stream abort ≈ 25 ms\none terminal · Esc → clean shutdown")
 arrow((cols["A"] + BW / 2, lane_y[7]), (cols["B"] - BW / 2, lane_y[7]), "heard", ly=1.0)
 arrow((cols["B"] + BW / 2, lane_y[7]), (cols["C"] - BW / 2, lane_y[7]), "transcript", ly=1.0)
 arrow((cols["B"] + 4.5, lane_y[7] + h), (cols["C"] - BW / 2 + 0.8, lane_y[6] - h), "say · state", lx=2.8, ly=0.1)
@@ -184,7 +184,7 @@ ax.text(bx + bw, by - 0.95, "headroom ~6 ms", fontsize=9, color="#9aa8c7", va="c
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(design spec phases 5–7; next: Brett's live call, then phase 5 or 7)",
+ax.text(17.5, 10.9, "(design spec phases 5–7; next: phase 5 LivePortrait or phase 7 polish — plan first)",
         fontsize=10, color=MUTED, va="center")
 todo = [("LivePortrait window", "phase 5 · live renderer"), ("Board bridge", "phase 6 · STM32F469I-DISCO"),
         ("Always-listening + VAD", "phase 7 · barge-in by voice"), ("Model switching", "phase 7 · Opus on request"),
@@ -199,7 +199,7 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: Brett re-judges interrupt + synth up · SessionStart hook not seen headless · summary default · shoulder lifts → speech-driven · idle loop while listening", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: Whisper 'Thank you.' on silent presses (energy gate) · SessionStart hook not seen headless · summary default · shoulder lifts → speech-driven · idle loop while listening", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))

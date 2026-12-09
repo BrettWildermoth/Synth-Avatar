@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import queue
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -168,7 +169,7 @@ def run(wav: str | None = None, test: bool = False) -> None:
         text = ptt.release(len(a) / SR, a)
         print(text)
         return
-    # live: global key, mic
+    # live: global key, mic, a bus reader for `shutdown`
     mic = Mic(cfg["device"])
     ptt = PushToTalk(publish, w.transcribe, cfg["min_hold"])
     from pynput import keyboard
@@ -183,10 +184,31 @@ def run(wav: str | None = None, test: bool = False) -> None:
         if k == key:
             todo.put(("release", time.time()))
 
-    keyboard.Listener(on_press=on_press, on_release=on_release).start()
+    if not test:
+        def reader():
+            from websockets.sync.client import connect
+            from .bus import HOST, PORT
+            while True:
+                try:
+                    with connect(f"ws://{HOST}:{PORT}") as ws:
+                        for raw in ws:
+                            if json.loads(raw).get("type") == "shutdown":
+                                todo.put(("quit", time.time()))
+                                return
+                except Exception:                                    # noqa: BLE001
+                    pass
+                time.sleep(2)
+        threading.Thread(target=reader, daemon=True, name="synth-ears-bus").start()
+    listener = keyboard.Listener(on_press=on_press, on_release=on_release)
+    listener.start()
     log.info("hold %s to talk (mic device %s)", cfg["key"], cfg["device"] or "default")
     while True:
         what, t = todo.get()
+        if what == "quit":
+            log.info("shutdown")
+            listener.stop()
+            mic.stream.close()
+            return
         if what == "press":
             mic.arm()
             ptt.press(t)

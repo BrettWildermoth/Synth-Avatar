@@ -40,8 +40,9 @@ call; key down → silence ≈ 25 ms). `synth call` — one persistent Agent SDK
 `transcript screen`; `state idle` after the last `speech end`. `synth console --transcript` is the transcript panel for
 now. Measured over the bus with spike recordings: STT 0.12–0.16 s; `heard` → first `say` 1.4–1.5 s (3.4 s when the first
 sentence was 140 chars) → `speech start` 1.9–2.0 s, + 0.2 s output buffer. `synth up` runs call mode from one terminal
-(bus if needed + window, voice, call, ears from their venv, transcript console; prefixed log, Ctrl-C stops all, a dead
-child restarts once; `--windows` for a console each); all services up in ~6.5 s. 40 tests.
+(bus if needed + window, voice, call, ears from their venv, transcript console; prefixed log; Esc, `q` or Ctrl-C → a
+`shutdown` event → every service closes itself in < 1 s, the bus stays; a dead child restarts once; `--windows` for a
+console each); all services up in ~5–6.5 s. 41 tests.
 
 ## Pipeline (swimlanes: layer × stage)
 
@@ -82,8 +83,9 @@ child restarts once; `--windows` for a console each); all services up in ~6.5 s.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
 - Voice: Brett to judge the summary-speaking default in real sessions. Mouth timing judged and fixed (four recordings).
-- Call mode: first live call (2026-12-09): latency felt fine, interrupt felt slow → every press now interrupts and the
-  output buffer is flushed; Brett to re-judge the interrupt and the `synth up` single terminal. Haiku first-sentence
+- Call mode: live calls (2026-12-09): latency fine; interrupt was slow → every press interrupts + output buffer flushed →
+  "much better"; `synth up` + Esc clean shutdown in use. Whisper returns "Thank you." for a press with no speech (the
+  classic silence hallucination) — an energy gate before transcription if it bothers. Haiku first-sentence
   time was 1.4 s here vs 0.95 s in the spike, worth a look if it stays there; quiet sentences still get a full-size mouth
   (per-chunk normalisation) — a fixed loudness reference per voice if it shows.
 

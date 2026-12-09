@@ -27,16 +27,17 @@ small companion display that mirrors the avatar's state.
   ah/oo blend, talk faces, face cross-fade; D23 notes).
 - **Phase 4 built (2026-12-09, D25): call mode** — `synth ears` (push-to-talk Right Ctrl → Whisper, own venv
   `app/ears/`) + `synth call` (Agent SDK session, sentence-by-sentence `say`, transcript events, interrupt) +
-  `synth console --transcript`. **`synth up`** runs it all from one terminal. 40 tests. Measured over the bus: heard → speech
-  start 1.9–2.0 s. First live call (2026-12-09): latency fine; interrupt felt slow → every press now interrupts and the
-  voice flushes its 200 ms output buffer (key down → silence ≈ 25 ms).
-- **Next step: Brett re-judges the interrupt and `synth up`**, then judges the
-  transcript; then phase 5 (LivePortrait renderer) or phase 7 items (always-listening, model switching) — plan
-  first, agree with Brett, then build.
+  `synth console --transcript`. **`synth up`** runs it all from one terminal; Esc / q / Ctrl-C → `shutdown` event →
+  every service closes itself (< 1 s). 41 tests. Measured over the bus: heard → speech start 1.9–2.0 s. Live calls
+  (2026-12-09): latency fine; interrupt was slow → every press now interrupts and the voice flushes its 200 ms output
+  buffer (key down → silence ≈ 25 ms) → Brett: "much better".
+- **Next step: phase 5 (LivePortrait renderer) or phase 7 items (always-listening, model switching)** — plan first,
+  agree with Brett, then build. Small open item: Whisper says "Thank you." for a press with no speech (energy gate).
 
 ## Pick up here (2026-12-09, phase 4 done)
 
-- Call mode: `app\.venv\Scripts\synth up` (one terminal; `--windows` for a console each; `--no-window`, `--no-transcript`),
+- Call mode: `app\.venv\Scripts\synth up` (one terminal; Esc / q / Ctrl-C stops all cleanly, the bus stays; `--windows`
+  for a console each; `--no-window`, `--no-transcript`),
   or four terminals: `synth window`, `synth voice`, `synth call` (all `app\.venv\Scripts\synth`) and
   `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`. Hold **Right Ctrl**, talk, release.
   Press again while she speaks to cut her off. `synth say "Hello Brett" --emotion happy` still works for the voice alone.

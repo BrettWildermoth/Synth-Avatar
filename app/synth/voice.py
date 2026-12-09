@@ -248,6 +248,7 @@ class Voice:
         self.publish, self.synth, self.player = publish, synth, player
         self.speak_summaries = speak_summaries
         self.muted = False
+        self.stopping = False                                        # `shutdown` from the bus: run() returns
         self.said_this_turn = False
         self.requests: queue.Queue = queue.Queue()
         self.gen = 0                                                 # bumped by `interrupt`: stale synthesis is dropped
@@ -267,6 +268,9 @@ class Voice:
             self.request(ev["text"], ev["utt_id"], ev.get("emotion"))
         elif t == "interrupt":
             self.interrupt()
+        elif t == "shutdown":
+            self.interrupt()
+            self.stopping = True
         elif t == "summary":
             if self.speak_summaries and not self.said_this_turn:
                 self.request(ev["text"], f"s{int(time.time() * 1000) % 100000000:08d}", None)
@@ -357,9 +361,13 @@ def run(test_line: str | None = None) -> None:
                         pass
                 th = threading.Thread(target=reader, daemon=True)
                 th.start()
-                while th.is_alive():
+                while th.is_alive() and not v.stopping:
                     v.tick(time.time())
                     time.sleep(1 / MOUTH_HZ)
+                if v.stopping:
+                    log.info("shutdown")
+                    player.stream.close()
+                    return
         except Exception as e:                                       # noqa: BLE001
             log.warning("bus connection lost (%s); retrying", e.__class__.__name__)
         player.stop()
