@@ -27,8 +27,8 @@ copy ..\spike\03_kokoro\models\kokoro-v1.0.onnx models\kokoro\   # + voices-v1.0
 | Hooks | `synth/hooks.py`, `.claude/settings.json` | Claude Code posts hook JSON to `/hook` (`type: http`, no process per hook); mapping to state / notify / summary / session events |
 | MCP server | `synth/mcp_server.py`, `.mcp.json` | stdio; tools `speak`, `set_state`, `show_caption`, `set_mute`, `get_status`. Project-scoped: approve once when Claude Code asks |
 | Console | `synth/console.py` | one line per event, piping colour hint per state |
-| Assets | `synth/assets.py`, `synth assets` | framing B crop → plate (piping off), glow (base − piping_off), face sprites with feathered diff masks, `manifest.json` in `assets/build/` (gitignored) |
-| Look | `synth/look.py` | pure state machine: snapshot + time → face, glow colour/gain/chase, caption. Mouth opening = (level − 0.35) / 0.6 smoothed 40 ms, cross-faded closed → small → ah/oo (oo when shape < 0), blinks every 3–5 s |
+| Assets | `synth/assets.py`, `synth assets` | framing B crop → plate (piping off), glow (base − piping_off), face sprites with feathered diff masks, mouth_* as lower-face RGBA overlays, `<mood>_talk` = mood minus its mouth; `manifest.json` in `assets/build/` (gitignored) |
+| Look | `synth/look.py` | pure state machine: snapshot + time → face, glow colour/gain/chase, caption. Mouth opening = (level − 0.35) / 0.6 smoothed 40 ms, cross-faded closed → small → ah/oo (oo when shape < 0), blinks every 3–5 s; while speaking a mood uses its `_talk` face (expression in the eyes, neutral mouth between words) |
 | Voice | `synth/voice.py`, `synth voice` | own process; Kokoro on CUDA (TF32 off, `af_jessica`); `say` → sentence chunks (first clause early) → sounddevice queue; the callback is the clock for `mouth` at 30 Hz; `speech start/end`; mute; summaries spoken unless Claude spoke (D24); `~/.synth/voice.json` |
 | Window | `synth/window.py`, `synth window` | pygame-ce 480×800, 30 fps; plate → face → tinted glow (additive) → caption; bus client thread with reconnect; position/top/border remembered in `~/.synth/window.json` |
 

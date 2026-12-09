@@ -3,7 +3,8 @@
   synth window [--top/--no-top] [--windowed]      keys: Esc quit · T always-on-top · B border · drag to move
   synth render --state thinking --out x.png       headless still, for checking the look
 
-Rendering per frame: plate (piping off) -> face sprite at the fixed face rectangle -> glow layer tinted by the state
+Rendering per frame: plate (piping off) -> face sprite at the fixed face rectangle -> mouth overlay (RGBA, lower face,
+cross-faded by the Look's opening) -> glow layer tinted by the state
 (luminance x colour x gain x chase profile, additive) -> caption. ~8 ms per frame (numpy glow tint on 480x800), so 30 fps leaves headroom.
 """
 from __future__ import annotations
@@ -36,6 +37,8 @@ class Renderer:
         self.size = tuple(self.m["size"])
         self.plate = pygame.image.load(str(assets / self.m["plate"])).convert()
         self.faces = {n: pygame.image.load(str(assets / "faces" / f"{n}.png")).convert() for n in self.m["faces"]}
+        for n in self.m.get("overlays", ()):                                 # RGBA mouth overlays, lower face only
+            self.faces[n] = pygame.image.load(str(assets / "faces" / f"{n}.png")).convert_alpha()
         self.rect = tuple(self.m["face_rect"])
         glow = np.asarray(pygame.surfarray.pixels3d(pygame.image.load(str(assets / self.m["glow"])).convert()), dtype=np.float32)
         self.lum = glow.max(2) / 255.0                                       # (W, H) in pygame's axis order

@@ -81,6 +81,8 @@ class Look:
         if st == "error":
             face = "concerned"
         speaking = st == "speaking" or snap.get("speaking")
+        if speaking and (face in MOOD or face == "thinking"):
+            face = f"{face}_talk"                                   # expression in the eyes, neutral mouth between words
         level = self.mouth_level if (speaking and now - self.mouth_at < MOUTH_HOLD) else 0.0
         target = max(0.0, min(1.0, (level - MOUTH_FLOOR) / MOUTH_SPAN)) ** MOUTH_GAMMA
         if self.open_at is None or now - self.open_at > 1.0:

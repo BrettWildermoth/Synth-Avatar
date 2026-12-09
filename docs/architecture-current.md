@@ -21,7 +21,8 @@ layer = base − piping_off, nine face sprites composited with feathered diff ma
 `manifest.json`). `synth window` (pygame-ce, 480×800, borderless, always-on-top, 30 fps, ~8 ms per frame) draws
 plate → face sprite → tinted glow → caption from the bus snapshot via the Look state machine (`synth/look.py`):
 idle pulse + blinks, listening bright, thinking/working chase, speaking mouth cross-faded from `mouth` level + shape, moods tint the
-piping, error red, sleeping dim; `say` / `summary` / `caption` appear as captions.
+piping, error red, sleeping dim; `say` / `summary` / `caption` appear as captions. A mood shows its full face before and
+after a line; while speaking the `<mood>_talk` sprite keeps the expression in the eyes and the mouth overlays do the talking.
 
 **App, phase 3:** `synth voice` — Kokoro-82M on CUDA (TF32 off, `af_jessica`, 2.3 s load) in its own process, fed by
 `say` events: sentence chunks (first clause early), sounddevice playback whose callback is the clock, `speech start/end`

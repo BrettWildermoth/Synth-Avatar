@@ -7,7 +7,8 @@ Pipeline per `say`: text -> chunks (sentences; the first sentence cut at a claus
 0.2 s) -> Kokoro per chunk -> playback queue. The sounddevice callback is the clock: the mouth level is the audio
 envelope (D19 recipe: 20 ms hops, 40 ms attack, 120 ms release, p95-normalised) at the sample being played.
 Events: `speech start` when the first chunk starts, `mouth` at 30 Hz, `speech end` after the last chunk; a `say`
-with an emotion publishes that emotion for the duration. `muted` drops requests. Stop-hook `summary` events are
+with an emotion publishes that emotion as soon as the request arrives (the face reacts, then the voice starts) for the
+speech duration plus about 2 s. `muted` drops requests. Stop-hook `summary` events are
 spoken when `speak_summaries` is on and Claude did not `speak` itself this turn (O5).
 Config ~/.synth/voice.json: voice, speed, device, speak_summaries, model_dir.
 """
@@ -211,6 +212,8 @@ class Voice:
         if self.muted or not text.strip():
             return
         self.meta[utt_id] = {"text": text, "emotion": emotion}
+        if emotion:                                                  # before the voice starts: the face reacts first
+            self.publish(make("emotion", "core", emotion=emotion, ttl_ms=int(2000 + len(text) * 70)))
         self.requests.put((utt_id, text))
 
     def _synth_loop(self) -> None:
@@ -233,8 +236,6 @@ class Voice:
             utt = self.player.started.get()
             m = self.meta.get(utt, {})
             self.publish(make("speech", "core", phase="start", utt_id=utt, text=m.get("text", "")))
-            if m.get("emotion"):
-                self.publish(make("emotion", "core", emotion=m["emotion"], ttl_ms=int(2000 + len(m.get("text", "")) * 70)))
         utt, level, shape = self.player.level()
         if utt is not None:
             self.publish(make("mouth", "core", utt_id=utt, level=round(level, 3), shape=round(shape, 2)))

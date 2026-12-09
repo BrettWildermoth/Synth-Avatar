@@ -20,7 +20,9 @@ def built(tmp_path_factory):
 
 def test_assets_build(built):
     out, m = built
-    assert m["size"] == [480, 800] and set(m["faces"]) == {"base", *assets.VARIANTS}
+    assert m["size"] == [480, 800]
+    assert set(m["faces"]) == {"base", *assets.VARIANTS, *(f"{v}_talk" for v in assets.MOODS)}
+    assert m["overlays"] == list(assets.MOUTHS)
     x, y, w, h = m["face_rect"]
     assert 100 < w < 300 and 100 < h < 300 and x >= 0 and y >= 0
     assert (out / "manifest.json").exists() and json.loads((out / "manifest.json").read_text())["face_rect"] == [x, y, w, h]
@@ -29,10 +31,19 @@ def test_assets_build(built):
     base_face = np.asarray(Image.open(out / "faces" / "base.png"))
     assert base_face.shape == (h, w, 3) and np.array_equal(base_face, plate[y:y + h, x:x + w])
     # a variant sprite differs from the base face inside the rect, but matches it along the rect border (feathered)
-    ah = np.asarray(Image.open(out / "faces" / "mouth_ah.png")).astype(int)
-    assert np.abs(ah - base_face.astype(int)).max() > 60
-    border = np.concatenate([ah[0] - base_face[0].astype(int), ah[-1] - base_face[-1].astype(int)])
+    happy = np.asarray(Image.open(out / "faces" / "happy.png")).astype(int)
+    assert happy.shape == (h, w, 3) and np.abs(happy - base_face.astype(int)).max() > 60
+    border = np.concatenate([happy[0] - base_face[0].astype(int), happy[-1] - base_face[-1].astype(int)])
     assert np.abs(border).max() < 12
+    # mouth overlays are RGBA and only touch the lower face; <mood>_talk keeps the eyes but has the neutral mouth
+    ah = np.asarray(Image.open(out / "faces" / "mouth_ah.png"))
+    assert ah.shape == (h, w, 4)
+    mouth_rows = np.where(ah[..., 3].max(1) > 128)[0]                   # feathered edge spills a little above the box
+    assert mouth_rows.min() + y >= assets.MOUTH_BOX[1] and ah[..., 3].max() == 255
+    talk = np.asarray(Image.open(out / "faces" / "happy_talk.png")).astype(int)
+    eyes, mouth = slice(0, assets.MOUTH_BOX[1] - y), ah[..., 3] > 128
+    assert np.abs(talk[eyes] - happy[eyes]).max() < 30 and np.abs(talk[eyes] - base_face[eyes].astype(int)).max() > 60
+    assert np.abs(talk - base_face.astype(int))[mouth].mean() < np.abs(happy - base_face.astype(int))[mouth].mean() / 4
     # glow: cyan-ish light, only along the piping
     glow = np.asarray(Image.open(out / "glow.png")).astype(int)
     lit = glow.max(2) > 60
@@ -61,6 +72,11 @@ def test_look_states():
     f = lk.frame(snap(emotion="happy", emotion_until=20.0), 10.0)
     assert f.face == "happy" and f.glow == MOOD["happy"]
     assert lk.frame(snap(emotion="happy", emotion_until=20.0), 21.0).face == "base"   # ttl expired
+    # while speaking the expression stays in the eyes and the mouth goes neutral between words
+    f = lk.frame(snap(emotion="happy", emotion_until=20.0, state="speaking", speaking="u"), 10.0)
+    assert f.face == "happy_talk" and f.glow == MOOD["happy"] and f.mouth_open == 0.0
+    assert lk.frame(snap(state="thinking", speaking="u"), 10.0).face == "thinking_talk"
+    assert lk.frame(snap(state="speaking", speaking="u"), 10.0).face == "base"
 
 
 def test_look_blink_schedule():

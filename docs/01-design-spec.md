@@ -84,7 +84,10 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
   builds plate / glow / face sprites + manifest into `assets/build/`; the Look state machine in `synth/look.py`
   implements the table in 3.4 — mouth cross-faded closed → small → ah/oo from the `mouth` level (floor 0.35 of the
   normalised envelope, so syllable troughs close it), oo from the spectral `shape`, blinks
-  every 3–5 s, chase = brightness sweep down the glow; `say` / `summary` / `caption` show as captions.)*
+  every 3–5 s, chase = brightness sweep down the glow; `say` / `summary` / `caption` show as captions.
+  Moods while speaking: the mood face (grin before and after the line) is swapped for a `<mood>_talk` sprite
+  — expression in the eyes and cheeks, neutral mouth — and the mouth sprites are lower-face RGBA overlays,
+  so the mouth is neutral between words and the grin never flashes mid-sentence.)*
 - **Piping glow = status light:** the jacket's neon piping is a separate glow layer
   (`base − piping_off`) recoloured per state.
 - Window: borderless, resizable, optional always-on-top; captions overlay optional.
@@ -160,7 +163,8 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 - Framing **B**: native 1:1 crop of the base to 480×800 (x 184–664, y 10–810) — sharper
   and expressions readable. Re-check the crop window if LivePortrait output size differs.
 - Face set: base, blink, halfblink, mouth_small, mouth_ah, mouth_oo, happy, thinking,
-  puzzled, concerned. Missing (optional): mouth_ee, empty background plate.
+  puzzled, concerned. Missing (optional): mouth_ee, empty background plate. Derived at build:
+  `<mood>_talk` (mood minus its mouth) and the mouth_* sprites as RGBA overlays limited to the lower face.
 - Glow layer: `base − piping_off` (clip ≥ 0), recoloured per state.
 - Asset pipeline (sprites/board): composite face variant onto the **piping-off** base
   with a feathered diff mask → cut a fixed face rectangle → convert (RGB888 or dithered

@@ -8,6 +8,11 @@
 - faces   = each expression / mouth variant composited onto the plate inside a feathered diff mask (variant vs base),
             then cut to one fixed face rectangle (the union of all masks, padded). base.png is the plate's own face.
   The glow is subtracted from the variant pixels first so no choker light gets baked into a face sprite.
+- mouth_* sprites are RGBA overlays: alpha = their diff mask limited to MOUTH_BOX (lower face), so they only change
+  the lips and jaw and can be drawn over any expression. The eye twitches Gemini put in the mouth variants are dropped.
+- <mood>_talk = the mood face with the mouth region (union of the mouth masks) restored to the neutral plate: the
+  expression stays in the eyes and cheeks while the mouth overlays do the talking (the happy grin would otherwise
+  flash between every word).
 """
 from __future__ import annotations
 
@@ -24,16 +29,27 @@ OUT = REPO / "assets" / "build"
 CROP = (184, 10, 664, 810)                       # framing B -> 480x800
 SIZE = (480, 800)
 VARIANTS = ("blink", "halfblink", "mouth_small", "mouth_ah", "mouth_oo", "happy", "thinking", "puzzled", "concerned")
+MOUTHS = ("mouth_small", "mouth_ah", "mouth_oo")
+MOODS = ("happy", "thinking", "puzzled", "concerned")
 FACE_BOX = (126, 110, 366, 340)                  # x0, y0, x1, y1 in frame coords: where variants may differ
+MOUTH_BOX = (150, 232, 400, 340)                 # lower face: lips + jaw (the mouth variants also differ around the eyes)
 DIFF_THRESHOLD, FEATHER, DILATE, PAD = 28, 6, 10, 12
+MOUTH_DILATE = 4                                 # extra margin on the neutral-mouth hole cut into <mood>_talk
 
 
 def load(name: str, src: Path = SRC) -> np.ndarray:
     return np.asarray(Image.open(src / f"{name}.jpg").convert("RGB").crop(CROP), dtype=np.float32)
 
 
-def _save(path: Path, arr: np.ndarray) -> None:
-    Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(path)
+def _save(path: Path, arr: np.ndarray, alpha: np.ndarray | None = None) -> None:
+    rgb = np.clip(arr, 0, 255).astype(np.uint8)
+    if alpha is not None:
+        rgb = np.dstack([rgb, np.clip(alpha * 255, 0, 255).astype(np.uint8)])
+    Image.fromarray(rgb).save(path)
+
+
+def _feather(m: np.ndarray) -> np.ndarray:
+    return ndi.gaussian_filter(m.astype(np.float32), FEATHER)[..., None]
 
 
 def build(out: Path = OUT, src: Path = SRC) -> dict:
@@ -42,18 +58,29 @@ def build(out: Path = OUT, src: Path = SRC) -> dict:
     base, plate = load("base", src), load("piping_off", src)
     glow = np.clip(base - plate, 0, 255)
     x0, y0, x1, y1 = FACE_BOX
-    comps, bboxes = {}, {}
+    comps, alphas, masks, imgs, bboxes = {}, {}, {}, {}, {}
     for v in VARIANTS:
-        img = load(v, src)
+        img = imgs[v] = load(v, src)
         d = np.abs(img - base).max(2)
         sub = d[y0:y1, x0:x1] > DIFF_THRESHOLD
         sub = ndi.binary_dilation(ndi.binary_opening(sub, iterations=1), iterations=DILATE)
         m = np.zeros(d.shape, bool)
         m[y0:y1, x0:x1] = sub
-        mf = ndi.gaussian_filter(m.astype(np.float32), FEATHER)[..., None]
+        if v in MOUTHS:                                              # lower face only
+            keep = np.zeros_like(m)
+            keep[MOUTH_BOX[1]:MOUTH_BOX[3], MOUTH_BOX[0]:MOUTH_BOX[2]] = True
+            m &= keep
+        masks[v] = m
+        mf = _feather(m)
         comps[v] = plate * (1 - mf) + (img - glow) * mf
+        if v in MOUTHS:
+            alphas[v] = mf[..., 0]
         ys, xs = np.where(mf[..., 0] > 0.01)
         bboxes[v] = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+    hole = _feather(ndi.binary_dilation(np.any([masks[v] for v in MOUTHS], axis=0), iterations=MOUTH_DILATE))
+    for v in MOODS:                                                  # expression minus its mouth
+        w = _feather(masks[v]) * (1 - hole)
+        comps[f"{v}_talk"] = plate * (1 - w) + (imgs[v] - glow) * w
     rx0 = max(0, min(b[0] for b in bboxes.values()) - PAD)
     ry0 = max(0, min(b[1] for b in bboxes.values()) - PAD)
     rx1 = min(SIZE[0], max(b[2] for b in bboxes.values()) + PAD)
@@ -63,10 +90,12 @@ def build(out: Path = OUT, src: Path = SRC) -> dict:
     _save(out / "glow.png", glow)
     _save(out / "faces" / "base.png", plate[ry0:ry1, rx0:rx1])
     for v, c in comps.items():
-        _save(out / "faces" / f"{v}.png", c[ry0:ry1, rx0:rx1])
+        a = alphas.get(v)
+        _save(out / "faces" / f"{v}.png", c[ry0:ry1, rx0:rx1], None if a is None else a[ry0:ry1, rx0:rx1])
     manifest = {
         "size": list(SIZE), "crop": list(CROP), "face_rect": rect,
-        "faces": ["base", *VARIANTS], "plate": "plate.png", "glow": "glow.png",
+        "faces": ["base", *VARIANTS, *(f"{v}_talk" for v in MOODS)], "overlays": list(MOUTHS),
+        "plate": "plate.png", "glow": "glow.png",
         "variant_bboxes": {v: list(b) for v, b in bboxes.items()},
         "glow_pixels": int((glow.max(2) > 20).sum()),
     }

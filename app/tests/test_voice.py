@@ -89,9 +89,9 @@ def test_voice_event_order():
     out = np.zeros((frames, 1), np.float32)
     player.callback(out, frames)                                        # first hop of chunk 1
     v.tick(0.0)
-    assert [e["type"] for e in events] == ["speech", "emotion", "mouth"]
-    assert events[0]["phase"] == "start" and events[0]["utt_id"] == "m1" and events[0]["text"].startswith("Build")
-    assert events[1]["emotion"] == "happy" and events[1]["ttl_ms"] > 2000
+    assert [e["type"] for e in events] == ["emotion", "speech", "mouth"]       # emotion first: face reacts before voice
+    assert events[0]["emotion"] == "happy" and events[0]["ttl_ms"] > 2000
+    assert events[1]["phase"] == "start" and events[1]["utt_id"] == "m1" and events[1]["text"].startswith("Build")
     assert events[2]["utt_id"] == "m1" and 0.0 <= events[2]["level"] <= 1.0 and -1.0 <= events[2]["shape"] <= 1.0
     player.play_all()
     v.tick(1.0)
