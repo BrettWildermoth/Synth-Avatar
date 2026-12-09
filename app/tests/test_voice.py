@@ -151,3 +151,21 @@ def test_player_reads_level_at_dac_time():
     p.sync()
     assert p.finished.get_nowait() == "u1"
     assert p.level()[0] is None                                         # silence block after the audio closes the mouth
+
+
+def test_interrupt_stops_and_closes_utterances():
+    events = []
+    player = FakePlayer()
+    v = Voice(events.append, lambda text: tone(0.3), player)
+    v.handle({"type": "snapshot", "muted": False})
+    v.handle({"type": "say", "text": "First sentence. Second sentence.", "utt_id": "m1"})
+    assert wait_for(lambda: len(player.items) == 2)
+    frames = int(SR * HOP_S)
+    player.callback(np.zeros((frames, 1), np.float32), frames)
+    v.tick(0.0)
+    assert events[-2]["type"] == "speech" and events[-2]["phase"] == "start"
+    v.handle({"type": "interrupt"})
+    assert player.items == [] and v.meta == {}
+    assert events[-1] == {**events[-1], "type": "speech", "phase": "end", "utt_id": "m1"}
+    v.handle({"type": "say", "text": "After.", "utt_id": "m2"})        # the voice still works afterwards
+    assert wait_for(lambda: len(player.items) == 1) and player.items[0][0] == "m2"

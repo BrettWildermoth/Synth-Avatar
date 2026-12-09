@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-09, D24 — spike complete, **phases 1–3 built** (event bus, hooks, MCP server, console, sprite window, voice)
+**As of:** 2026-12-09, D25 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, sprite window, voice, call mode)
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08 — and an audio-driven mouth (D19), on an RTX 4070 Laptop GPU (8 GB), Windows. Test 6 ran all of it together: STT, TTS and the avatar loop as three worker
@@ -27,7 +27,18 @@ after a line; while speaking the `<mood>_talk` sprite keeps the expression in th
 **App, phase 3:** `synth voice` — Kokoro-82M on CUDA (TF32 off, `af_jessica`, 2.3 s load) in its own process, fed by
 `say` events: sentence chunks (first clause early), sounddevice playback whose callback is the clock, `speech start/end`
 and `mouth` levels at 30 Hz from the D19 envelope, emotion published for the duration, mute honoured, Stop summaries
-spoken unless Claude spoke (D24). The MCP `speak` tool now ends in audio and a moving mouth. 23 tests.
+spoken unless Claude spoke (D24). The MCP `speak` tool now ends in audio and a moving mouth. Mouth timing: the player reads
+the envelope at the DAC time (MME buffer 200 ms compensated); level from the 150–1200 Hz vowel band; ah/oo blended by shape.
+
+**App, phase 4 (D25), call mode:** `synth ears` (own venv `app/ears/` with the CUDA 12 wheels faster-whisper needs; the
+voice's onnxruntime is CUDA 13 and both ship `nvidia/cudnn`) — hold Right Ctrl (pynput), 16 kHz mic stream, release →
+faster-whisper small.en int8 + glossary (D18) → `heard`; a press while Synth speaks → `interrupt` (voice stops, core
+cancels). `synth call` — one persistent Agent SDK session (Haiku, effort low, hidden warm-up turn, tools off): `heard` →
+`transcript user` + `state thinking` → stream → each complete sentence → `say` (the model may lead with a `[happy]` /
+`[puzzled]` / `[concerned]` tag, stripped and sent as the emotion) → `transcript synth`; detail after a `---` line →
+`transcript screen`; `state idle` after the last `speech end`. `synth console --transcript` is the transcript panel for
+now. Measured over the bus with spike recordings: STT 0.12–0.16 s; `heard` → first `say` 1.4–1.5 s (3.4 s when the first
+sentence was 140 chars) → `speech start` 1.9–2.0 s, + 0.2 s output buffer. 36 tests.
 
 ## Pipeline (swimlanes: layer × stage)
 
@@ -67,8 +78,11 @@ spoken unless Claude spoke (D24). The MCP `speak` tool now ends in audio and a m
   sentence is synthesised. App: pre-rendered idle loop while listening/thinking; envelope computed off the render thread.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
-- Voice: Brett to judge speech timing against the sprite mouth and the summary-speaking default in real sessions.
+- Voice: Brett to judge the summary-speaking default in real sessions. Mouth timing judged and fixed (four recordings).
+- Call mode: live push-to-talk turn timing with Brett (the bus measurement used spike recordings); Haiku first-sentence
+  time was 1.4 s here vs 0.95 s in the spike, worth a look if it stays there; quiet sentences still get a full-size mouth
+  (per-chunk normalisation) — a fixed loudness reference per voice if it shows.
 
 ## Designed, not built yet
 
-Mic + VAD (push-to-talk) · Whisper STT (spike 0.15 s alone, 0.4 s in test 6; small.en) · Agent SDK session (Max plan; Haiku 0.95 s + warm-up turn) · Call mode: push-to-talk → Whisper → Agent SDK → TTS, transcript panel (phase 4) · LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO).
+LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO, phase 6) · always-listening + VAD, barge-in by voice, model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).

@@ -1,6 +1,7 @@
 """Console display: subscribes to the bus and prints every event, one line each, plus the snapshot on connect.
 
-  synth console            reconnects every 2 s if the bus is away.
+  synth console                 reconnects every 2 s if the bus is away.
+  synth console --transcript    call-mode view: You / Synth / on-screen detail only.
 """
 from __future__ import annotations
 
@@ -42,18 +43,45 @@ def fmt(ev: dict) -> str:
         return f"{ts} [{src}] session {ev['phase']} {ev.get('session_id', '')[:8]} {ev.get('detail') or ''}"
     if t == "mouth":
         return f"{ts} [{src}] mouth {ev['level']:.2f}"
+    if t == "heard":
+        return f"{ts} [{src}] HEARD ({ev.get('ms', 0):.0f} ms): {ev['text']!r}"
+    if t == "transcript":
+        return f"{ts} [{src}] {ev['role']}: {ev['text']!r}"
+    if t == "interrupt":
+        return f"{ts} [{src}] INTERRUPT"
     rest = {k: v for k, v in ev.items() if k not in ("v", "type", "ts", "source")}
     return f"{ts} [{src}] {t} {json.dumps(rest)}"
 
 
-async def run(host: str = HOST, port: int = PORT) -> None:
+def transcript_line(ev: dict) -> str | None:
+    """Call-mode transcript: what Brett said, what Synth said, and what she put on screen. None for anything else."""
+    t = ev.get("type")
+    ts = time.strftime("%H:%M:%S", time.localtime(ev.get("ts", time.time())))
+    if t == "heard":
+        return f"{ts}  You:   {ev['text']}"
+    if t == "transcript" and ev.get("role") == "synth":
+        return f"{ts}  Synth: {ev['text']}"
+    if t == "transcript" and ev.get("role") == "screen":
+        body = "\n".join("         " + line for line in ev["text"].splitlines())
+        return f"{ts}  [on screen]\n{body}"
+    if t == "interrupt":
+        return f"{ts}  (interrupted)"
+    if t == "state" and ev.get("state") == "error":
+        return f"{ts}  (error: {ev.get('detail') or ''})"
+    return None
+
+
+async def run(host: str = HOST, port: int = PORT, transcript: bool = False) -> None:
     uri = f"ws://{host}:{port}"
     while True:
         try:
             async with connect(uri) as ws:
                 print(f"-- connected to {uri}", flush=True)
                 async for raw in ws:
-                    print(fmt(json.loads(raw)), flush=True)
+                    ev = json.loads(raw)
+                    line = transcript_line(ev) if transcript else fmt(ev)
+                    if line is not None:
+                        print(line, flush=True)
         except (OSError, websockets.ConnectionClosed, websockets.InvalidHandshake) as e:
             print(f"-- bus not available ({e.__class__.__name__}); retrying", flush=True)
         await asyncio.sleep(2)

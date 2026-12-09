@@ -1,4 +1,4 @@
-"""`synth` command: bus | console | mcp | send | status."""
+"""`synth` command: bus | console | mcp | status | assets | window | voice | say | render | send | call | ears."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,14 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="synth", description="Project Synth phase 1: bus, displays, MCP")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("bus", help="run the event bus (ws 8765, http 8766)")
-    sub.add_parser("console", help="console display: print every event")
+    c = sub.add_parser("console", help="console display: print every event")
+    c.add_argument("--transcript", action="store_true", help="call-mode transcript only (You / Synth / on screen)")
+    cl = sub.add_parser("call", help="call mode core: Agent SDK session, speaks replies to `heard` (phase 4)")
+    cl.add_argument("--model", default=None, help="chat model (default from ~/.synth/call.json, haiku)")
+    cl.add_argument("--text", metavar="LINE", help="one typed turn instead of the bus, print the reply, exit")
+    e = sub.add_parser("ears", help="push-to-talk + Whisper (phase 4); run from app/ears/.venv")
+    e.add_argument("--wav", metavar="FILE", help="transcribe a 16 kHz wav and publish it as `heard` (no mic)")
+    e.add_argument("--test", action="store_true", help="print transcripts locally, do not use the bus")
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
     sub.add_parser("assets", help="build the sprite assets (assets/build/) from the Gemini sources")
@@ -44,7 +51,19 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "console":
         from .console import run
         try:
-            asyncio.run(run())
+            asyncio.run(run(transcript=a.transcript))
+        except KeyboardInterrupt:
+            pass
+    elif a.cmd == "call":
+        from .call import run as call_run
+        try:
+            asyncio.run(call_run(model=a.model, text=a.text))
+        except KeyboardInterrupt:
+            pass
+    elif a.cmd == "ears":
+        from .ears import run as ears_run
+        try:
+            ears_run(wav=a.wav, test=a.test)
         except KeyboardInterrupt:
             pass
     elif a.cmd == "mcp":

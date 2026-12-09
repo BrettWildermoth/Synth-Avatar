@@ -1,0 +1,249 @@
+"""Call mode core (phase 4): one persistent Claude Agent SDK session that answers what the ears heard, aloud.
+
+  synth call                    joins the bus; `heard` -> reply streamed sentence by sentence as `say` events
+  synth call --text "Hi Synth"  one typed turn, prints the reply (and the events it would publish), exits
+
+Turn: `heard` -> transcript(user) + state thinking -> SDK stream -> first full sentence -> `say` (state speaking) ->
+... -> transcript(synth) [+ transcript(screen) for detail after a `---` line] -> state idle after the last speech end.
+`interrupt` (Brett pressed to talk while she speaks) cancels the turn and tells the SDK to stop.
+The model may start a reply with [happy] / [puzzled] / [concerned]; the tag is stripped and sent as the say emotion.
+Config ~/.synth/call.json: model (haiku), effort (low), warmup (true), cwd.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import time
+import uuid
+from pathlib import Path
+from typing import AsyncIterator, Awaitable, Callable
+
+from .bus import HOST, PORT
+from .events import EMOTIONS, make
+
+log = logging.getLogger("synth.call")
+CFG = Path.home() / ".synth" / "call.json"
+DEFAULTS = {"model": "haiku", "effort": "low", "warmup": True, "cwd": str(Path(__file__).resolve().parents[2])}
+
+SYSTEM = (
+    "You are Synth, Claude speaking aloud through an animated avatar on Brett's monitor, like a video call. "
+    "Brett is a senior embedded engineer; skip the basics and be direct. "
+    "Reply in one or two short spoken sentences. Plain conversational text only: no markdown, lists, code, "
+    "file paths or emoji in the spoken part. "
+    "If something genuinely needs detail (a list, numbers, code), say so in a sentence, then put a line containing "
+    "only --- and write the detail after it; that part is shown on screen, not spoken. "
+    "You may start a reply with a mood tag when it fits the tone: [happy], [puzzled] or [concerned]. Usually none."
+)
+SENTENCE_END = re.compile(r"[.!?]['\")\]]*(?=\s|$)")
+TAG = re.compile(r"^\s*\[(happy|puzzled|concerned|neutral)\]\s*", re.I)
+SCREEN_SEP = re.compile(r"(^|\n)\s*---\s*(\n|$)")
+
+
+class SentenceSplitter:
+    """Feed streamed text, get complete sentences out as soon as they end. Holds the leading mood tag back until it
+    is complete, and stops at a `---` line (everything after it is `screen` text, not spoken)."""
+
+    def __init__(self) -> None:
+        self.buf = ""
+        self.emotion: str | None = None
+        self.tag_checked = False
+        self.screen: str | None = None
+
+    def feed(self, delta: str) -> list[str]:
+        if self.screen is not None:
+            self.screen += delta
+            return []
+        self.buf += delta
+        if not self.tag_checked:
+            s = self.buf.lstrip()
+            if s.startswith("[") and "]" not in s and len(s) < 16:
+                return []                                            # tag may still be streaming in
+            m = TAG.match(self.buf)
+            if m:
+                self.emotion = m.group(1).lower()
+                self.buf = self.buf[m.end():]
+            self.tag_checked = True
+        out = []
+        sep = SCREEN_SEP.search(self.buf)
+        if sep:
+            self.screen = self.buf[sep.end():]
+            self.buf = self.buf[:sep.start()]
+        while True:
+            m = SENTENCE_END.search(self.buf)
+            if not m:
+                break
+            out.append(self.buf[:m.end()].strip())
+            self.buf = self.buf[m.end():]
+        return [s for s in out if s]
+
+    def flush(self) -> str | None:
+        self.tag_checked = True
+        rest, self.buf = self.buf.strip(), ""
+        return rest or None
+
+    def screen_text(self) -> str | None:
+        return self.screen.strip() if self.screen and self.screen.strip() else None
+
+
+class SdkChat:
+    """The Agent SDK session: connect once (with a hidden warm-up turn), then `ask` streams text deltas."""
+
+    def __init__(self, model: str = "haiku", effort: str = "low", cwd: str | None = None, warmup: bool = True):
+        self.model, self.effort, self.cwd, self.warmup = model, effort, cwd, warmup
+        self.client = None
+
+    async def connect(self) -> float:
+        from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+        opts = ClaudeAgentOptions(system_prompt=SYSTEM, tools=[], setting_sources=[], include_partial_messages=True,
+                                  max_turns=1, cwd=self.cwd, model=self.model, effort=self.effort)
+        self.client = ClaudeSDKClient(options=opts)
+        t = time.time()
+        await self.client.connect()
+        if self.warmup:
+            async for _ in self.ask("Hi Synth, just checking the line."):
+                pass
+        return time.time() - t
+
+    async def ask(self, text: str) -> AsyncIterator[str]:
+        from claude_agent_sdk import StreamEvent
+        await self.client.query(text)
+        async for msg in self.client.receive_response():
+            if isinstance(msg, StreamEvent):
+                ev = msg.event
+                if ev.get("type") == "content_block_delta" and ev["delta"].get("type") == "text_delta":
+                    yield ev["delta"]["text"]
+
+    async def interrupt(self) -> None:
+        if self.client is not None:
+            try:
+                await self.client.interrupt()
+            except Exception as e:                                   # noqa: BLE001
+                log.warning("interrupt failed: %s", e)
+
+    async def close(self) -> None:
+        if self.client is not None:
+            await self.client.disconnect()
+
+
+class Core:
+    """Bus-facing turn logic. `chat` has ask(text) -> async iterator of text deltas and interrupt()."""
+
+    def __init__(self, publish: Callable[[dict], None], chat, now: Callable[[], float] = time.time):
+        self.publish, self.chat, self.now = publish, chat, now
+        self.task: asyncio.Task | None = None
+        self.last_utt: str | None = None                             # idle again once this utterance has been spoken
+
+    async def handle(self, ev: dict) -> None:
+        t = ev.get("type")
+        if t == "heard":
+            if self.task and not self.task.done():
+                await self.cancel()
+            self.task = asyncio.create_task(self.turn(ev["text"], ev.get("utt_id", "h")))
+        elif t == "interrupt":
+            await self.cancel()
+        elif t == "speech" and ev.get("phase") == "end" and ev.get("utt_id") == self.last_utt:
+            self.last_utt = None
+            self.publish(make("state", "core", state="idle"))
+
+    async def cancel(self) -> None:
+        if self.task and not self.task.done():
+            self.task.cancel()
+            try:
+                await self.task
+            except (asyncio.CancelledError, Exception):              # noqa: BLE001
+                pass
+            await self.chat.interrupt()
+        self.last_utt = None
+
+    async def turn(self, text: str, heard_id: str) -> dict:
+        t0 = self.now()
+        self.publish(make("transcript", "core", role="user", text=text))
+        self.publish(make("state", "core", state="thinking"))
+        sp, spoken, n, t_first = SentenceSplitter(), [], 0, None
+        try:
+            async for delta in self.chat.ask(text):
+                for s in sp.feed(delta):
+                    n = self._say(s, heard_id, n, sp.emotion, spoken)
+                    t_first = t_first or self.now()
+            rest = sp.flush()
+            if rest:
+                n = self._say(rest, heard_id, n, sp.emotion, spoken)
+                t_first = t_first or self.now()
+        except asyncio.CancelledError:
+            if spoken:
+                self.publish(make("transcript", "core", role="synth", text=" ".join(spoken) + " …"))
+            raise
+        except Exception as e:                                       # noqa: BLE001
+            log.exception("turn failed")
+            self.publish(make("state", "core", state="error", detail=str(e)[:120], ttl_ms=4000))
+            return {"error": str(e)}
+        if spoken:
+            self.publish(make("transcript", "core", role="synth", text=" ".join(spoken)))
+        if sp.screen_text():
+            self.publish(make("transcript", "core", role="screen", text=sp.screen_text()))
+        if n == 0:
+            self.publish(make("state", "core", state="idle"))
+        return {"spoken": spoken, "screen": sp.screen_text(), "emotion": sp.emotion, "n": n,
+                "first_sentence_s": None if t_first is None else t_first - t0, "total_s": self.now() - t0}
+
+    def _say(self, sentence: str, heard_id: str, n: int, emotion: str | None, spoken: list[str]) -> int:
+        utt = f"{heard_id}-{n + 1}"
+        if n == 0:
+            self.publish(make("state", "core", state="speaking"))
+        ev = make("say", "core", text=sentence, utt_id=utt)
+        if n == 0 and emotion in EMOTIONS and emotion != "neutral":
+            ev["emotion"] = emotion
+        self.publish(ev)
+        spoken.append(sentence)
+        self.last_utt = utt
+        return n + 1
+
+
+def config() -> dict:
+    cfg = dict(DEFAULTS)
+    try:
+        cfg.update(json.loads(CFG.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+async def run(model: str | None = None, text: str | None = None) -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    cfg = config()
+    chat = SdkChat(model or cfg["model"], cfg["effort"], cfg["cwd"], cfg["warmup"])
+    dt = await chat.connect()
+    log.info("Agent SDK session up in %.1f s (model %s, effort %s, warm-up %s)", dt, chat.model, chat.effort, cfg["warmup"])
+    if text:
+        core = Core(lambda ev: print(f"  -> {ev['type']} {ev.get('text') or ev.get('state') or ''}"), chat)
+        r = await core.turn(text, f"t{uuid.uuid4().hex[:6]}")
+        print(json.dumps(r, indent=1))
+        await chat.close()
+        return
+    import websockets
+    from websockets.asyncio.client import connect
+    uri = f"ws://{HOST}:{PORT}"
+    try:
+        while True:
+            try:
+                async with connect(uri) as ws:
+                    log.info("connected to the bus")
+                    q: asyncio.Queue = asyncio.Queue()
+                    core = Core(q.put_nowait, chat)
+
+                    async def sender():
+                        while True:
+                            await ws.send(json.dumps(await q.get()))
+                    st = asyncio.create_task(sender())
+                    try:
+                        async for raw in ws:
+                            await core.handle(json.loads(raw))
+                    finally:
+                        st.cancel()
+            except (OSError, websockets.ConnectionClosed, websockets.InvalidHandshake) as e:
+                log.warning("bus not available (%s); retrying", e.__class__.__name__)
+            await asyncio.sleep(2)
+    finally:
+        await chat.close()

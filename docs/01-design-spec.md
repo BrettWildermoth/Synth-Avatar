@@ -53,10 +53,15 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
 
 ### 3.2 Conversation core (`avatar-core`, Python)
 - **Audio in:** mic capture, voice activity detection (e.g. Silero VAD). Start with
-  **push-to-talk** (global hotkey); add always-listening after the spike.
-- **STT:** faster-whisper on CUDA. Model chosen by the spike (latency vs accuracy).
+  **push-to-talk** (global hotkey); add always-listening after the spike. *(built, phase 4, D25: `synth ears`,
+  hold Right Ctrl via pynput, 16 kHz sounddevice stream kept open; its own venv `app/ears/` because faster-whisper's
+  CUDA 12 wheels and the voice's CUDA 13 onnxruntime both ship `nvidia/cudnn`.)*
+- **STT:** faster-whisper on CUDA. Model chosen by the spike (latency vs accuracy). *(built: small.en int8_float16 +
+  glossary prompt, 0.12–0.16 s per line; cached model loaded offline-first.)*
 - **Claude:** one **persistent** Agent SDK session per call (no per-utterance restarts),
-  signed in with Brett's Max plan. Streaming output.
+  signed in with Brett's Max plan. Streaming output. *(built: `synth call`, Haiku effort low, hidden warm-up turn,
+  tools off for now; `heard` → sentence-by-sentence `say`; `transcript user|synth|screen` events; `interrupt` cancels.
+  Measured heard → first say 1.4–1.5 s, → speech start 1.9–2.0 s.)*
 - **Call-mode system prompt:** short, natural spoken replies; no markdown, code, paths or
   lists read aloud; anything detailed goes to a side panel / transcript instead.
   Optional `emotion` hint per reply (see 3.4) so the face matches the tone.
@@ -69,7 +74,8 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
   D19 envelope; `muted` drops requests; Stop-hook summaries spoken unless Claude called `speak` that turn.)*
 - **Barge-in:** if Brett starts talking while the avatar speaks, stop playback and listen.
 - **Echo:** headset first; acoustic echo cancellation only if speakers are needed.
-- **Transcript panel:** rolling text of both sides, plus any detailed output.
+- **Transcript panel:** rolling text of both sides, plus any detailed output. *(built as `synth console --transcript`
+  for now: You / Synth / on-screen detail; a window later if the terminal is not enough.)*
 
 ### 3.3 Avatar renderer (PC window)
 - **Primary: LivePortrait** animating `base` (framing B, waist-up) on the RTX 4070.
@@ -177,7 +183,7 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 1. ~~**Event bus + hooks + MCP server**, with a console "display" that prints events.~~ Built 2026-12-09 (`app/`).
 2. ~~**Sprite avatar window** on the PC (fallback renderer) — proves states end to end.~~ Built 2026-12-09.
 3. ~~**Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.~~ Built 2026-12-09.
-4. **Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.
+4. ~~**Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.~~ Built 2026-12-09.
 5. **LivePortrait renderer** with motion clips + audio-driven mouth.
 6. **Board:** firmware phases in `04-board-firmware.md`, then the USB bridge.
 7. Polish: barge-in, always-listening, quiet hours, model switching, settings.

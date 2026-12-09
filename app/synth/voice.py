@@ -11,7 +11,7 @@ buffer (MME default) does not put the mouth ahead of the sound. `speech start/en
 Events: `speech start` when the first chunk starts, `mouth` at 30 Hz, `speech end` after the last chunk; a `say`
 with an emotion publishes that emotion as soon as the request arrives (the face reacts, then the voice starts) for the
 speech duration plus about 2 s, then re-publishes it at `speech end` with EMOTION_TAIL_MS so it ends 1.5 s after the
-voice stops whatever the pace was. `muted` drops requests. Stop-hook `summary` events are
+voice stops whatever the pace was. `muted` drops requests; `interrupt` stops playback, drops the queue and ends every open utterance. Stop-hook `summary` events are
 spoken when `speak_summaries` is on and Claude did not `speak` itself this turn (O5).
 Config ~/.synth/voice.json: voice, speed, device, speak_summaries, model_dir.
 """
@@ -243,6 +243,7 @@ class Voice:
         self.muted = False
         self.said_this_turn = False
         self.requests: queue.Queue = queue.Queue()
+        self.gen = 0                                                 # bumped by `interrupt`: stale synthesis is dropped
         self.meta: dict[str, dict] = {}                              # utt_id -> text/emotion while in flight
         threading.Thread(target=self._synth_loop, daemon=True, name="synth-voice-tts").start()
 
@@ -257,6 +258,8 @@ class Voice:
         elif t == "say":
             self.said_this_turn = True
             self.request(ev["text"], ev["utt_id"], ev.get("emotion"))
+        elif t == "interrupt":
+            self.interrupt()
         elif t == "summary":
             if self.speak_summaries and not self.said_this_turn:
                 self.request(ev["text"], f"s{int(time.time() * 1000) % 100000000:08d}", None)
@@ -269,21 +272,35 @@ class Voice:
         self.meta[utt_id] = {"text": text, "emotion": emotion}
         if emotion:                                                  # before the voice starts: the face reacts first
             self.publish(make("emotion", "core", emotion=emotion, ttl_ms=int(2000 + len(text) * 70)))
-        self.requests.put((utt_id, text))
+        self.requests.put((utt_id, text, self.gen))
+
+    def interrupt(self) -> None:
+        """Brett pressed to talk: stop now, drop what is queued, close every open utterance."""
+        self.gen += 1
+        while not self.requests.empty():
+            try:
+                self.requests.get_nowait()
+            except queue.Empty:
+                break
+        self.player.stop()
+        for utt in list(self.meta):
+            self.publish(make("speech", "core", phase="end", utt_id=utt))
+        self.meta.clear()
 
     def _synth_loop(self) -> None:
         while True:
-            utt_id, text = self.requests.get()
+            utt_id, text, gen = self.requests.get()
             parts = chunks(text)
             for i, p in enumerate(parts):
-                if self.muted:
+                if self.muted or gen != self.gen:
                     break
                 try:
                     audio = self.synth(p)
                 except Exception as e:                               # noqa: BLE001
                     log.error("synthesis failed for %r: %s", p, e)
                     continue
-                self.player.enqueue(utt_id, audio, envelope(audio), last=(i == len(parts) - 1))
+                if gen == self.gen:
+                    self.player.enqueue(utt_id, audio, envelope(audio), last=(i == len(parts) - 1))
 
     def tick(self, now: float) -> None:
         """Publish started / mouth / finished; call at MOUTH_HZ."""

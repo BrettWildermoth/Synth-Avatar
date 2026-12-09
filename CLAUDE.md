@@ -22,18 +22,26 @@ small companion display that mirrors the avatar's state.
 - Phase 1 built (2026-12-09, D21/D22): `app/` — event bus, Claude Code http hooks, MCP server, console display.
   Verified in Brett's VS Code session (speak → console, states per tool call).
 - Phase 2 built (2026-12-09, D23): sprite avatar window (`synth assets`, `synth window`, Look state machine). Brett happy.
-- **Phase 3 built (2026-12-09, D24): voice out** — `synth voice` (Kokoro on CUDA, sounddevice, `speech`/`mouth`
-  events, summaries spoken). 23 tests. `app/README.md` has the commands.
-- **Next step: phase 4, call mode** — push-to-talk → Whisper → Agent SDK → voice, transcript panel
-  (`docs/01-design-spec.md` §3.2). Plan first, agree with Brett, then build.
+- Phase 3 built (2026-12-09, D24): voice out — `synth voice` (Kokoro on CUDA, sounddevice, `speech`/`mouth`
+  events, summaries spoken). Mouth tuned over four of Brett's recordings (DAC-time level, vowel-band envelope,
+  ah/oo blend, talk faces, face cross-fade; D23 notes).
+- **Phase 4 built (2026-12-09, D25): call mode** — `synth ears` (push-to-talk Right Ctrl → Whisper, own venv
+  `app/ears/`) + `synth call` (Agent SDK session, sentence-by-sentence `say`, transcript events, interrupt) +
+  `synth console --transcript`. 36 tests. Measured over the bus: heard → speech start 1.9–2.0 s.
+- **Next step: Brett tries a live call** (four terminals, below) and judges turn latency, interrupt and the
+  transcript; then phase 5 (LivePortrait renderer) or phase 7 items (always-listening, model switching) — plan
+  first, agree with Brett, then build.
 
-## Pick up here (2026-12-09, phase 3 done)
+## Pick up here (2026-12-09, phase 4 done)
 
-- Run three terminals: `synth window`, `synth voice`, `synth console` (all `app\.venv\Scripts\synth`); then
-  `synth say "Hello Brett" --emotion happy` or ask Claude to speak. Stop summaries are spoken by default
-  (`speak_summaries` in `~/.synth/voice.json`); `synth send mute true` silences everything.
-- Voice deps: `cd app && uv sync --group voice` (stop any running `synth` first, the launcher is replaced).
-  Models in `app/models/kokoro/` (gitignored; copied from `spike/03_kokoro/models/`).
+- Call mode, four terminals: `synth window`, `synth voice`, `synth call` (all `app\.venv\Scripts\synth`) and
+  `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`. Hold **Right Ctrl**, talk, release.
+  Press again while she speaks to cut her off. `synth say "Hello Brett" --emotion happy` still works for the voice alone.
+- Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
+  `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; cannot share the app venv). Kokoro models in
+  `app/models/kokoro/` (gitignored); Whisper small.en comes from the Hugging Face cache (loaded offline-first).
+- Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
+  effort, warmup). Stop summaries are spoken by default; `synth send mute true` silences everything.
 - `SessionStart` hook not yet seen: start the console *before* opening a new chat and check.
 - The hooks in `.claude/settings.json` post to the bus on every tool call; silent when the bus is down.
 - Build-phase notes carried over from the spike: idle loop while listening (GPU contention), envelope off the
