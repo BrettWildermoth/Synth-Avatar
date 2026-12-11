@@ -46,4 +46,4 @@ ears\.venv\Scripts\synth ears --wav ..\spike\02_whisper\recordings\u01.wav   # a
 
 Call mode: `synth up` (or four terminals: `synth window`, `synth voice`, `synth call`, `ears\.venv\Scripts\synth ears`, + `synth console --transcript`).
 Measured over the bus on spike recordings: `heard` → first `say` 1.4–1.5 s (3.4 s for a 140-char first sentence), → `speech start` 1.9–2.0 s
-(+0.2 s output buffer). Interrupt: key down → silence ≈ 25 ms (software path < 20 ms, `stream.abort()` 5 ms flushes the 200 ms MME buffer). Phases 5+ add LivePortrait, the board bridge, always-listening and barge-in by VAD, model switching.
+(+0.2 s output buffer). Interrupt: key down → silence ≈ 25 ms (software path < 20 ms, `stream.abort()` 5 ms flushes the 200 ms MME buffer). Phases 5+ add LivePortrait, always-listening and barge-in by VAD, model switching.

@@ -15,7 +15,6 @@ Make talking to Claude feel like a video call. The avatar is called **Synth** (D
   on the Claude Agent SDK (the engine behind Claude Code).
 - During normal Claude Code coding sessions in VS Code, the same avatar shows what Claude
   is doing (thinking / working / done) and can speak short status lines.
-- The STM32F469I-DISCO board on the desk mirrors the avatar's state as a companion display.
 
 Non-goals (for now): multi-user, cloud hosting, the claude.ai web app, sending video of Brett to Claude.
 
@@ -32,12 +31,12 @@ Non-goals (for now): multi-user, cloud hosting, the claude.ai web app, sending v
                                                         ▼                                    │
  Claude Code (VS Code) ──► MCP server  ──►  ┌──────────────────────┐ ──► [Avatar window]     │
                      └──► hooks CLI    ──►  │ Event bus (WebSocket) │      LivePortrait       │
-                                            └──────────────────────┘ ──► [Board bridge] ─USB─┼─► STM32F469I-DISCO
+                                            └──────────────────────┘                         │
               └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Every producer publishes **events**; every display subscribes. Displays never talk to
-Claude directly. That keeps the PC avatar, the board and any future display interchangeable.
+Claude directly. That keeps the PC avatar and any future display interchangeable.
 
 ## 3. Components
 
@@ -135,12 +134,9 @@ Claude directly. That keeps the PC avatar, the board and any future display inte
 - Guidance for Claude (in this repo's CLAUDE.md later): use `speak` for short, natural
   status lines only; never read code aloud.
 
-### 3.6 Board bridge and companion display
-- Host process subscribes to the bus and sends compact framed messages over **USB CDC**
-  (COBS framing + CRC16): state, emotion, mouth level, caption text.
-- Board renders the sprite avatar (Gemini face set) at 480×800 portrait. Live 3D/neural
-  frames are **not** streamed: USB Full Speed (~1 MB/s practical) cannot carry them.
-- Details: `04-board-firmware.md`.
+### 3.6 Board bridge and companion display — dropped
+The STM32F469I-DISCO desk companion (USB CDC bridge + sprite firmware) is no longer part of the plan
+(D26, 2026-12-12). The former `04-board-firmware.md` is in git history before that commit.
 
 ## 4. Event schema (v0, JSON over WebSocket)
 
@@ -185,7 +181,7 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 3. ~~**Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.~~ Built 2026-12-09.
 4. ~~**Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.~~ Built 2026-12-09.
 5. **LivePortrait renderer** with motion clips + audio-driven mouth.
-6. **Board:** firmware phases in `04-board-firmware.md`, then the USB bridge.
+6. ~~**Board:** firmware, then the USB bridge.~~ Dropped 2026-12-12 (D26).
 7. Polish: barge-in, always-listening, quiet hours, model switching, settings.
 
 ## 7. Risks

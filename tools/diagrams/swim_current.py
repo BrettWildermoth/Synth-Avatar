@@ -184,9 +184,9 @@ ax.text(bx + bw, by - 0.95, "headroom ~6 ms", fontsize=9, color="#9aa8c7", va="c
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(design spec phases 5–7; next: phase 5 LivePortrait or phase 7 polish — plan first)",
+ax.text(17.5, 10.9, "(design spec phases 5 and 7, the board dropped; next: phase 5 LivePortrait or phase 7 polish — plan first)",
         fontsize=10, color=MUTED, va="center")
-todo = [("LivePortrait window", "phase 5 · live renderer"), ("Board bridge", "phase 6 · STM32F469I-DISCO"),
+todo = [("LivePortrait window", "phase 5 · live renderer"),
         ("Always-listening + VAD", "phase 7 · barge-in by voice"), ("Model switching", "phase 7 · Opus on request"),
         ("Transcript window", "phase 7 · if the terminal is not enough")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n

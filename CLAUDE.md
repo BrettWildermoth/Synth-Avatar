@@ -2,8 +2,7 @@
 
 A personal home project: give Claude a face and a voice — the avatar is called **Synth** — so talking to it feels like a
 video call rather than a chat window. A Gemini-generated character on the PC monitor
-listens, thinks, speaks aloud and reacts. An STM32F469I-DISCO board on the desk acts as a
-small companion display that mirrors the avatar's state.
+listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion was dropped 2026-12-12, D26.)
 
 ## How Brett works — read this first
 
@@ -92,22 +91,20 @@ How:
 1. `docs/01-design-spec.md` — architecture, components, events, MCP tools, hooks, phases
 2. `docs/02-spike-plan.md` — what to measure first, and pass criteria
 3. `docs/03-decisions.md` — what is decided, why, and what is still open
-4. `docs/04-board-firmware.md` — STM32F469I-DISCO (rev B-02) firmware plan
-5. `docs/architecture-current.md` + `docs/diagrams/avatar-architecture-current.png` — what is actually built now
+4. `docs/architecture-current.md` + `docs/diagrams/avatar-architecture-current.png` — what is actually built now
 
 ## Environment
 
 - Windows **laptop**, NVIDIA RTX 4070 **Laptop GPU (8 GB)**, ~1.4 GB used by the desktop at idle;
   AVG HTTPS scanning re-signs TLS — use `--system-certs` with uv and the Windows cert store in Python.
-  VS Code with Claude Code and the STM32Cube extension
+  VS Code with Claude Code
 - Claude Max plan (Agent SDK signed in with the plan draws on subscription limits)
-- Board: STM32F469I-DISCO **rev B-02** → **OTM8009A** panel, FT6x06 touch, used in **portrait 480×800**
 
 ## Layout
 
 ```
 CLAUDE.md                 this file
-docs/                     design spec, spike plan, decisions, board notes
+docs/                     design spec, spike plan, decisions, what is built
 assets/source/gemini/     base + expression variants (848×1264 JPG, pixel-aligned)
 assets/previews/          blend test, piping recolour test, framing options
 tools/asset_test/         scripts that produced the previews (Python, numpy/scipy/Pillow)

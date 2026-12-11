@@ -91,4 +91,4 @@ console each); all services up in ~5–6.5 s. 41 tests.
 
 ## Designed, not built yet
 
-LivePortrait window (phase 5) · Board bridge (STM32F469I-DISCO, phase 6) · always-listening + VAD, barge-in by voice, model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).
+LivePortrait window (phase 5) · always-listening + VAD, barge-in by voice, model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).
