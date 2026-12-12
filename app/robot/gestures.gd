@@ -4,7 +4,8 @@
 ## [[t, x, y, z], ...]: rot in degrees about the joint's local X, Y and Z, pos in mm. The body faces +Z (the camera).
 ## Checked from the side (--yaw=90): about X a hanging arm swings FORWARD for -, the head and torso tip forward / down
 ## for +; about Y a forward-pointing right arm (+X side) swings OUT for +, in for -; about Z + rolls the right arm out
-## and tips the top of the head towards -X (the viewer's left). Elbow bend (forearm up and forward) is -X.
+## and tips the top of the head towards -X (the viewer's left). Elbow bend (forearm up and forward) is -X. Beware:
+## once a limb points UP (arm raised by a roll), -X tips it backwards, like the head. Check new poses from the side.
 ## Keys ease in-out between each other; a "hold" clip keeps its last key, a "loop" clip wraps.
 ## Every clip is an OFFSET from the rest pose, so clips blend by weighted sum: the state clip (cross-faded on state
 ## change) + one one-shot (nod, bounce, wave, beat) + the procedural layers main.gd adds (breath, weight shift,
@@ -81,9 +82,10 @@ static func clips() -> Dictionary:
 			"shoulder_L/rot": [[0, 0, 0, 0], [0.2, 5, 0, 8], [0.45, -10, 0, -30], [0.8, 0, 0, 0]],
 			"shoulder_R/rot": [[0, 0, 0, 0], [0.2, 5, 0, -8], [0.45, -10, 0, 30], [0.8, 0, 0, 0]],
 			"neck_ball/rot": [[0, 0, 0, 0], [0.2, 6, 0, 0], [0.45, -6, 0, 0], [0.8, 0, 0, 0]]}},
-		# right arm out and up, a touch forward, forearm wags three times, head rolls towards it
+		# right arm out and up, forearm wags three times, head rolls towards it. Pitch is +20 here: with the arm raised
+		# by the Z roll, a -X pitch tips the forearm BEHIND the head (Brett saw it), + brings it forward
 		"wave": {"len": 1.7, "tracks": {
-			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, -25, 0, 85], [1.3, -25, 0, 85], [1.7, 0, 0, 0]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, 8, 0, 85], [1.3, 8, 0, 85], [1.7, 0, 0, 0]],
 			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 95], [0.5, 0, 0, 120], [0.67, 0, 0, 70], [0.83, 0, 0, 120],
 								 [1.0, 0, 0, 70], [1.17, 0, 0, 120], [1.3, 0, 0, 95], [1.7, 0, 0, 0]],
 			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 15], [1.3, 0, 0, 15], [1.7, 0, 0, 0]],
