@@ -1,6 +1,8 @@
 # Spike results
 
-Fill in per `docs/02-spike-plan.md`.
+Fill in per `docs/02-spike-plan.md`. The LivePortrait tests (01, 01b, 05 mouth sync, 06 all together, 07
+expressions) were removed from the repo with the Gemini avatar on 2026-12-12 (D31); their numbers below stand as the
+record. 02 Whisper, 03 Kokoro and 04 Agent SDK remain.
 
 ## Environment
 - GPU / driver / CUDA: RTX 4070 Laptop GPU, 8188 MiB, driver 617.14, CUDA UMD 13.4 (no toolkit; wheels bring their own runtime). Power limit not reported on this laptop — log power draw + SM clock instead.

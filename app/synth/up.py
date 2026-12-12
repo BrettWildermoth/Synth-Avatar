@@ -1,14 +1,13 @@
 """`synth up`: call mode from one terminal (phase 4 follow-up).
 
-  app\\.venv\\Scripts\\synth up                 bus (if needed) + face + voice + call + ears + transcript console
+  app\\.venv\\Scripts\\synth up                 bus (if needed) + voice + call + ears + transcript console
   ... up --windows                              each service in its own console window instead of one prefixed log
-  ... up --sprite                               the phase 2 sprite window instead of the LivePortrait face
-  ... up --no-window --no-transcript            leave pieces out
+  ... up --no-transcript                        without the transcript console
 
-One terminal: every child's output is prefixed `[voice ]`, `[call  ]`, `[ears  ]`, `[window]`; transcript lines are
-left bare so the conversation stays readable. **Esc** (in this terminal or in the avatar window), `q` or Ctrl-C stops
+One terminal: every child's output is prefixed `[voice]`, `[call ]`, `[ears ]`; transcript lines are left bare so the
+conversation stays readable. **Esc** (in this terminal; the robot window will join QUIT_ON), `q` or Ctrl-C stops
 everything cleanly: a `shutdown` event goes on the bus, each service closes itself (the call core ends the Agent SDK
-subprocess, the voice closes its stream, the ears release the key hook and the mic, the window saves its position) and
+subprocess, the voice closes its stream, the ears release the key hook and the mic) and
 the launcher waits up to GRACE s before killing a straggler. The bus stays up (the MCP server shares it). A child that
 exits on its own with an error is reported and restarted once, so a failed Kokoro or Whisper load shows up instead of a
 silent gap. The ears run from their own venv (app/ears/.venv, CUDA 12 wheels); `~/.synth/up.json` may override `ears`
@@ -26,11 +25,11 @@ from pathlib import Path
 from typing import IO, Callable
 
 CFG = Path.home() / ".synth" / "up.json"
-SERVICES = ("face", "window", "voice", "call", "ears", "transcript")
+SERVICES = ("voice", "call", "ears", "transcript")
 WIDTH = max(len(s) for s in SERVICES if s != "transcript")
 GRACE = 5.0                                      # s to wait for a clean exit after `shutdown`
-QUIT_ON = ("face", "window")                     # a clean exit (Esc in the window) of these stops everything
-OWN_VENV = ("face", "ears")                      # services with their own venv under app/<name>/
+QUIT_ON: tuple[str, ...] = ()                    # a clean exit of these stops everything (the avatar window, when built)
+OWN_VENV = ("ears",)                             # services with their own venv under app/<name>/
 
 
 def venv_exe(name: str) -> Path:
@@ -43,7 +42,7 @@ def ears_exe() -> Path:
 
 
 def config() -> dict:
-    cfg = {"ears": None, "face": None, "skip": []}
+    cfg = {"ears": None, "skip": []}
     try:
         cfg.update(json.loads(CFG.read_text(encoding="utf-8")))
     except (OSError, ValueError):
@@ -52,13 +51,10 @@ def config() -> dict:
 
 
 def commands(skip: tuple[str, ...] | list[str] = (), ears: str | Path | None = None,
-             exe: str = sys.executable, face: str | Path | None = None) -> dict[str, list[str]]:
-    """name -> argv for each service not in `skip`, in start order. Default: the LivePortrait face; skip it and keep
-    `window` for the sprite."""
+             exe: str = sys.executable) -> dict[str, list[str]]:
+    """name -> argv for each service not in `skip`, in start order."""
     me = [exe, "-m", "synth.cli"]
     all_ = {
-        "face": [str(face or venv_exe("face")), "face"],
-        "window": me + ["window"],
         "voice": me + ["voice"],
         "call": me + ["call"],
         "ears": [str(ears or ears_exe()), "ears"],
@@ -174,8 +170,6 @@ def main(windows: bool = False, skip: tuple[str, ...] = ()) -> None:
     if not ensure_running():
         raise SystemExit("bus not running and could not be started")
     skip = tuple(skip) + tuple(cfg["skip"])
-    if "face" not in skip and "window" not in skip:
-        skip += ("window",)
-    cmds = commands(skip, cfg["ears"], face=cfg["face"])
+    cmds = commands(skip, cfg["ears"])
     print("synth up:", ", ".join(cmds), "— Esc / q / Ctrl-C stops all", flush=True)
     run(cmds, windows=windows)

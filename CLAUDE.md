@@ -38,58 +38,54 @@ three.js in a borderless webview), voice option, gesture list and phase order.
 **Done 2026-12-12:** D28–D30 + O6–O9 in `03-decisions.md`; design spec §3.3 / §3.4 / §5 / §6 / §7 rewritten for the
 robot; brief, sheet, robot views and the diagram committed. **Robot plan proposed to Brett (R1 mesh → R2 renderer +
 screen face → R3 life → R4 voice; Godot 4 + scripted `bpy` mesh recommended) — waiting for his approval / picks on
-O6–O9.** Don't keep tuning the LivePortrait face or the Gemini moods; don't delete them yet either.
+O6–O9.** **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
+preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
+pygame / Pillow / scipy. There is **no avatar window** until the robot renderer exists; `synth up` runs voice + call +
+ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history before the D31 commit has the code.
 
-## Current status (2026-12-12, before the robot redesign)
+## Current status (2026-12-12, after the D31 strip)
 
 - Design agreed in a claude.ai planning chat; captured in `docs/`.
-- Avatar art generated (Gemini) and proven: variants are pixel-aligned with the base and
-  the masked face blend is seamless (see `assets/previews/`, `tools/asset_test/`).
-- Benchmark spike complete (2026-12-09): all 11 measures pass — `spike/RESULTS.md`, decisions D16–D20.
+- ~~Avatar art generated (Gemini) and proven~~ → removed (D31).
+- Benchmark spike complete (2026-12-09): all 11 measures pass — `spike/RESULTS.md`, decisions D16–D20 (the
+  LivePortrait test folders are gone, D31; 02 Whisper, 03 Kokoro, 04 Agent SDK remain).
 - Phase 1 built (2026-12-09, D21/D22): `app/` — event bus, Claude Code http hooks, MCP server, console display.
   Verified in Brett's VS Code session (speak → console, states per tool call).
-- Phase 2 built (2026-12-09, D23): sprite avatar window (`synth assets`, `synth window`, Look state machine). Brett happy.
+- ~~Phase 2 built (2026-12-09, D23): sprite avatar window~~ → removed (D31).
 - Phase 3 built (2026-12-09, D24): voice out — `synth voice` (Kokoro on CUDA, sounddevice, `speech`/`mouth`
   events, summaries spoken). Mouth tuned over four of Brett's recordings (DAC-time level, vowel-band envelope,
   ah/oo blend, talk faces, face cross-fade; D23 notes).
 - **Phase 4 built (2026-12-09, D25): call mode** — `synth ears` (push-to-talk Right Ctrl → Whisper, own venv
   `app/ears/`) + `synth call` (Agent SDK session, sentence-by-sentence `say`, transcript events, interrupt) +
   `synth console --transcript`. **`synth up`** runs it all from one terminal; Esc / q / Ctrl-C → `shutdown` event →
-  every service closes itself (< 1 s). 41 tests. Measured over the bus: heard → speech start 1.9–2.0 s. Live calls
+  every service closes itself (< 1 s). Measured over the bus: heard → speech start 1.9–2.0 s. Live calls
   (2026-12-09): latency fine; interrupt was slow → every press now interrupts and the voice flushes its 200 ms output
   buffer (key down → silence ≈ 25 ms) → Brett: "much better".
-- **Phase 5 built (2026-12-12, D27): the LivePortrait face** — `synth face` in its own venv `app/face/` (torch 2.3 cu121 +
-  TensorRT 11.5); spike render loop as a library, moods as exp deltas (gain ×2, upper face) with the Gemini happy
-  variant swapped in as the source while idle, neutral idle loop cached (2 ms/frame), `synth up` starts it by default
-  (`--sprite` for the old window). Measured: load ~4 s, live frame 35 ms, 24–25 fps shown. 48 tests. Brett has not yet
-  judged it live.
+- ~~Phase 5 built (2026-12-12, D27): the LivePortrait face~~ → removed the same day (D28/D31). 35 tests remain.
 - ~~Next step: Brett's live call with the face~~ → superseded by the robot redesign (START HERE above). Phase 7 items
   (always-listening + VAD barge-in, model switching, transcript window) come after it. Small open item: Whisper says "Thank you." for a press
   with no speech (energy gate).
 
-## Pick up here (2026-12-12, phase 5 done)
+## Pick up here (2026-12-12, after D31)
 
-- Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + face + voice + call + ears + transcript; Esc / q /
-  Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each; `--sprite` for the phase 2 window;
-  `--no-window`, `--no-transcript`), or separate terminals: `app\face\.venv\Scripts\synth face`, `synth voice`,
-  `synth call` (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally
-  `synth console --transcript`. Hold **Right Ctrl**, talk, release. Press again while she speaks to cut her off.
-  `synth say "Hello Brett" --emotion happy` still works for the voice alone. `synth face --bench 120 --out f.png` times
-  the states headless and writes a strip of stills.
+- Call mode (no avatar window until the robot): `app\.venv\Scripts\synth up` (one terminal: bus + voice + call +
+  ears + transcript; Esc / q / Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
+  `--no-transcript`), or separate terminals: `synth voice`, `synth call` (`app\.venv\Scripts\synth`) and
+  `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`. Hold **Right Ctrl**, talk, release.
+  Press again while Synth speaks to cut it off. `synth say "Hello Brett" --emotion happy` works for the voice alone.
 - Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
-  `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels) and `cd face && uv sync` for the LivePortrait venv (torch
-  2.3 cu121, TensorRT 11.5, numpy 1.26; `UV_SYSTEM_CERTS=1`). Kokoro models in `app/models/kokoro/` (gitignored); Whisper
-  small.en from the Hugging Face cache; the face reads the LivePortrait repo + weights from `spike/01_liveportrait/` and
-  the TRT engine from `spike/01b_fasterlp/checkpoints/` (override in `~/.synth/face.json`: `lp_repo`, `engine`).
+  `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Kokoro models in
+  `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
-  effort, warmup), `~/.synth/face.json` (window position, model paths, `moods` gains / `source`). Stop summaries are
-  spoken by default; `synth send mute true` silences everything.
-- Face judgement pending: the D2 mouth with the live envelope, the happy source swap, blink schedule, 25 fps; the
-  thinking / puzzled / concerned deltas (gain 1) are placeholders. Spike 7 strips: `spike/07_expressions/results/`.
+  effort, warmup), `~/.synth/up.json` (ears exe, skip). Stop summaries are spoken by default; `synth send mute true`
+  silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
+- Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
+  clone / weights / engine and venvs under `spike/01_liveportrait/`, `spike/01b_fasterlp/`, `spike/05_mouthsync/`,
+  `spike/06_together/`, `spike/07_expressions/`, and `assets/build/`.
 - `SessionStart` hook not yet seen: start the console *before* opening a new chat and check.
 - The hooks in `.claude/settings.json` post to the bus on every tool call; silent when the bus is down.
-- Build-phase notes carried over from the spike: idle loop while listening (GPU contention), envelope off the
-  render thread, speak the first clause early, shoulder lifts on speech, Whisper glossary from context.
+- Build-phase notes carried over from the spike, still relevant to the robot: envelope off the render thread (it is
+  in the voice process), speak the first clause early, speech-timed body moves, Whisper glossary from context.
 
 Spike history (all done; test 6 headline: turn 1.87 s median / 2.20 s max, VRAM 5.2 GB, avatar 28 fps during turns):
 
@@ -147,11 +143,10 @@ How:
 ```
 CLAUDE.md                 this file
 docs/                     design spec, spike plan, decisions, what is built
-assets/source/gemini/     base + expression variants (848×1264 JPG, pixel-aligned)
-assets/previews/          blend test, piping recolour test, framing options
-tools/asset_test/         scripts that produced the previews (Python, numpy/scipy/Pillow)
-spike/                    benchmark spike (done; RESULTS.md)
-app/                      the app: package `synth` (bus, hooks, MCP, console, window, voice, ears, call, face), tests, README
-                          own venvs: app/ears/ (Whisper, CUDA 12), app/face/ (LivePortrait, torch 2.3 + TensorRT 11.5)
+assets/source/robot/      Gemini views of Synth the robot (front.jpg master, side, back, three_quarter, head_side)
+tools/diagrams/           the architecture diagram script
+spike/                    benchmark spike (done; RESULTS.md; 02 Whisper, 03 Kokoro, 04 Agent SDK, common)
+app/                      the app: package `synth` (bus, hooks, MCP, console, voice, ears, call, up), tests, README
+                          own venv: app/ears/ (Whisper, CUDA 12)
 .claude/settings.json     Claude Code http hooks → bus      .mcp.json   `synth` MCP server (project scope)
 ```

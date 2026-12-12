@@ -98,11 +98,13 @@ Claude directly. That keeps the PC avatar and any future display interchangeable
   for chrome and emissives); alternative three.js in a borderless webview (O7). Window: borderless, always-on-top
   toggle, drag to move, Esc stops everything via `shutdown`, same as the earlier windows.
 
-*(retired by D28, both still in `app/` until the robot works in a live call: the **LivePortrait face** `synth face`,
-phase 5, D27 — own venv, TensorRT, 35 ms a frame, moods as keypoint deltas with the happy variant as the source while
-idle, neutral idle loop cached at 2 ms; and the **sprite window** `synth window`, phase 2, D23 — pygame-ce, Gemini face
-set composited per state, mouth cross-faded from the D19 envelope. Everything learned about the mouth lives on in
-the voice process: vowel-band envelope at the DAC time, shape from the spectral centroid, 40/60 ms smoothing.)*
+*(retired by D28 and removed from the repo 2026-12-12, D31 — git history before that commit: the **LivePortrait
+face** `synth face`, phase 5, D27 — own venv, TensorRT, 35 ms a frame, moods as keypoint deltas with the happy variant
+as the source while idle, neutral idle loop cached at 2 ms; and the **sprite window** `synth window`, phase 2, D23 —
+pygame-ce, Gemini face set composited per state, mouth cross-faded from the D19 envelope. Everything learned about
+the mouth lives on in the voice process: vowel-band envelope at the DAC time, shape from the spectral centroid,
+40/60 ms smoothing. Until the robot renderer exists there is no avatar window; `synth up` runs voice, call, ears
+and the transcript.)*
 
 ### 3.4 States and their look
 
@@ -179,8 +181,8 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
   `tools/diagrams/swim_current.py` (`synth_face`).
 - **Gestures:** short clips, keyframed in the renderer's editor or by script, named per state (3.4) and per gesture.
 
-*(retired by D28: `assets/source/gemini/` and the sprite build pipeline in `synth assets`; the LivePortrait weights
-and TensorRT engine in `spike/`. Kept until the robot replaces them in a live call.)*
+*(removed 2026-12-12, D31: `assets/source/gemini/`, `assets/previews/`, `tools/asset_test/`, `synth assets`, the
+LivePortrait spike folders 01 / 01b / 05 / 06 / 07 and `synth face`. Git history before that commit.)*
 
 ## 6. Phases (after the spike)
 
@@ -188,7 +190,7 @@ and TensorRT engine in `spike/`. Kept until the robot replaces them in a live ca
 2. ~~**Sprite avatar window** on the PC (fallback renderer) — proves states end to end.~~ Built 2026-12-09.
 3. ~~**Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.~~ Built 2026-12-09.
 4. ~~**Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.~~ Built 2026-12-09.
-5. ~~**LivePortrait renderer** with motion clips + audio-driven mouth.~~ Built 2026-12-12 (D27); retired by D28.
+5. ~~**LivePortrait renderer** with motion clips + audio-driven mouth.~~ Built 2026-12-12 (D27); removed the same day (D28/D31).
 6. ~~**Board:** firmware, then the USB bridge.~~ Dropped 2026-12-12 (D26).
 7. Polish: barge-in, always-listening, quiet hours, model switching, settings — after the robot.
 8. **Robot Synth** (D28–D30, brief 05; plan to be agreed with Brett, O6–O9):
@@ -196,7 +198,7 @@ and TensorRT engine in `spike/`. Kept until the robot replaces them in a live ca
    - R2 **renderer**: window, bus client, body in the engine, status lights, the screen face with the mouth bars,
      captions, `synth up` starts it (`synth robot`); measured fps, GPU time, VRAM, STT/TTS beside it.
    - R3 **life**: gesture clips + procedural idle / look-at / speech layers, moods on the brows; Brett's live call.
-   - R4 **voice**: genderless voice A/B (O8). Then retire `synth face` / `synth window` and the Gemini assets.
+   - R4 **voice**: genderless voice A/B (O8).
 
 ## 7. Risks
 

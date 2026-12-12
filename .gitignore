@@ -5,20 +5,15 @@ spike/**/models/
 spike/**/*.mp4
 build/
 
-# third-party clones used by the spike
-spike/01_liveportrait/LivePortrait/
-spike/01_liveportrait/*.png
-spike/01_liveportrait/*.log
-spike/01_liveportrait/out_smoke/
-spike/01b_fasterlp/FasterLivePortrait/
-spike/01b_fasterlp/checkpoints/
-spike/**/*.trt
+# spike leftovers (the LivePortrait / mouth-sync / all-together tests were removed with the Gemini avatar, D31)
+spike/01_liveportrait/
+spike/01b_fasterlp/
+spike/05_mouthsync/
+spike/06_together/
+spike/07_expressions/
 spike/02_whisper/recordings/*.wav
-spike/01b_fasterlp/clips/*.png
 spike/03_kokoro/samples/
-spike/05_mouthsync/audio/*.wav
-spike/06_together/results/*.wav
 spike/**/*.log
-assets/build/
 app/models/
+app/face/
 test recordings/
