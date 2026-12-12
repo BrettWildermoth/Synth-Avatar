@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import IO, Callable
 
 CFG = Path.home() / ".synth" / "up.json"
-SERVICES = ("robot", "voice", "call", "ears", "transcript")
+SERVICES = ("robot", "voice", "call", "ears", "beat", "transcript")
 WIDTH = max(len(s) for s in SERVICES if s != "transcript")
 GRACE = 5.0                                      # s to wait for a clean exit after `shutdown`
 QUIT_ON: tuple[str, ...] = ("robot",)            # a clean exit (Esc in the window) of these stops everything
@@ -59,6 +59,7 @@ def commands(skip: tuple[str, ...] | list[str] = (), ears: str | Path | None = N
         "voice": me + ["voice"],
         "call": me + ["call"],
         "ears": [str(ears or ears_exe()), "ears"],
+        "beat": me + ["beat"],
         "transcript": me + ["console", "--transcript"],
     }
     return {k: v for k, v in all_.items() if k not in skip}

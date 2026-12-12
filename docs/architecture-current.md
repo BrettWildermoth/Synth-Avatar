@@ -40,7 +40,10 @@ beat, happy bounce with a real crouch and hop, wave, shrug, point) + procedural 
 puzzled tilt) + clamps. Triggers: state edges, speech start, mouth level peaks, the happy mood, a hello wave when the
 bus appears or a Claude Code session starts, and the new `gesture` bus event. **Dance (D35):** a looping 16-beat clip
 (robot snaps, shimmy, boogie-round turn) run at the live BPM from a downbeat, knee-dip groove and beat-pumped lights,
-started by the `dance` event (`synth dance`, MCP `dance`), re-timed by `beat` events for a later music listener (O11).
+started by the `dance` event (`synth dance`, MCP `dance`), re-timed by `beat` events from the music listener.
+**Music listener (D36):** `synth beat` hears the PC's output (WASAPI loopback), tracks tempo and beat phase, publishes
+`beat` {bpm, t0} once a second while locked and keeps a `dance` alive, so Synth dances to whatever is playing (lock in
+about 5 s, 136–138 BPM on Brett's sample).
 Restless feet: small steps in place every 7–15 s. No part passes through another
 (checked from the side with `--yaw`). `synth robot --demo` walks every state, mood and clip for review. 0.13 ms
 script time per frame. 37 tests.
@@ -77,7 +80,7 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 | Layer | Sources | Core | Bus | Displays | Avatar | Voice |
 |---|---|---|---|---|---|---|
 | App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
-| App · phase 4 · call (`synth call`, ears venv) | Ears (PTT + Whisper): hold Right Ctrl, 16 kHz mic, small.en int8, 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen | Transcript: console --transcript, You / Synth / on screen | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | | |
+| App · phase 4 · call (`synth call`, ears venv) | Ears (PTT + Whisper): hold Right Ctrl, 16 kHz mic, small.en int8, 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen | Transcript: console --transcript, You / Synth / on screen | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
 | Robot · R1 mesh + R2 renderer + R3 life | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 54 parts, 50k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Godot project app/robot: bus.gd · look.gd · face.gd · main.gd | Screen face SubViewport + lights + antenna | gestures.gd: clip tables + procedural layers, `gesture` + `dance` events, demo mode |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
 
@@ -105,7 +108,8 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
   `camera`). Known gaps: no panel lines or screws on the mesh, plain torso, the chase on the rings is a brightness
   sweep (one material), the MCP `speak` tool cannot ask for a gesture yet (send `gesture` separately).
 - **Locations (O10):** scene presets after R3 — beach, moon, city, office, factory, disco.
-- **Music (O11):** `synth beat` — system-audio loopback → tempo + downbeat → `beat` events; the dance already follows them.
+- **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
+  8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.
 - Voice: Brett picked `am_fenrir` +5 (O8 closed); in the voice process, to be heard in a call.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.

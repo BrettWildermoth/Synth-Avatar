@@ -16,6 +16,7 @@ synth = "synth.cli:main"
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
 voice = ["kokoro-onnx>=0.6.1", "onnxruntime-gpu[cuda,cudnn]>=1.32", "sounddevice>=0.5"]
 call = ["claude-agent-sdk>=0.2.190"]
+beat = ["pyaudiowpatch>=0.2.12"]              # synth beat: WASAPI loopback (O11 / D36)
 
 [build-system]
 requires = ["hatchling"]

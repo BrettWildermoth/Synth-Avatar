@@ -7,7 +7,7 @@ from synth.up import commands, prefix, run
 
 def test_commands_cover_call_mode_and_skip():
     cmds = commands(exe="py")
-    assert list(cmds) == ["robot", "voice", "call", "ears", "transcript"]
+    assert list(cmds) == ["robot", "voice", "call", "ears", "beat", "transcript"]
     assert cmds["robot"] == ["py", "-m", "synth.cli", "robot"]
     assert cmds["voice"] == ["py", "-m", "synth.cli", "voice"]
     assert cmds["transcript"] == ["py", "-m", "synth.cli", "console", "--transcript"]

@@ -21,9 +21,15 @@ def main(argv: list[str] | None = None) -> None:
     u.add_argument("--windows", action="store_true", help="each service in its own console window")
     u.add_argument("--no-window", action="store_true", help="without the avatar window")
     u.add_argument("--no-transcript", action="store_true", help="without the transcript console")
+    u.add_argument("--no-beat", action="store_true", help="without the music listener")
     e = sub.add_parser("ears", help="push-to-talk + Whisper (phase 4); run from app/ears/.venv")
     e.add_argument("--wav", metavar="FILE", help="transcribe a 16 kHz wav and publish it as `heard` (no mic)")
     e.add_argument("--test", action="store_true", help="print transcripts locally, do not use the bus")
+    b = sub.add_parser("beat", help="music listener: WASAPI loopback -> tempo -> `beat` events; Synth dances to it (O11)")
+    b.add_argument("--file", metavar="WAV", help="track a wav file offline and print what it hears")
+    b.add_argument("--device", help="loopback device name substring (default: the default output)")
+    b.add_argument("--no-auto", dest="auto", action="store_false", default=None, help="publish beats only, no dance")
+    b.add_argument("--seconds", type=float, help="stop after this long (tests)")
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
     ro = sub.add_parser("robot", help="the avatar window: Synth the robot in Godot (R2)")
@@ -69,7 +75,7 @@ def main(argv: list[str] | None = None) -> None:
             pass
     elif a.cmd == "up":
         from .up import main as up_main
-        skip = tuple(s for s, off in (("robot", a.no_window), ("transcript", a.no_transcript)) if off)
+        skip = tuple(s for s, off in (("robot", a.no_window), ("transcript", a.no_transcript), ("beat", a.no_beat)) if off)
         up_main(windows=a.windows, skip=skip)
     elif a.cmd == "ears":
         from .ears import run as ears_run
@@ -100,6 +106,12 @@ def main(argv: list[str] | None = None) -> None:
         if a.emotion:
             ev["emotion"] = a.emotion
         print(post("/event", ev))
+    elif a.cmd == "beat":
+        from .beat import run as beat_run
+        try:
+            beat_run(file=a.file, device=a.device, auto=a.auto, seconds=a.seconds)
+        except KeyboardInterrupt:
+            pass
     elif a.cmd == "dance":
         from .bus import ensure_running, post
         from .events import make

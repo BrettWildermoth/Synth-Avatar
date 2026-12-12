@@ -93,6 +93,7 @@ arrow((cols["F"] - BW / 2, lane_y[0]), (cols["E"] + BW / 2, lane_y[0]), "mouth",
 box("A", 1, "Ears (PTT + Whisper)", "hold Right Ctrl · 16 kHz mic\nsmall.en int8 · 0.12–0.16 s · own venv", dot=True)
 box("B", 1, "Call core (Agent SDK)", "Haiku · low · warm-up 3.8 s · tools off\nsentence → say · [mood] tag · --- screen")
 box("C", 1, "Transcript", "console --transcript\nYou · Synth · on screen")
+box("E", 1, "Music listener (beat)", "WASAPI loopback → onsets → tempo\nlock ≈ 5 s · beat + dance events")
 box("D", 1, "Interrupt · synth up", "every press → stream abort ≈ 25 ms\none terminal · Esc → clean shutdown")
 arrow((cols["A"] + BW / 2, lane_y[1]), (cols["B"] - BW / 2, lane_y[1]), "heard", ly=1.0)
 arrow((cols["B"] + BW / 2, lane_y[1]), (cols["C"] - BW / 2, lane_y[1]), "transcript", ly=1.0)
@@ -165,7 +166,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1–R3 + dance built (D35)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1–R3 + dance + music (D36)", fontsize=14, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Push-to-talk → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
@@ -203,7 +204,7 @@ ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  37 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  42 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")

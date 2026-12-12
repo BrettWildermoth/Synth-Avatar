@@ -40,8 +40,8 @@ robot; brief, sheet, robot views and the diagram committed. Plan approved with D
 R1 built and approved (`tools/robot/build_synth.py` → `assets/robot/synth.glb`; chunky arms, thumbs forward,
 antenna). **R2 built (D33): `synth robot` = Godot 4.8 project `app/robot/`, started by `synth up`. R3 built (D34):
 gesture clips as tables in `gestures.gd` + procedural life, `gesture` event, `synth robot --demo`. Dance built (D35):
-`synth dance --seconds 30 --bpm 136` / MCP `dance`, a looping clip at the live BPM; `beat` events will re-time it when the
-music listener (O11, later) exists.** Face settled with
+`synth dance --seconds 30 --bpm 136` / MCP `dance`, a looping clip at the live BPM. Music listener built (D36): `synth beat`
+(WASAPI loopback → tempo → `beat` + `dance` events, lock ≈ 5 s; part of `synth up`, `--no-beat`; `uv sync --group beat`).** Face settled with
 Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
 (`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
@@ -73,7 +73,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
 
 ## Pick up here (2026-12-12, after D31)
 
-- Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + robot window + voice + call + ears + transcript; Esc in
+- Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + robot window + voice + call + ears + beat + transcript; Esc in
   the window or the terminal, q or Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
   `--no-window`, `--no-transcript`), or separate terminals: `synth robot`, `synth voice`, `synth call`
   (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`.
@@ -85,14 +85,14 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   helmet distance field) and `pose_check.py check '<json>'` (Godot world boxes, overlap report) — hand-derived Euler poses failed every time.
   Hold **Right Ctrl**, talk, release.
   Press again while Synth speaks to cut it off. `synth say "Hello Brett" --emotion happy` works for the voice alone.
-- Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
+- Deps: `cd app && uv sync --group voice --group call --group beat` (stop any running `synth` first, the launcher is replaced), then
   `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Robot mesh: `cd tools/robot && uv
   sync` (bpy 4.2, ~300 MB) then `.venv\Scripts\python build_synth.py` (10 s + 8 s of Cycles stills; `--no-render`).
   Diagram: `python tools/diagrams/swim_current.py` needs matplotlib + Pillow (the `tools/robot/.venv` has Pillow and
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
-  effort, warmup), `~/.synth/up.json` (ears exe, skip), `~/.synth/robot.json` (window pos/top/border, `godot` exe,
+  effort, warmup), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence), `~/.synth/robot.json` (window pos/top/border, `godot` exe,
   `camera` {distance, aim, height, fov}, `scene`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
