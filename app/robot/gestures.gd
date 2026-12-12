@@ -82,13 +82,16 @@ static func clips() -> Dictionary:
 			"shoulder_L/rot": [[0, 0, 0, 0], [0.2, 5, 0, 8], [0.45, -10, 0, -30], [0.8, 0, 0, 0]],
 			"shoulder_R/rot": [[0, 0, 0, 0], [0.2, 5, 0, -8], [0.45, -10, 0, 30], [0.8, 0, 0, 0]],
 			"neck_ball/rot": [[0, 0, 0, 0], [0.2, 6, 0, 0], [0.45, -6, 0, 0], [0.8, 0, 0, 0]]}},
-		# right arm out and up, forearm wags three times, head rolls towards it. Pitch is +20 here: with the arm raised
-		# by the Z roll, a -X pitch tips the forearm BEHIND the head (Brett saw it), + brings it forward
+		# right arm out and up, a little forward; the forearm wags OUTWARD of vertical only (25-45 deg out: swinging
+		# inward puts the hand into the helmet, and a vertical forearm clips the ear pod; Brett's recording), the
+		# wrist flaps against it (a + wrist roll bends the hand INWARD once the arm is up: out = -), the head rolls towards the hand. The elbow's rest roll is -20, so a keyed Z of 75 is a
+		# 55 deg bend: forearm 30 deg out of vertical with the upper arm rolled 85
 		"wave": {"len": 1.7, "tracks": {
-			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, 8, 0, 85], [1.3, 8, 0, 85], [1.7, 0, 0, 0]],
-			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 95], [0.5, 0, 0, 120], [0.67, 0, 0, 70], [0.83, 0, 0, 120],
-								 [1.0, 0, 0, 70], [1.17, 0, 0, 120], [1.3, 0, 0, 95], [1.7, 0, 0, 0]],
-			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 15], [1.3, 0, 0, 15], [1.7, 0, 0, 0]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, 20, 0, 85], [1.3, 20, 0, 85], [1.7, 0, 0, 0]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 65], [0.5, 0, 0, 72], [0.67, 0, 0, 50], [0.83, 0, 0, 72],
+								 [1.0, 0, 0, 50], [1.17, 0, 0, 72], [1.3, 0, 0, 62], [1.7, 0, 0, 0]],
+			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 0], [0.5, 0, 0, -12], [0.67, 0, 0, 12], [0.83, 0, 0, -12],
+								 [1.0, 0, 0, 12], [1.17, 0, 0, -12], [1.3, 0, 0, 0], [1.7, 0, 0, 0]],
 			"neck_ball/rot": [[0, 0, 0, 0], [0.4, -2, 8, -6], [1.3, -2, 8, -6], [1.7, 0, 0, 0]],
 			"torso/rot": [[0, 0, 0, 0], [0.4, 0, 0, -3], [1.3, 0, 0, -3], [1.7, 0, 0, 0]]}},
 		# both arms out a little, forearms up, torso lifts, head tilts
