@@ -43,6 +43,8 @@ def arm(shoulder=(0,0,0), elbow=(0,0,0), wrist=(0,0,0), torso=(0,-6,0), neck=Non
     thumb = hand.child((6, -44, 38), (35, 0, 0))
     out = dict(shoulder=sh.p, elbow=el.p, wrist=wr.p, hand=hand, fa=fa, ua=ua,
                tip=fingers[1].pt((0, -54, 0)), tips=[f.pt((0, -54, 0)) for f in fingers],
+               caps=[f.pt((0, -43.5, 0)) for f in fingers] + [thumb.pt((0, -32.5, 0))],   # capsule end-sphere centres
+               hand_corners=[hand.pt((x, y, z)) for x in (-22, 22) for y in (-73, -7) for z in (-36, 36)],
                hand_box=hand.box((-22, -73, -36), (22, -7, 36)),
                fa_box=fa.box((-52.5, -121, -52.5), (52.5, 12, 52.5)),
                finger_boxes=[f.box((-10.5, -54, -10.5), (10.5, 0, 10.5)) for f in fingers],
@@ -93,15 +95,44 @@ def score(boxes):
                 hand=tuple(map(round, boxes["hand_R"][0])) + tuple(map(round, boxes["hand_R"][1])))
 
 
-def solve(target, up=(-0.15, 0.97, 0.1)):
+HELMET_C, HELMET_HALF, HELMET_R = np.array([0, 204, 0]), np.array([198.5, 197.5, 200.5]), 95.0   # neck_ball frame, mm
+
+def helmet(torso=(0, -6, 0), neck=(0, 0, -6)):
+    """Frame of the helmet (neck_ball with the clip's torso yaw and head roll)."""
+    return F().child((0, 304, 0), (0, 0, 0)).child((0, 45, 0), torso).child((0, 249, 0), neck)
+
+def helmet_sdf(p, hf):
+    """Signed distance (mm) from world point p to the helmet surface, negative inside."""
+    q = np.abs(hf.M.T @ (np.asarray(p, float) - hf.p) - HELMET_C) - (HELMET_HALF - HELMET_R)
+    return np.linalg.norm(np.maximum(q, 0)) + min(q.max(), 0) - HELMET_R
+
+def corner_target(n, hf, r=10.5):
+    """World point for a finger cap centre pressed on the bottom-front-right corner sphere along unit normal n."""
+    c = HELMET_C + (HELMET_HALF - HELMET_R) * np.array([1, -1, 1])
+    return hf.pt(c + (HELMET_R + r) * np.asarray(n, float)), hf.M @ -np.asarray(n, float)
+
+def contact_report(q, hf):
+    a = arm(shoulder=q[:3], elbow=(q[3], q[4], 0), wrist=(q[5], 0, q[6]))
+    print("finger / thumb cap sdf (10.5 = touching):", [round(helmet_sdf(c, hf) , 1) for c in a["caps"]])
+    print("hand box corners min sdf:", round(min(helmet_sdf(c, hf) for c in a["hand_corners"]), 1))
+
+
+def solve(target, up=(-0.15, 0.97, 0.1), point="tip", hf=None, palm=None):
     """Angles (shoulder xyz, elbow xy, wrist xz) that put the middle fingertip at target with the fingers along `up`."""
     TARGET = np.asarray(target, float); UP = np.asarray(up, float); UP /= np.linalg.norm(UP)
     rng = np.random.default_rng(1)
     def cost(q):
         sx, sy, sz, ex, ey, wx, wz = q
         a = arm(shoulder=(sx, sy, sz), elbow=(ex, ey, 0), wrist=(wx, 0, wz))
-        c = np.sum((a["tip"] - TARGET) ** 2)
-        c += 4000 * (1 - a["up"] @ UP)                       # fingers pointing up
+        if point == "hand":                                  # palm resting on the helmet: contact, never inside
+            c = 0.3 * np.sum((a["hand"].pt((0, -40, 0)) - TARGET) ** 2)
+            m = min(helmet_sdf(k, hf) for k in a["hand_corners"] + a["caps"])
+            c += 60 * max(0, -m) ** 2 + 6 * (m - 1) ** 2
+        else:
+            c = np.sum(((a["tip"] if point == "tip" else a["caps"][1]) - TARGET) ** 2)
+        c += 40000 * (1 - a["up"] @ UP)                      # fingers pointing up
+        if palm is not None:                                 # keep the palm facing this way (hand local +X)
+            c += 40000 * (1 - (a["hand"].M @ np.array([1.0, 0, 0])) @ palm)
         c += 2.0 * max(0, a["elbow"][1] - 480) ** 2          # elbow stays low
         c += 2.0 * max(0, 127 - a["elbow"][0]) ** 2          # elbow outside the torso side
         lo, hi = a["hand_box"]; 
@@ -128,7 +159,6 @@ def solve(target, up=(-0.15, 0.97, 0.1)):
                     c, q, improved = c2, q2, True
         if not improved:
             step /= 2
-    np.set_printoptions(precision=0, suppress=True)
     a = arm(shoulder=q[:3], elbow=(q[3], q[4], 0), wrist=(q[5], 0, q[6]))
     print("cost %.1f" % c, "q", np.round(q, 1))
     print("elbow", a["elbow"], "wrist", a["wrist"], "tip", a["tip"], "up", np.round(a["up"], 2))
@@ -138,7 +168,18 @@ def solve(target, up=(-0.15, 0.97, 0.1)):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "solve":
+    if sys.argv[1] == "corner":                      # fingers pressed on the helmet corner along this normal
+        n = np.array([float(v) for v in sys.argv[2:5]]); n /= np.linalg.norm(n)
+        hf = helmet()
+        tgt, d = corner_target(n, hf)
+        print("cap target", np.round(tgt), "fingers along", np.round(d, 2))
+        q = solve(tgt, d, point="cap")
+        contact_report(q, hf)
+    elif sys.argv[1] == "side":                      # hand centre near X Y Z, fingers up, palm against the helmet
+        hf = helmet()
+        q = solve([float(v) for v in sys.argv[2:5]], (0, 1, 0), point="hand", hf=hf)
+        contact_report(q, hf)
+    elif sys.argv[1] == "solve":
         solve([float(v) for v in sys.argv[2:5]])
     elif sys.argv[1] == "check":
         base = {"neck_ball": (0, 0, -6), "torso": (0, -6, 0), "shoulder_L": (6, 0, -4)}

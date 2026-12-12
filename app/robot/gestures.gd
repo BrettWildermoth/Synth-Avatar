@@ -34,15 +34,15 @@ static func clips() -> Dictionary:
 			"neck_ball/rot": [[0, 0, 0, 0], [0.4, 2, 0, 0]],
 			"shoulder_L/rot": [[0, 0, 0, 0], [0.4, -4, 0, 0]],
 			"shoulder_R/rot": [[0, 0, 0, 0], [0.4, -4, 0, 0]]}},
-		# hand to chin (Brett: resting on the helmet, bottom right corner of the front, head tilted towards it, never
-		# disappearing into it). Solved numerically (scratch fk.py, checked with --aabb): elbow out beside the torso at
-		# (198, 440, 22) mm, forearm forward and level, hand folded up at the wrist so the fingertips stand 2 mm under the
-		# helmet's bottom edge at (178, 579, 150) with the 6 deg head roll; the hand stays outside the torso, belt and
-		# helmet through the whole 0.6 s blend (checked at 25 / 50 / 75 %).
+		# hand on the helmet (Brett: the raised hand from his recording, moved out sideways until it rests on the head,
+		# never inside it): forearm up, fingers up, palm towards the head, the hand pressed on the lower front-right
+		# corner of the helmet. Solved with tools/robot/pose_check.py (`side` mode: hand centre target, palm against the
+		# helmet's rounded-box distance field, contact 0 mm) and checked along the blend: the hand stays > 80 mm clear
+		# until the last 25 %. Head rolled 6 deg towards the hand.
 		"thinking": {"len": 0.6, "hold": true, "tracks": {
-			"shoulder_R/rot": [[0, 0, 0, 0], [0.6, 13, -23, 9]],
-			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.6, -96, 45, 0]],
-			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.6, -68, 0, 33]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.6, -63, 8, -10]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.6, -87, 30, 0]],
+			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.6, -20, 0, 5]],
 			"shoulder_L/rot": [[0, 0, 0, 0], [0.6, 6, 0, -4]],
 			"torso/rot": [[0, 0, 0, 0], [0.6, 0, -6, 0]],
 			"neck_ball/rot": [[0, 0, 0, 0], [0.6, 0, 0, -6]]}},
