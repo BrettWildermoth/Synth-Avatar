@@ -82,15 +82,16 @@ static func clips() -> Dictionary:
 			"shoulder_L/rot": [[0, 0, 0, 0], [0.2, 5, 0, 8], [0.45, -10, 0, -30], [0.8, 0, 0, 0]],
 			"shoulder_R/rot": [[0, 0, 0, 0], [0.2, 5, 0, -8], [0.45, -10, 0, 30], [0.8, 0, 0, 0]],
 			"neck_ball/rot": [[0, 0, 0, 0], [0.2, 6, 0, 0], [0.45, -6, 0, 0], [0.8, 0, 0, 0]]}},
-		# wave (re-keyed twice from Brett's recordings): upper arm rolled just past horizontal and the whole arm tipped
-		# 30 deg forward so the hand is IN FRONT of the ear pod, not beside it; the forearm wags outward of vertical
-		# only (an inward swing puts the hand into the helmet); the hand is spun 90 deg on the forearm so the PALM
-		# faces the camera with the thumb on the inside, and flaps outward with the wag. The elbow's rest roll is -20,
-		# so a keyed Z of 66 is a 46 deg bend. The head rolls towards the hand.
+		# wave (re-keyed from Brett's recordings): upper arm out and 30 deg above horizontal, the whole arm tipped
+		# 30 deg forward so the hand stays in front of and outside the ear pod; the forearm folds from straight (hand
+		# 60 deg out of vertical) to a 40 deg bend (hand 20 deg out, beside the head, never across the face), a wide
+		# arc rather than a queen wave; the hand is spun 90 deg on the forearm so the PALM faces the camera with the
+		# thumb inside, and flaps outward with the wag. Keyed elbow bends are the actual bends (the node's -20 rest
+		# roll is cancelled by the forearm mesh tilt). The head rolls towards the hand.
 		"wave": {"len": 1.7, "tracks": {
-			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, 30, 0, 100], [1.3, 30, 0, 100], [1.7, 0, 0, 0]],
-			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 58], [0.5, 0, 0, 66], [0.67, 0, 0, 50], [0.83, 0, 0, 66],
-								 [1.0, 0, 0, 50], [1.17, 0, 0, 66], [1.3, 0, 0, 58], [1.7, 0, 0, 0]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, 30, 0, 120], [1.3, 30, 0, 120], [1.7, 0, 0, 0]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 20], [0.5, 0, 0, 40], [0.67, 0, 0, 0], [0.83, 0, 0, 40],
+								 [1.0, 0, 0, 0], [1.17, 0, 0, 40], [1.3, 0, 0, 20], [1.7, 0, 0, 0]],
 			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 90, 0], [0.5, 0, 90, -12], [0.67, 0, 90, 12], [0.83, 0, 90, -12],
 								 [1.0, 0, 90, 12], [1.17, 0, 90, -12], [1.3, 0, 90, 0], [1.7, 0, 0, 0]],
 			"neck_ball/rot": [[0, 0, 0, 0], [0.4, -2, 8, -6], [1.3, -2, 8, -6], [1.7, 0, 0, 0]],
