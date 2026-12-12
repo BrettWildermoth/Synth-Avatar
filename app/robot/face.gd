@@ -7,12 +7,12 @@ extends Control
 const PX := 2.0                                  # px per mm
 const CX := 165.0                                # screen centre x, mm
 const EYE_Y := 98.0                              # eye centre from the top, mm (upper third)
-const EYE_DX := 70.0
+const EYE_DX := 58.0
 const EYE_W := 40.0
 const EYE_H := 60.0
 const MOUTH_Y := 212.0                           # lower quarter
 const BARS := 9
-const SPAN := 150.0
+const SPAN := 135.0
 const GLOW := Color(90 / 255.0, 225 / 255.0, 1.0)
 const DIM := Color(90 / 255.0, 225 / 255.0, 1.0, 0.28)
 const BLINK_S := 0.16
