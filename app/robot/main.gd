@@ -6,7 +6,8 @@
 ## User args (after `--`): --glb=PATH  --bus=ws://host:port  --screenshot=PATH (write a PNG after 2 s and quit)
 ## --bench=N (print timings for N frames and quit)  --demo (cycle every state, mood and gesture, 3 s each, no bus)
 ## --state=S --emotion=E --gesture=G --at=SECONDS (fixed pose for a screenshot: the gesture is `at` s in at 2 s)
-## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms).
+## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms)
+## --aabb (print world boxes of every part with the screenshot)  --pose=joint:x,y,z;... (degrees added, for sweeps).
 ## Life (R3): gestures.gd clips layered on the joint nodes + procedural breath, weight shift, look-at, beats, moods.
 extends Node3D
 
@@ -59,6 +60,7 @@ var stats_ms := 0.0
 var screenshot_path := ""
 var bench_n := 0
 var args := {}
+var pose_override := {}                           # --pose=joint:x,y,z;joint:x,y,z (degrees, added to the pose)
 
 
 func _ready() -> void:
@@ -69,6 +71,10 @@ func _ready() -> void:
 	screenshot_path = args.get("screenshot", "")
 	bench_n = int(args.get("bench", "0"))
 	demo = args.has("demo")
+	for item in String(args.get("pose", "")).split(";", false):
+		var jv: PackedStringArray = item.split(":", true, 1)
+		var v: PackedStringArray = jv[1].split(",")
+		pose_override[jv[0]] = Vector3(float(v[0]), float(v[1]), float(v[2]))
 	_window()
 	_scene(cfg.get("scene", "studio"))
 	_body(args.get("glb", cfg.get("glb", "")))
@@ -231,8 +237,33 @@ func _body(glb: String) -> void:
 			joints[j] = n
 			joint_base[j] = [n.rotation, n.position]
 			if args.has("joints"):
-				print("robot: joint %s rot %s pos %s" % [j, n.rotation_degrees, n.position])
+				var par := n.get_parent() as Node3D
+				print("robot: joint %s rot %s pos %s  parent %s rot %s" % [j, n.rotation_degrees, n.position, par.name, par.rotation_degrees])
 	print("robot: body %s, %d parts, %d joints" % [glb.get_file(), parts.size(), joints.size()])
+
+
+## --aabb: world-space bounding box of every part (mm) and every joint origin, for pose checks.
+func _print_aabbs() -> void:
+	for j in joints:
+		var n: Node3D = joints[j]
+		print("robot: joint %s world %s" % [j, n.global_position * 1000.0])
+	if joints.has("shoulder_R"):
+		_print_tree(joints["shoulder_R"], "")
+	for name in parts:
+		var m: MeshInstance3D = parts[name]
+		var a: AABB = m.global_transform * m.get_aabb()
+		print("robot: aabb %s min %s max %s" % [name, a.position * 1000.0, a.end * 1000.0])
+
+
+func _print_tree(n: Node3D, indent: String) -> void:
+	var extra := ""
+	if n is MeshInstance3D:
+		var a: AABB = (n as MeshInstance3D).get_aabb()
+		extra = " mesh %s..%s" % [a.position * 1000.0, a.end * 1000.0]
+	print("robot: tree %s%s pos %s rot %s%s" % [indent, n.name, n.position * 1000.0, n.rotation_degrees, extra])
+	for c in n.get_children():
+		if c is Node3D:
+			_print_tree(c, indent + "  ")
 
 
 func _collect(n: Node) -> void:
@@ -347,6 +378,8 @@ func _process(_delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png(screenshot_path)
 		face_vp.get_texture().get_image().save_png(screenshot_path.get_basename() + "_face.png")
 		print("robot: screenshot ", screenshot_path)
+		if args.has("aabb"):
+			_print_aabbs()
 		screenshot_path = ""
 		if bench_n == 0:
 			_quit()
@@ -403,6 +436,8 @@ func _motion(snap: Dictionary, now: float) -> void:
 		clip = "concerned"
 	gestures.set_state_clip(clip, now)
 	var pose: Dictionary = gestures.pose(now)
+	for j in pose_override:                                                                              # --pose sweep
+		_add(pose, j, pose_override[j], Vector3.ZERO)
 	# -- procedural layers (degrees, mm) -------------------------------------------------------------------------
 	_add(pose, "torso", Vector3.ZERO, Vector3(0, 4.0 * sin(t * TAU / 4.5), 0))                      # breath
 	_add(pose, "pelvis", Vector3(0, 0, -0.18 * _pelvis_x), Vector3(_pelvis_x, 0, 0))                  # weight shift
