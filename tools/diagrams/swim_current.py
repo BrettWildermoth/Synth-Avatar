@@ -79,7 +79,7 @@ h = BH / 2
 # App lane (0): phases 1–3
 box("A", 0, "Claude Code hooks", "http hooks → POST /hook\nno process per hook (D22)", dot=True)
 box("B", 0, "MCP server", "speak · set_state · caption · mute\ndance · set_scene · set_model · status", dot=True)
-box("C", 0, "Event bus", "own process (D21) · ws 8765\nhttp 8766 · snapshot · TTL revert")
+box("C", 0, "Event bus", "own process (D21) · ws 8765 · http 8766\nsnapshot · TTL revert · quiet hours · nap")
 box("D", 0, "Console display", "one line per event\n+ status-light colour hint")
 box("E", 0, "Robot window", "synth robot · Godot 4.8 · 60 fps\n0.1 ms script · Esc stops all", dot=True)
 box("F", 0, "Voice (Kokoro)", "am_fenrir +5 · say → chunks → audio\n30 Hz mouth · speech start/end", dot=True)
@@ -166,7 +166,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 built  ·  robot R1–R3 · dance · music · locations (D40)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 built  ·  robot R1–R3 · dance · music · locations (D41)", fontsize=14, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Always listening (VAD) → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
@@ -185,10 +185,9 @@ ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · VAD 0.08 ms/frame · interrup
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(next: Brett lives with always-listening (D38), the escalation (D39) and the transcript window (D40); quiet hours if wanted)",
+ax.text(17.5, 10.9, "(next: Brett lives with phase 7 — always-listening, escalation, the transcript window, quiet hours; then whatever he picks)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Gemini backplates (optional)", "a picture behind the code props of a location"),
-        ("Quiet hours", "phase 7 · mute by the clock; synth send mute true by hand until then")]
+todo = [("Gemini backplates (optional)", "a picture behind the code props of a location")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):
     cx = gx0 + gw * (i + 0.5)
@@ -204,7 +203,7 @@ ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  53 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  60 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")

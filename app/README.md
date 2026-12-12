@@ -36,13 +36,15 @@ ears\.venv\Scripts\synth ears --wav ..\spike\02_whisper\recordings\u01.wav   # a
 .venv\Scripts\synth up                     # call mode in one terminal: bus + robot + voice + call + ears + transcript
 .venv\Scripts\synth up --windows           # ... each service in its own console; --no-window, --no-transcript
 .venv\Scripts\synth send listen off        # close the ears (on = open again); the robot dims its ear rings
+.venv\Scripts\synth send quiet off         # quiet hours off for the session (on = back on); ~/.synth/quiet.json has the window
+.venv\Scripts\synth bus --restart          # replace the running bus (after a bus/quiet code change); every service reconnects in ~2 s
 .venv\Scripts\synth send shutdown          # every service closes itself (what Esc / q / Ctrl-C in `synth up` sends)
 .venv\Scripts\python -m pytest -q         # tests, no GPU
 ```
 
 | Piece | Where | Notes |
 |---|---|---|
-| Event bus | `synth/bus.py`, `synth bus` | ws://127.0.0.1:8765 for displays and the core; http://127.0.0.1:8766 `/hook`, `/event`, `/status`. Own detached process; `ensure_running()` spawns it. `SYNTH_BUS_PORT` overrides (http = port + 1) |
+| Event bus | `synth/bus.py`, `synth bus` | ws://127.0.0.1:8765 for displays and the core; http://127.0.0.1:8766 `/hook`, `/event`, `/status`. Own detached process; `ensure_running()` spawns it. `SYNTH_BUS_PORT` overrides (http = port + 1). **Quiet hours + nap (D41, `synth/quiet.py`):** 22:00–07:00 by default (`~/.synth/quiet.json`: enabled, from, to, idle_minutes) → mute, ears closed, sleeping; a tap of Right Ctrl or a word wakes her for the night; `synth send quiet off` / `on`; 20 idle minutes → sleeping (nothing muted), any activity wakes her; `synth status` shows `asleep` |
 | Schema | `synth/events.py` | v0 events, validation, `Snapshot` (state, emotion + TTL, mute, speaking, caption) sent to every new client |
 | Hooks | `synth/hooks.py`, `.claude/settings.json` | Claude Code posts hook JSON to `/hook` (`type: http`, no process per hook); mapping to state / notify / summary / session events |
 | MCP server | `synth/mcp_server.py`, `.mcp.json` | stdio; tools `speak`, `set_state`, `show_caption`, `dance`, `set_scene`, `set_model`, `set_mute`, `get_status`. Project-scoped: approve once when Claude Code asks |

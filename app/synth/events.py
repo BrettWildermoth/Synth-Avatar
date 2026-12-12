@@ -41,6 +41,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "scene": ("name",),                # robot: switch the location (SCENES)
     "listen": ("open",),               # ears: always-listening open / closed (D38); the robot dims the ear rings
     "model": ("name",),                # call core: switch the model (MODELS); from core = announcement, + reason (D39)
+    "quiet": ("on",),                  # bus: quiet-hours schedule on / off (D41); `synth send quiet off`
 }
 
 
@@ -85,6 +86,8 @@ def validate(ev: Any) -> str | None:
         return "mute: muted must be a bool"
     if t == "listen" and not isinstance(ev["open"], bool):
         return "listen: open must be a bool"
+    if t == "quiet" and not isinstance(ev["on"], bool):
+        return "quiet: on must be a bool"
     return None
 
 
@@ -103,6 +106,8 @@ class Snapshot:
     session_id: str | None = None     # last Claude Code session that produced a state event
     ears_open: bool = True            # always-listening ears open (D38)
     model: str | None = None          # the call core's current model (D39)
+    quiet_hours: bool = True          # the schedule is enabled (D41)
+    asleep: str | None = None         # "quiet" (hours), "nap" (long idle) or None; set by the bus
     clients: int = 0
 
     def apply(self, ev: dict, now: float | None = None) -> None:

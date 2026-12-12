@@ -55,6 +55,9 @@ Haiku answers `[escalate]` on a question that needs real reasoning and the core 
 **Transcript window (D40, phase 7):** `transcript.gd` opens a second native window from the robot process with the
 call as it happens (You / Synth / on-screen detail / model switches / interruptions, selectable, Tab toggles,
 remembered in robot.json); the call core appends every turn to `~/.synth/transcripts/<date>.md`.
+**Quiet hours + nap (D41, phase 7):** the bus keeps a schedule (22:00–07:00 by default, `~/.synth/quiet.json`):
+muted, ears closed, asleep; a tap of Right Ctrl or a word wakes her for the rest of the night; `synth send quiet off`
+disables it. Outside the window 20 idle minutes send her to sleep (nothing muted) and any activity wakes her.
 Restless feet: small steps in place every 7–15 s. **Locations (D37):** `scenes.gd` builds seven presets from primitives
 (studio, moon, beach, city, office on the desk, factory, disco with beat-driven lights), switched live by the `scene` event,
 `robot.json`, MCP `set_scene` or `--scene`. No part passes through another
@@ -92,7 +95,7 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 | Layer | Sources | Core | Bus | Displays | Avatar | Voice |
 |---|---|---|---|---|---|---|
-| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
+| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
 | App · phase 4 · call (`synth call`, ears venv) | Ears (VAD + Whisper): always listening (Silero, 0.08 ms/frame), barge-in by voice behind an echo gate, hold Right Ctrl = PTT, tap = ears off; small.en int8 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen; model switching: spoken / `model` event / MCP, [escalate] → Opus for one turn (D39) | Transcript: a second native window from the robot process (Tab), You / Synth / on screen / model, + console --transcript and a daily .md file (D40) | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
 | Robot · R1 mesh + R2 renderer + R3 life | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 54 parts, 50k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Godot project app/robot: bus.gd · look.gd · face.gd · main.gd · scenes.gd (7 locations) | Screen face SubViewport + lights + antenna | gestures.gd: clip tables + procedural layers, `gesture` + `dance` events, demo mode |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
@@ -131,6 +134,8 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 - **Always-listening (D38):** barge-in confirmed live by Brett (2026-12-12). Still to live with: false triggers from room noise or the TV, barge-in while Synth is
   mid-sentence at his normal speaker volume, the 0.7 s end-of-speech pause (ears.json `end_silence`), and whether the
   tap-to-close toggle is the right control. Knobs: `echo_k`, `echo_corr`, `barge_frames`, `min_dbfs`.
+- **Quiet hours (D41):** Brett to live with the defaults (22:00–07:00, 20 min nap) and say if the night wake-up
+  (tap or a word) and the hand-mute rule feel right.
 - **Transcript window (D40):** up in Brett's session (2026-12-12); he places it and says whether it should start hidden; a monospace font for the
   on-screen detail if the default reads badly.
 - **Model switching (D39):** Brett to judge the escalation prompt in real calls: does Haiku escalate the right
@@ -143,5 +148,4 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 ## Designed, not built yet
 
-Quiet hours (the last phase 7 item; `synth send mute true` by hand until then) · Gemini backplates behind the code
-locations (optional).
+Phase 7 is complete. Gemini backplates behind the code locations (optional).

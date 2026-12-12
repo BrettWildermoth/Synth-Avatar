@@ -82,3 +82,14 @@ async def test_state_ttl_reverts_to_idle(bus):
         assert (await recv(d))["state"] == "working"
         with pytest.raises(asyncio.TimeoutError):
             await recv(d, timeout=0.4)
+
+
+async def test_stop_endpoint_is_accepted(bus, monkeypatch):
+    """POST /stop replies 204 and schedules the exit (patched out here); stop() returns False with no bus."""
+    import threading
+    started = []
+    monkeypatch.setattr(threading, "Timer", lambda *a, **k: started.append(a) or type("T", (), {"start": lambda s: None})())
+    assert busmod.post("/stop", {}, http_port=bus.http_port) == 204
+    await asyncio.sleep(0.05)
+    assert started and started[0][0] == 0.2
+    assert busmod.stop(port=free_port()) is False

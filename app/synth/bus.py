@@ -5,8 +5,11 @@
   http://127.0.0.1:8766/hook   POST a Claude Code hook payload -> synth.hooks.to_events -> publish
   http://127.0.0.1:8766/event  POST one event
   http://127.0.0.1:8766/status GET the snapshot (what the MCP get_status tool returns)
+  http://127.0.0.1:8766/stop   POST: the bus exits (`synth bus --stop`; the services reconnect to the next one)
 
 Runs as its own process (`synth bus`); `ensure_running()` spawns it detached if the port is closed (D21).
+Keeps quiet hours and the long-idle nap (synth.quiet, D41): a clock task every TICK_S, the Keeper's events go out as
+source bus with `by: quiet`.
 """
 from __future__ import annotations
 
@@ -27,16 +30,19 @@ from websockets.asyncio.server import ServerConnection, serve
 
 from . import hooks
 from .events import Snapshot, make, validate
+from .quiet import Keeper, config as quiet_config
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("SYNTH_BUS_PORT", "8765"))
 HTTP_PORT = PORT + 1
+TICK_S = 5.0                                     # quiet-hours / nap clock
 log = logging.getLogger("synth.bus")
 
 
 class Bus:
-    def __init__(self, host: str = HOST, port: int = PORT, http_port: int = HTTP_PORT):
+    def __init__(self, host: str = HOST, port: int = PORT, http_port: int = HTTP_PORT, quiet: dict | None = None):
         self.host, self.port, self.http_port = host, port, http_port
+        self.keeper = Keeper(quiet_config() if quiet is None else quiet)
         self.clients: set[ServerConnection] = set()
         self.snapshot = Snapshot()
         self.loop: asyncio.AbstractEventLoop | None = None
@@ -52,6 +58,7 @@ class Bus:
                 await sender.send(json.dumps(make("error", "bus", error=err)))
             return
         ev.setdefault("ts", time.time())
+        ev = self.keeper.filter(ev)
         self.snapshot.apply(ev)
         self.n_events += 1
         if ev["type"] == "state":
@@ -67,6 +74,20 @@ class Bus:
                 dead.append(c)
         for c in dead:
             self.clients.discard(c)
+        for extra in self.keeper.observe(ev, self.snapshot):
+            await self.publish(extra)
+        self._sync_keeper()
+
+    def _sync_keeper(self) -> None:
+        self.snapshot.quiet_hours = self.keeper.enabled
+        self.snapshot.asleep = self.keeper.asleep
+
+    async def _clock(self) -> None:
+        while True:
+            await asyncio.sleep(TICK_S)
+            for ev in self.keeper.tick(time.time(), self.snapshot):
+                await self.publish(ev)
+            self._sync_keeper()
 
     def publish_threadsafe(self, ev: dict) -> None:
         assert self.loop is not None
@@ -134,6 +155,11 @@ class Bus:
                     for ev in hooks.to_events(payload):
                         bus.publish_threadsafe(ev)
                     return self._reply(204)
+                if self.path == "/stop":
+                    self._reply(204)
+                    log.info("stop requested over http")
+                    threading.Timer(0.2, lambda: os._exit(0)).start()
+                    return
                 if self.path == "/event":
                     err = validate(payload)
                     if err:
@@ -148,9 +174,13 @@ class Bus:
         self.loop = asyncio.get_running_loop()
         httpd = self._http_server()
         threading.Thread(target=httpd.serve_forever, daemon=True, name="synth-http").start()
+        clock = asyncio.create_task(self._clock())
         async with serve(self.handler, self.host, self.port, max_size=1 << 20) as server:
             log.info("bus on ws://%s:%d, http://%s:%d", self.host, self.port, self.host, self.http_port)
-            await server.serve_forever()
+            try:
+                await server.serve_forever()
+            finally:
+                clock.cancel()
 
 
 # -- helpers for one-shot clients (MCP server, CLI) --------------------------------------------------------------------
@@ -160,6 +190,22 @@ def port_open(port: int = PORT, host: str = HOST, timeout: float = 0.2) -> bool:
             return True
     except OSError:
         return False
+
+
+def stop(port: int = PORT, timeout: float = 5.0) -> bool:
+    """Ask a running bus to exit (POST /stop); True once the port is closed. False if none was running."""
+    if not port_open(port):
+        return False
+    try:
+        post("/stop", {}, http_port=port + 1)
+    except OSError:
+        pass
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if not port_open(port):
+            return True
+        time.sleep(0.1)
+    return False
 
 
 def ensure_running(port: int = PORT, timeout: float = 5.0) -> bool:

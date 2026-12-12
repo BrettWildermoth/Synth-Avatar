@@ -11,7 +11,9 @@ import sys
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="synth", description="Project Synth phase 1: bus, displays, MCP")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("bus", help="run the event bus (ws 8765, http 8766)")
+    bu = sub.add_parser("bus", help="run the event bus (ws 8765, http 8766)")
+    bu.add_argument("--stop", action="store_true", help="ask the running bus to exit (services reconnect to the next one)")
+    bu.add_argument("--restart", action="store_true", help="stop the running bus and start a fresh detached one")
     c = sub.add_parser("console", help="console display: print every event")
     c.add_argument("--transcript", action="store_true", help="call-mode transcript only (You / Synth / on screen)")
     cl = sub.add_parser("call", help="call mode core: Agent SDK session, speaks replies to `heard` (phase 4)")
@@ -55,14 +57,19 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--seconds", type=float, default=16.0)
     d.add_argument("--bpm", type=float, default=120.0)
     d.add_argument("--stop", action="store_true")
-    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`")
+    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`, `synth send quiet off`")
     s.add_argument("type")
     s.add_argument("value", nargs="?")
     s.add_argument("--ttl", type=int, help="ttl_ms for state / emotion / caption")
     a = ap.parse_args(argv)
 
     if a.cmd == "bus":
-        from .bus import Bus
+        from .bus import Bus, ensure_running, stop
+        if a.stop or a.restart:
+            print("bus stopped" if stop() else "no bus was running")
+            if a.restart:
+                print("bus started" if ensure_running() else "bus did not start")
+            return
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
         asyncio.run(Bus().serve())
     elif a.cmd == "console":
@@ -127,13 +134,13 @@ def main(argv: list[str] | None = None) -> None:
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
                "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name",
-               "listen": "open", "model": "name"}.get(a.type)
+               "listen": "open", "model": "name", "quiet": "on"}.get(a.type)
         if key == "seconds" and a.value is not None:
             a.value = float(a.value)
         fields = {}
         if key:
             v = a.value
-            fields[key] = (v.lower() in ("1", "true", "on")) if key in ("muted", "open") else v
+            fields[key] = (v.lower() in ("1", "true", "on")) if key in ("muted", "open", "on") else v
         if a.type == "say":
             fields["utt_id"] = "cli"
         if a.ttl:

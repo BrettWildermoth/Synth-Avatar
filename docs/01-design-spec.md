@@ -125,7 +125,7 @@ and the transcript.)*
 | speaking | TTS playing | mouth bars from `mouth` level + shape, speech-timed head moves, expression from `emotion` | steady cyan |
 | happy / puzzled / concerned | `emotion` hint or MCP call | lid tilt + eye shape; happy bounce / head tilt | tint per mood |
 | error | failure reported | drooping lids, slight shrink | red |
-| sleeping | long idle / quiet hours | eyes closed, screen dimmed, slumped | dim |
+| sleeping | long idle / quiet hours *(built, D41: the bus naps her after 20 idle minutes and keeps quiet hours 22:00–07:00, muted with the ears closed)* | eyes closed, screen dimmed, slumped | dim |
 
 ### 3.5 Claude Code integration (coding sessions in VS Code)
 - **MCP server** (`avatar-mcp`, Python, stdio, registered with `claude mcp add`). Tools:
