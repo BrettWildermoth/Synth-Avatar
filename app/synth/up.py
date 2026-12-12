@@ -1,11 +1,11 @@
 """`synth up`: call mode from one terminal (phase 4 follow-up).
 
-  app\\.venv\\Scripts\\synth up                 bus (if needed) + voice + call + ears + transcript console
+  app\\.venv\\Scripts\\synth up                 bus (if needed) + robot window + voice + call + ears + transcript
   ... up --windows                              each service in its own console window instead of one prefixed log
-  ... up --no-transcript                        without the transcript console
+  ... up --no-window --no-transcript            leave pieces out
 
-One terminal: every child's output is prefixed `[voice]`, `[call ]`, `[ears ]`; transcript lines are left bare so the
-conversation stays readable. **Esc** (in this terminal; the robot window will join QUIT_ON), `q` or Ctrl-C stops
+One terminal: every child's output is prefixed `[robot]`, `[voice]`, `[call ]`, `[ears ]`; transcript lines are left bare
+so the conversation stays readable. **Esc** (in this terminal or in the robot window), `q` or Ctrl-C stops
 everything cleanly: a `shutdown` event goes on the bus, each service closes itself (the call core ends the Agent SDK
 subprocess, the voice closes its stream, the ears release the key hook and the mic) and
 the launcher waits up to GRACE s before killing a straggler. The bus stays up (the MCP server shares it). A child that
@@ -25,10 +25,10 @@ from pathlib import Path
 from typing import IO, Callable
 
 CFG = Path.home() / ".synth" / "up.json"
-SERVICES = ("voice", "call", "ears", "transcript")
+SERVICES = ("robot", "voice", "call", "ears", "transcript")
 WIDTH = max(len(s) for s in SERVICES if s != "transcript")
 GRACE = 5.0                                      # s to wait for a clean exit after `shutdown`
-QUIT_ON: tuple[str, ...] = ()                    # a clean exit of these stops everything (the avatar window, when built)
+QUIT_ON: tuple[str, ...] = ("robot",)            # a clean exit (Esc in the window) of these stops everything
 OWN_VENV = ("ears",)                             # services with their own venv under app/<name>/
 
 
@@ -55,6 +55,7 @@ def commands(skip: tuple[str, ...] | list[str] = (), ears: str | Path | None = N
     """name -> argv for each service not in `skip`, in start order."""
     me = [exe, "-m", "synth.cli"]
     all_ = {
+        "robot": me + ["robot"],
         "voice": me + ["voice"],
         "call": me + ["call"],
         "ears": [str(ears or ears_exe()), "ears"],

@@ -1,9 +1,9 @@
 # Project Synth — the app (`synth` package)
 
 Phases 1–4 (2026-12-09): event bus, Claude Code hooks, MCP server, console display, voice out, call mode (push-to-talk →
-Whisper → Agent SDK → voice, transcript). The avatar window is next: Synth the robot (`docs/05-synth-robot-brief.md`,
-D28). The sprite window and the LivePortrait face built on the earlier Gemini character were removed 2026-12-12 (D31;
-git history before that commit). See `docs/01-design-spec.md`.
+Whisper → Agent SDK → voice, transcript), and the avatar window: **Synth the robot** in Godot (R2, D33; brief
+`docs/05-synth-robot-brief.md`). The sprite window and the LivePortrait face built on the earlier Gemini character were
+removed 2026-12-12 (D31; git history before that commit). See `docs/01-design-spec.md`.
 
 ```
 cd app
@@ -14,6 +14,8 @@ copy ..\spike\03_kokoro\models\kokoro-v1.0.onnx models\kokoro\   # + voices-v1.0
 .venv\Scripts\synth send state thinking   # publish one event from a shell (starts the bus if needed)
 .venv\Scripts\synth send say "Hello"      # what the MCP speak tool publishes
 .venv\Scripts\synth status                # the bus snapshot
+.venv\Scripts\synth robot                 # the avatar window (Godot 4.8 from tools/godot): Esc quit · T always-on-top · B border · drag
+.venv\Scripts\synth robot --screenshot r.png --bench 300   # PNG after 2 s, timings for 300 frames, quit
 .venv\Scripts\synth voice                 # voice process: Kokoro on GPU, speaks say requests, mouth events
 .venv\Scripts\synth voice --test "Hi"    # speak one line locally, no bus
 .venv\Scripts\synth say "Hello Brett" --emotion happy
@@ -22,8 +24,8 @@ copy ..\spike\03_kokoro\models\kokoro-v1.0.onnx models\kokoro\   # + voices-v1.0
 ears\.venv\Scripts\synth ears             # push-to-talk: hold Right Ctrl, release → Whisper → `heard`
 ears\.venv\Scripts\synth ears --wav ..\spike\02_whisper\recordings\u01.wav   # a recording as if spoken
 .venv\Scripts\synth console --transcript   # call view: You / Synth / on-screen detail only
-.venv\Scripts\synth up                     # call mode in one terminal: bus + voice + call + ears + transcript
-.venv\Scripts\synth up --windows           # ... each service in its own console; --no-transcript
+.venv\Scripts\synth up                     # call mode in one terminal: bus + robot + voice + call + ears + transcript
+.venv\Scripts\synth up --windows           # ... each service in its own console; --no-window, --no-transcript
 .venv\Scripts\synth send shutdown          # every service closes itself (what Esc / q / Ctrl-C in `synth up` sends)
 .venv\Scripts\python -m pytest -q         # tests, no GPU
 ```
@@ -37,10 +39,11 @@ ears\.venv\Scripts\synth ears --wav ..\spike\02_whisper\recordings\u01.wav   # a
 | Console | `synth/console.py` | one line per event, status-light colour hint per state |
 | Voice | `synth/voice.py`, `synth voice` | own process; Kokoro on CUDA (TF32 off, `am_fenrir` pitched up 5 semitones by resampling, D32); `say` → sentence chunks (first clause early) → sounddevice queue; mouth level = 150–1200 Hz vowel-band envelope (40/60 ms); emotion published at the request and again at speech end with a 1.5 s tail; the callback is the clock for `mouth` at 30 Hz, read at the DAC time (the ~200 ms output buffer is compensated, so the mouth is on the sound, not ahead of it); `speech start/end`; mute; summaries spoken unless Claude spoke (D24); `~/.synth/voice.json` |
 | Ears | `synth/ears.py`, `ears/.venv/Scripts/synth ears` | own venv (`app/ears/`, CUDA 12 wheels) and process; pynput global key (Right Ctrl, `~/.synth/ears.json`), 16 kHz mic stream kept open, faster-whisper small.en int8_float16 + glossary prompt (D18), cached model loaded offline (the hub check took 40 s behind AVG). Press → `interrupt` (always; a speaking flag missed presses between sentences and while thinking) + `state listening`; release ≥ 0.3 s → `heard`. STT 0.12–0.16 s |
-| Launcher | `synth/up.py`, `synth up` | starts the bus if needed, then voice, call, ears (from `ears/.venv`) and the transcript console as children; one terminal with `[voice]`-style prefixes, transcript lines bare. **Esc** (in the terminal; the avatar window will join `QUIT_ON`), `q` or Ctrl-C → `shutdown` on the bus → each service closes itself (SDK subprocess ended, audio streams closed, key hook released; measured 0.7 s), stragglers killed after 5 s; the bus stays (the MCP server shares it). A child that dies with an error is restarted once. `--windows` = own console each. `~/.synth/up.json`: `ears` exe path, `skip`. All up in ~5–6.5 s (GPU loads overlap) |
+| Launcher | `synth/up.py`, `synth up` | starts the bus if needed, then the robot window, voice, call, ears (from `ears/.venv`) and the transcript console as children; one terminal with `[robot]`-style prefixes, transcript lines bare. **Esc** (in the terminal or the robot window), `q` or Ctrl-C → `shutdown` on the bus → each service closes itself (SDK subprocess ended, audio streams closed, key hook released; measured 0.7 s), stragglers killed after 5 s; the bus stays (the MCP server shares it). A child that dies with an error is restarted once. `--windows` = own console each. `~/.synth/up.json`: `ears` exe path, `skip`. All up in ~5–6.5 s (GPU loads overlap) |
+| Robot | `synth/robot.py`, `synth robot`, `robot/` (Godot project) | finds Godot (`robot.json` `godot`, `SYNTH_GODOT`, `tools/godot/*_console.exe`, PATH) and runs `--path app/robot -- --glb=assets/robot/synth.glb`. `main.gd` builds the scene in code: body via GLTFDocument at runtime (no import step), studio `scene` preset (sky reflections, glow, 3 lights), camera from `robot.json` (`distance`, `aim`, `height`, `fov`), screen face = `face.gd` in a SubViewport bound as the screen's emission texture, status lights = ear rings + chest lamp (`look.gd`, the 3.4 table) + antenna tip flashing while thinking, captions, `bus not connected`; `bus.gd` mirrors `events.Snapshot`; procedural breathing / head sway / speech nod. 60 fps at vsync, 0.1 ms script per frame |
 | Call core | `synth/call.py`, `synth call` | one persistent Agent SDK session (Haiku, effort low, hidden warm-up, tools off, 3.8 s to connect); `heard` → `transcript user`, `state thinking` → stream → each full sentence → `say` (first one carries the `[happy]`/`[puzzled]`/`[concerned]` tag the model may start with) → `transcript synth`; detail after a `---` line → `transcript screen` (shown, not spoken); `state idle` after the last `speech end`; `interrupt` cancels the turn and the SDK call. `~/.synth/call.json`: model, effort, warmup |
 
-Call mode: `synth up` (or three terminals: `synth voice`, `synth call`, `ears\.venv\Scripts\synth ears`, + `synth console --transcript`).
+Call mode: `synth up` (or four terminals: `synth robot`, `synth voice`, `synth call`, `ears\.venv\Scripts\synth ears`, + `synth console --transcript`).
 Measured over the bus on spike recordings: `heard` → first `say` 1.4–1.5 s (3.4 s for a 140-char first sentence), → `speech start` 1.9–2.0 s
 (+0.2 s output buffer). Interrupt: key down → silence ≈ 25 ms (software path < 20 ms, `stream.abort()` 5 ms flushes the 200 ms MME buffer).
-Next: the robot avatar window (brief 05), then phase 7 (always-listening and barge-in by VAD, model switching).
+Next: R3 (gesture clips + procedural life, Brett's live call), then phase 7 (always-listening and barge-in by VAD, model switching).

@@ -88,7 +88,7 @@ Claude directly. That keeps the PC avatar and any future display interchangeable
   (`docs/robot-reference-sheet.png`: 1000 mm tall, chibi, head ≈ 40 % of the height). Pearl-gloss shells, satin
   chrome ball joints, bronze trim, cyan emissive rings, black glass screen. Renders in ~1 ms on the 4070, so the GPU
   stays free for Whisper and Kokoro.
-- **Screen face:** a texture drawn every frame (eyes that blink / glance / squash, brows per mood, a glowing bar or
+- **Screen face:** a texture drawn every frame (eyes that blink / glance / squash, upper lids per mood, no brows, a glowing bar or
   equaliser mouth from the voice's `mouth` level and `shape`), applied as the screen's emissive layer. Captions as now.
 - **Status lights:** the ear-pod rings and the chest lamp are the Look table of 3.4 (they replace the jacket piping).
 - **Life:** gesture clips (idle breathe / bob, listening lean-in, nod, head tilt, thinking hand-to-chin + look up, wave,
@@ -115,8 +115,8 @@ and the transcript.)*
 | thinking | waiting for first token | eyes up and aside, hand to chin | light chases round the rings |
 | working | Claude running tools | eyes down, busy, occasional glance | amber, faster chase |
 | speaking | TTS playing | mouth bars from `mouth` level + shape, speech-timed head moves, expression from `emotion` | steady cyan |
-| happy / puzzled / concerned | `emotion` hint or MCP call | brows + eye shape; happy bounce / head tilt / lowered brows | tint per mood |
-| error | failure reported | concerned brows, slight shrink | red |
+| happy / puzzled / concerned | `emotion` hint or MCP call | lid tilt + eye shape; happy bounce / head tilt | tint per mood |
+| error | failure reported | drooping lids, slight shrink | red |
 | sleeping | long idle / quiet hours | eyes closed, screen dimmed, slumped | dim |
 
 ### 3.5 Claude Code integration (coding sessions in VS Code)
@@ -177,7 +177,7 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
   primitives with bevels, one object per part, origin on its pivot, armature with one bone per part, PBR materials,
   turntable previews rendered headless for review. Rebuilt whenever the spec changes.
 - **Screen face:** no image assets; drawn by the renderer from a small parameter set (eye openness / squash / gaze,
-  brow angle and height per mood, mouth bar heights from the envelope). Reference mock-up: the banner headshot in
+  upper-lid drop per mood instead of brows, mouth bar heights from the envelope). Reference mock-up: the banner headshot in
   `tools/diagrams/swim_current.py` (`synth_face`).
 - **Gestures:** short clips, keyframed in the renderer's editor or by script, named per state (3.4) and per gesture.
 
@@ -197,7 +197,7 @@ LivePortrait spike folders 01 / 01b / 05 / 06 / 07 and `synth face`. Git history
    - R1 **mesh**: scripted build from the parts sheet → `.glb` + turntable stills; Brett judges the look.
    - R2 **renderer**: window, bus client, body in the engine, status lights, the screen face with the mouth bars,
      captions, `synth up` starts it (`synth robot`); measured fps, GPU time, VRAM, STT/TTS beside it.
-   - R3 **life**: gesture clips + procedural idle / look-at / speech layers, moods on the brows; Brett's live call.
+   - R3 **life**: gesture clips + procedural idle / look-at / speech layers, moods on the lids; Brett's live call.
    - R4 **voice**: genderless voice A/B (O8).
 
 ## 7. Risks
@@ -206,7 +206,7 @@ LivePortrait spike folders 01 / 01b / 05 / 06 / 07 and `synth face`. Git history
 |---|---|
 | End-to-end latency feels laggy | Streaming everywhere; sentence-level TTS; persistent SDK session; measure in spike |
 | A primitives-built robot looks cheap next to the Gemini art | Bevels, panel lines and PBR materials with an environment map first; Brett judges turntable stills before the renderer is built; hand-modelling (O6 A) stays open |
-| The code-drawn face reads as a gadget, not a character | Eyes do the acting: blink timing, gaze, squash, brows; review clips with Brett early |
+| The code-drawn face reads as a gadget, not a character | Eyes do the acting: blink timing, gaze, squash, lid tilt (no brows, like EVE); review clips with Brett early |
 | A second toolchain (Godot / GDScript) beside Python | Keep the Look rules and the bus parsing small and mirrored in the Python tests; the renderer stays a thin consumer of events |
 | Avatar speech is echoed into the mic | Headset first; AEC later |
 | Agent SDK usage limits | Fast model for chat; long-lived session; monitor usage |

@@ -1,0 +1,115 @@
+## Bus client: keeps the display snapshot in step with ws://127.0.0.1:8765 (synth bus), reconnects every 2 s.
+## Mirrors synth/events.py Snapshot.apply: `state`, `emotion` (+ttl), `mute`, `speech`, `caption`; `mouth` levels are
+## held for MOUTH_HOLD s; `say` / `summary` / `caption` become captions; `shutdown` sets quit (synth up, Esc elsewhere).
+extends RefCounted
+
+const MOUTH_HOLD := 0.3
+
+var url: String
+var ws := WebSocketPeer.new()
+var connected := false
+var quit := false
+var _retry_at := 0.0
+
+var state := "idle"
+var state_since := 0.0
+var emotion := "neutral"
+var emotion_until := -1.0
+var muted := false
+var speaking := ""          # utt_id while speech is in progress
+var caption := ""
+var caption_until := -1.0
+var level := 0.0            # last mouth level 0..1
+var shape := 0.0            # last mouth shape (-1 oo .. +1 ee)
+var mouth_at := -1e9
+
+
+func _init(bus_url: String) -> void:
+	url = bus_url
+
+
+static func say_ttl(text: String) -> float:
+	return 2.0 + text.length() / 15.0
+
+
+func poll(now: float) -> void:
+	ws.poll()
+	var st := ws.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
+		if not connected:
+			connected = true
+			print("robot: bus connected")
+		while ws.get_available_packet_count() > 0:
+			var raw := ws.get_packet().get_string_from_utf8()
+			var ev = JSON.parse_string(raw)
+			if typeof(ev) == TYPE_DICTIONARY:
+				handle(ev, now)
+	elif st == WebSocketPeer.STATE_CLOSED:
+		if connected:
+			print("robot: bus lost")
+		connected = false
+		if now >= _retry_at:
+			_retry_at = now + 2.0
+			ws = WebSocketPeer.new()
+			ws.connect_to_url(url)
+
+
+func handle(ev: Dictionary, now: float) -> void:
+	var t: String = ev.get("type", "")
+	match t:
+		"shutdown":
+			quit = true
+		"snapshot":
+			state = ev.get("state", "idle")
+			state_since = now
+			emotion = ev.get("emotion", "neutral")
+			emotion_until = -1.0 if ev.get("emotion_until") == null else float(ev["emotion_until"])
+			muted = bool(ev.get("muted", false))
+			speaking = "" if ev.get("speaking") == null else str(ev["speaking"])
+			caption = "" if ev.get("caption") == null else str(ev["caption"])
+			caption_until = -1.0 if ev.get("caption_until") == null else float(ev["caption_until"])
+		"state":
+			if ev.get("state", state) != state:
+				state_since = now
+			state = ev.get("state", state)
+		"emotion":
+			emotion = ev.get("emotion", "neutral")
+			emotion_until = now + float(ev["ttl_ms"]) / 1000.0 if ev.get("ttl_ms") else -1.0
+		"mute":
+			muted = bool(ev.get("muted", false))
+		"speech":
+			speaking = str(ev.get("utt_id", "u")) if ev.get("phase") == "start" else ""
+			if ev.get("phase") != "start":
+				level = 0.0
+		"mouth":
+			level = clampf(float(ev.get("level", 0.0)), 0.0, 1.0)
+			shape = clampf(float(ev.get("shape", 0.0)), -1.0, 1.0)
+			mouth_at = now
+		"say", "summary":
+			caption = str(ev.get("text", ""))
+			caption_until = now + say_ttl(caption)
+		"caption":
+			caption = str(ev.get("text", ""))
+			var ttl = ev.get("ttl_ms")
+			caption_until = now + (float(ttl) if ttl else 5000.0) / 1000.0
+		"interrupt":
+			level = 0.0
+			speaking = ""
+
+
+## The snapshot a frame needs: expired emotion / caption cleared, mouth level held MOUTH_HOLD s while speaking.
+func current(now: float) -> Dictionary:
+	var em := emotion
+	if emotion_until >= 0.0 and now >= emotion_until:
+		em = "neutral"
+	var cap := caption
+	var cap_alpha := 1.0
+	if caption_until >= 0.0:
+		if now >= caption_until:
+			cap = ""
+		else:
+			cap_alpha = clampf((caption_until - now) / 0.5, 0.0, 1.0)
+	var is_speaking := state == "speaking" or speaking != ""
+	var lvl := level if (is_speaking and now - mouth_at < MOUTH_HOLD) else 0.0
+	return {"state": state, "emotion": em, "speaking": is_speaking, "level": lvl, "shape": shape,
+			"caption": cap, "caption_alpha": cap_alpha, "muted": muted, "connected": connected}

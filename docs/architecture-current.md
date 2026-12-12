@@ -4,17 +4,33 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-12, D32 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
-mode); **no avatar window at the moment**: the sprite window (phase 2) and the LivePortrait face (phase 5) built on the
-Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history before that commit). The
-next component is the robot renderer (`05-synth-robot-brief.md`, plan agreed: D32).
+**As of:** 2026-12-12, D33 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+mode) and **the robot avatar window (R1 mesh + R2 renderer)**. The sprite window (phase 2) and the LivePortrait face
+(phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
+before that commit). Next: R3 (gestures and life), Brett's live call.
 
 **Robot, R1 mesh (D32, in progress):** `tools/robot/build_synth.py` (Blender 4.2 as a pip module in its own venv)
 builds every part from bevelled primitives at the sheet's sizes and pivots, with booleans for the screen cavity,
 glass and chrome bezel that follow the helmet's curved surface, and exports `assets/robot/synth.glb` (51 parts, 55k
-faces, 2.7 MB, 10 s). Parts are a plain node hierarchy with origins on the pivots, no armature (rigid parts need no
+faces, 2.4 MB, 10 s). Parts are a plain node hierarchy with origins on the pivots, no armature (rigid parts need no
 skin weights; Godot animates node transforms). Materials: pearl (clearcoat), satin chrome, bronze, cyan emissive,
-black glass. Cycles GPU previews in `assets/robot/previews/` (1.6 s a view). Brett to judge before R2.
+black glass. Cycles GPU previews in `assets/robot/previews/` (1.6 s a view). Brett: chunkier arms (done), thumbs
+forward (done), an antenna that flashes while thinking (done); strip approved.
+
+**Robot, R2 renderer (D33):** `synth robot` runs the Godot 4.8 project `app/robot/` (exe in `tools/godot/`, gitignored).
+The body is loaded at runtime with GLTFDocument, so there is no editor import; the scene is built in code: studio
+preset (sky reflections on the chrome, flat #10131C background, glow, key / fill / rim lights, floor disc), camera
+from `~/.synth/robot.json`. The screen face (`face.gd`) is drawn every frame into a 660×546 SubViewport bound as the
+screen's emission texture: eyes that blink every 3–5 s, glance while idle, look up-aside while thinking, squash into
+crescents when happy, half-lidded while thinking, one narrowed when puzzled, outer lids drooping when
+concerned (no brows, EVE-style, Brett's call); the mouth, low on the screen, is nine glowing bars along a smile curve
+whose heights follow the voice's `mouth` level (40 ms smoothed, held 0.3 s) and spread with the `shape`. Status
+lights: the ear rings and
+chest lamp take the 3.4 Look table (`look.gd`), the antenna tip flashes at 3 Hz while thinking and 6 Hz while
+working. `bus.gd` mirrors `events.Snapshot` (state, emotion TTL, speech, mouth, captions, shutdown, interrupt).
+Procedural life for now: torso breathing, slow head sway, a nod on speech, head poses per state. Measured: 60 fps at
+vsync, 0.1 ms script time, 126 draw calls; `synth up` starts it first and a bus `shutdown` closes it in < 1 s;
+Esc in the window stops the whole stack. 37 tests.
 
 **App, phase 1 (`app/`, package `synth`, Python 3.11, uv):** the event bus (own process, ws 8765 + http 8766, snapshot,
 validation, TTL revert), Claude Code **http hooks** → `/hook` → state / summary / notify / session events, the **MCP
@@ -47,9 +63,9 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 | Layer | Sources | Core | Bus | Displays | Avatar | Voice |
 |---|---|---|---|---|---|---|
-| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert | Console display: one line per event + status-light colour hint | *(designed only)* robot window, brief 05 | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
+| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
 | App · phase 4 · call (`synth call`, ears venv) | Ears (PTT + Whisper): hold Right Ctrl, 16 kHz mic, small.en int8, 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen | Transcript: console --transcript, You / Synth / on screen | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | | |
-| Robot · R1 mesh (`tools/robot/`, bpy venv) | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 51 parts, 55k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Previews (Cycles GPU): front, 3/4, side, back, head | *(designed only)* Godot 4.8 renderer (R2) | *(designed only)* gestures (R3) |
+| Robot · R1 mesh + R2 renderer | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 54 parts, 50k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Godot project app/robot: bus.gd · look.gd · face.gd · main.gd | Screen face SubViewport + lights + antenna | *(designed only)* gestures (R3) |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
 
 ## Numbers
@@ -71,9 +87,10 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 ## Pending checks
 
-- **Robot R1:** Brett to judge the first-pass stills (`assets/robot/previews/strip.png`): proportions, the helmet and
-  screen, the chunkiness of arms and legs, materials. Known first-pass gaps: no panel lines or screws, plain torso
-  (no shoulder caps), simple hands.
+- **Robot R2:** Brett to judge the live window (face readability, eye size, blink rhythm, mouth bars on a real line,
+  the antenna flash, lights) and the camera framing (`robot.json` `camera`). Known gaps: no gesture clips yet (R3),
+  no panel lines or screws on the mesh, plain torso, the chase on the rings is a brightness sweep (one material).
+- **Locations (O10):** scene presets after R3 — beach, moon, city, office, factory, disco.
 - Voice: Brett picked `am_fenrir` +5 (O8 closed); in the voice process, to be heard in a call.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
@@ -86,5 +103,5 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 ## Designed, not built yet
 
-Robot renderer + screen face + gestures (R2/R3, Godot 4.8; the avatar window) · Always-listening + VAD, barge-in by voice,
+Gesture clips + procedural life (R3) · locations / scene presets (O10) · Always-listening + VAD, barge-in by voice,
 model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).

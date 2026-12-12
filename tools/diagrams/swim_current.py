@@ -19,7 +19,7 @@ lanes = [  # name, sub, fill, box colour
     ("App · phases 1–3", "app/synth · Python 3.11", "#fbf4f4", "#f3d4d4"),
     ("App · phase 4 · call", "synth call · ears venv", "#fdf7ee", "#f6e3c2"),
     ("Spike · kept", "spike/ · RESULTS.md", "#f3f7f7", "#d3e6e6"),
-    ("Robot · R1 mesh", "tools/robot · bpy venv", "#f0f6f0", "#cfe6cf"),
+    ("Robot · R1 + R2", "tools/robot · app/robot", "#f0f6f0", "#cfe6cf"),
 ]
 LH = 6.6
 H = 14.2 + len(lanes) * LH + 11.5           # strip + lanes + banner
@@ -81,14 +81,14 @@ box("A", 0, "Claude Code hooks", "http hooks → POST /hook\nno process per hook
 box("B", 0, "MCP server", "speak · set_state · caption\nmute · status · stdio, .mcp.json", dot=True)
 box("C", 0, "Event bus", "own process (D21) · ws 8765\nhttp 8766 · snapshot · TTL revert")
 box("D", 0, "Console display", "one line per event\n+ status-light colour hint")
-box("E", 0, "Robot window (next)", "brief 05 · 3D body + screen face\nreplaces the removed face (D31)", dashed=True, fc="white")
+box("E", 0, "Robot window", "synth robot · Godot 4.8 · 60 fps\n0.1 ms script · Esc stops all", dot=True)
 box("F", 0, "Voice (Kokoro)", "am_fenrir +5 · say → chunks → audio\n30 Hz mouth · speech start/end", dot=True)
 ya = lane_y[0] + h + 0.45                                   # hooks → bus, routed over the MCP box
 path([(cols["A"] + 3.0, lane_y[0] + h), (cols["A"] + 3.0, ya), (cols["C"] - 3.0, ya), (cols["C"] - 3.0, lane_y[0] + h)])
 arrow((cols["B"] + BW / 2, lane_y[0]), (cols["C"] - BW / 2, lane_y[0]), "say, state …", ly=1.0)
 arrow((cols["C"] + BW / 2, lane_y[0]), (cols["D"] - BW / 2, lane_y[0]), "events", ly=1.0)
 path([(cols["C"] + 3.0, lane_y[0] - h), (cols["C"] + 3.0, lane_y[0] - h - 0.45), (cols["E"] - 3.0, lane_y[0] - h - 0.45), (cols["E"] - 3.0, lane_y[0] - h)])
-arrow((cols["F"] - BW / 2, lane_y[0]), (cols["E"] + BW / 2, lane_y[0]), "mouth", ly=1.0, style="--", color=MUTED)
+arrow((cols["F"] - BW / 2, lane_y[0]), (cols["E"] + BW / 2, lane_y[0]), "mouth", ly=1.0)
 # Call lane (1): phase 4
 box("A", 1, "Ears (PTT + Whisper)", "hold Right Ctrl · 16 kHz mic\nsmall.en int8 · 0.12–0.16 s · own venv", dot=True)
 box("B", 1, "Call core (Agent SDK)", "Haiku · low · warm-up 3.8 s · tools off\nsentence → say · [mood] tag · --- screen")
@@ -105,14 +105,15 @@ box("D", 2, "RESULTS.md", "all 11 targets met · test 6: 1.87 s turn\n(LivePortr
 box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\nam_fenrir +5 semitones picked (D32)")
 # Robot lane (3): R1 in progress (D32)
 box("A", 3, "Parts sheet", "robot-reference-sheet.png\n1000 mm · pivots · materials")
-box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n51 parts · 55k faces · 10 s", dot=True)
-box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.7 MB")
-box("D", 3, "Previews (Cycles GPU)", "front · 3/4 · side · back · head\n1.6 s each · Brett to judge", dot=True)
-box("E", 3, "Godot 4.8 renderer (R2)", "tools/godot · app/robot\nbus client · screen face · lights", dashed=True, fc="white")
+box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n54 parts · 50k faces · 10 s · antenna")
+box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.4 MB · Cycles stills")
+box("D", 3, "Godot project (R2)", "main.gd scene in code · bus.gd\nGLTFDocument at runtime, no import")
+box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna", dot=True)
 box("F", 3, "Gestures (R3)", "core five clips + procedural\nlook-at, idle, speech moves", dashed=True, fc="white")
 arrow((cols["A"] + BW / 2, lane_y[3]), (cols["B"] - BW / 2, lane_y[3]))
 arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
 arrow((cols["C"] + BW / 2, lane_y[3]), (cols["D"] - BW / 2, lane_y[3]))
+arrow((cols["D"] + BW / 2, lane_y[3]), (cols["E"] - BW / 2, lane_y[3]))
 
 # Header banner
 import numpy as np
@@ -163,7 +164,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1 in progress (D32)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1 + R2 built (D33)", fontsize=14, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Push-to-talk → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
@@ -182,9 +183,9 @@ ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · interrupt ≈ 25 ms · voice 
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(next: R1 judged → R2 Godot renderer + screen face → R3 life; then phase 7 polish)",
+ax.text(17.5, 10.9, "(next: Brett judges the window → R3 gestures + life → live call; then locations (O10) and phase 7 polish)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Robot renderer + face", "R2/R3 · Godot, screen face, lights, gestures"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
+todo = [("Gestures + life (R3)", "core five clips · look-at · then locations (O10)"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
         ("Model switching", "phase 7 · Opus on request"), ("Transcript window", "phase 7 · if the terminal is not enough")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):
@@ -196,12 +197,12 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: Brett judges the R1 stills; am_fenrir +5 heard in a call · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: Brett judges the robot window live · am_fenrir +5 heard in a call · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  test 6 (spike, code removed): 1.87 s turn, max 2.2  |  35 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.1 ms script  |  37 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")

@@ -23,7 +23,7 @@ her (phase 5, D27) once the robot works. Record this as **D28** (plus follow-on 
 Agreed in the planning chat (details in `docs/05-synth-robot-brief.md`):
 - **Look:** Gemini robot views in `assets/source/robot/` (`front.jpg` is the master). Big helmet head whose whole front
   is **one large blank screen**; ear pods and chest lamp with cyan rings; chibi proportions; round ball joints everywhere.
-- **Face = code** drawn onto the screen every frame (eyes, brows, glowing mouth bars from the voice's `mouth` events).
+- **Face = code** drawn onto the screen every frame (eyes with lids per mood, no brows, glowing mouth bars from the voice's `mouth` events).
   Status lights = ear rings + chest lamp (replace the jacket piping).
 - **Body = real-time 3D:** rigid parts with origins on the pivots, one bone per part, glTF `.glb`. Sizes, pivot heights
   and the bone list: `docs/robot-reference-sheet.png` (1000 mm tall; front view sets heights/widths, side sets depths).
@@ -37,8 +37,9 @@ venv), a male Kokoro voice pitched up towards the middle (Brett picks voice + se
 
 **Done 2026-12-12:** D28–D30 + O6–O9 in `03-decisions.md`; design spec §3.3 / §3.4 / §5 / §6 / §7 rewritten for the
 robot; brief, sheet, robot views and the diagram committed. Plan approved with D32; voice samples generated;
-R1 first pass built (`tools/robot/build_synth.py` → `assets/robot/synth.glb` + `previews/strip.png`). **Next: Brett
-judges the stills and picks the voice; iterate the mesh on his notes, then R2 (Godot renderer, `app/robot/`).** **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
+R1 built and approved (`tools/robot/build_synth.py` → `assets/robot/synth.glb`; chunky arms, thumbs forward,
+antenna). **R2 built (D33): `synth robot` = Godot 4.8 project `app/robot/`, started by `synth up`.** Next: Brett judges
+the window live, then R3 (gesture clips + procedural life), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
 pygame / Pillow / scipy. There is **no avatar window** until the robot renderer exists; `synth up` runs voice + call +
 ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history before the D31 commit has the code.
@@ -68,10 +69,11 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
 
 ## Pick up here (2026-12-12, after D31)
 
-- Call mode (no avatar window until the robot): `app\.venv\Scripts\synth up` (one terminal: bus + voice + call +
-  ears + transcript; Esc / q / Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
-  `--no-transcript`), or separate terminals: `synth voice`, `synth call` (`app\.venv\Scripts\synth`) and
-  `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`. Hold **Right Ctrl**, talk, release.
+- Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + robot window + voice + call + ears + transcript; Esc in
+  the window or the terminal, q or Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
+  `--no-window`, `--no-transcript`), or separate terminals: `synth robot`, `synth voice`, `synth call`
+  (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`.
+  `synth robot --screenshot r.png --bench 300` checks the window headlessly. Hold **Right Ctrl**, talk, release.
   Press again while Synth speaks to cut it off. `synth say "Hello Brett" --emotion happy` works for the voice alone.
 - Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
   `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Robot mesh: `cd tools/robot && uv
@@ -80,7 +82,8 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
-  effort, warmup), `~/.synth/up.json` (ears exe, skip). Stop summaries are spoken by default; `synth send mute true`
+  effort, warmup), `~/.synth/up.json` (ears exe, skip), `~/.synth/robot.json` (window pos/top/border, `godot` exe,
+  `camera` {distance, aim, height, fov}, `scene`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
   clone / weights / engine and venvs under `spike/01_liveportrait/`, `spike/01b_fasterlp/`, `spike/05_mouthsync/`,
@@ -152,7 +155,7 @@ tools/robot/              build_synth.py: the robot mesh from the parts sheet (b
 tools/godot/              Godot 4.8 exe (gitignored; download from godotengine releases)
 assets/robot/             synth.glb (built) + previews/ (Cycles stills)
 spike/                    benchmark spike (done; RESULTS.md; 02 Whisper, 03 Kokoro, 04 Agent SDK, common)
-app/                      the app: package `synth` (bus, hooks, MCP, console, voice, ears, call, up), tests, README
-                          own venv: app/ears/ (Whisper, CUDA 12)
+app/                      the app: package `synth` (bus, hooks, MCP, console, robot, voice, ears, call, up), tests, README
+                          own venv: app/ears/ (Whisper, CUDA 12); app/robot/ = the Godot 4.8 project (GDScript)
 .claude/settings.json     Claude Code http hooks → bus      .mcp.json   `synth` MCP server (project scope)
 ```

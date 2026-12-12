@@ -1,4 +1,4 @@
-"""`synth` command: bus | console | mcp | status | voice | say | send | call | ears | up."""
+"""`synth` command: bus | console | mcp | status | robot | voice | say | send | call | ears | up."""
 from __future__ import annotations
 
 import argparse
@@ -17,14 +17,20 @@ def main(argv: list[str] | None = None) -> None:
     cl = sub.add_parser("call", help="call mode core: Agent SDK session, speaks replies to `heard` (phase 4)")
     cl.add_argument("--model", default=None, help="chat model (default from ~/.synth/call.json, haiku)")
     cl.add_argument("--text", metavar="LINE", help="one typed turn instead of the bus, print the reply, exit")
-    u = sub.add_parser("up", help="call mode from one terminal: bus + voice + call + ears + transcript")
+    u = sub.add_parser("up", help="call mode from one terminal: bus + robot + voice + call + ears + transcript")
     u.add_argument("--windows", action="store_true", help="each service in its own console window")
+    u.add_argument("--no-window", action="store_true", help="without the avatar window")
     u.add_argument("--no-transcript", action="store_true", help="without the transcript console")
     e = sub.add_parser("ears", help="push-to-talk + Whisper (phase 4); run from app/ears/.venv")
     e.add_argument("--wav", metavar="FILE", help="transcribe a 16 kHz wav and publish it as `heard` (no mic)")
     e.add_argument("--test", action="store_true", help="print transcripts locally, do not use the bus")
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
+    ro = sub.add_parser("robot", help="the avatar window: Synth the robot in Godot (R2)")
+    ro.add_argument("--screenshot", metavar="PNG", help="write a PNG after 2 s and quit")
+    ro.add_argument("--bench", type=int, metavar="N", help="print timings for N frames and quit")
+    ro.add_argument("--windowed", action="store_true", help="with a title bar")
+    ro.add_argument("--no-top", dest="top", action="store_false", default=None, help="not always on top")
     v = sub.add_parser("voice", help="voice process: Kokoro on GPU, speaks `say` requests from the bus (phase 3)")
     v.add_argument("--test", metavar="LINE", help="speak one line locally without the bus and exit")
     sy = sub.add_parser("say", help="publish a say request for the voice process, e.g. `synth say \"Hello Brett\"`")
@@ -54,7 +60,8 @@ def main(argv: list[str] | None = None) -> None:
             pass
     elif a.cmd == "up":
         from .up import main as up_main
-        up_main(windows=a.windows, skip=("transcript",) if a.no_transcript else ())
+        skip = tuple(s for s, off in (("robot", a.no_window), ("transcript", a.no_transcript)) if off)
+        up_main(windows=a.windows, skip=skip)
     elif a.cmd == "ears":
         from .ears import run as ears_run
         try:
@@ -67,6 +74,9 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "status":
         from .bus import status
         print(json.dumps(status(), indent=1))
+    elif a.cmd == "robot":
+        from .robot import run as robot_run
+        sys.exit(robot_run(screenshot=a.screenshot, bench=a.bench, windowed=a.windowed, top=a.top))
     elif a.cmd == "voice":
         from .voice import run as voice_run
         voice_run(a.test)

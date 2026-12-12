@@ -1,0 +1,23 @@
+"""`synth robot`: Godot discovery and command line, no Godot needed."""
+from pathlib import Path
+
+from synth.robot import GLB, PROJECT, argv, godot_exe
+
+
+def test_godot_exe_prefers_config_then_env_then_console_build(tmp_path):
+    assert godot_exe({"godot": "C:/g/godot.exe"}, tmp_path, {}) == Path("C:/g/godot.exe")
+    assert godot_exe({}, tmp_path, {"SYNTH_GODOT": "D:/godot.exe"}) == Path("D:/godot.exe")
+    (tmp_path / "Godot_v4.8-stable_win64.exe").write_bytes(b"")
+    assert godot_exe({}, tmp_path, {}).name == "Godot_v4.8-stable_win64.exe"
+    (tmp_path / "Godot_v4.8-stable_win64_console.exe").write_bytes(b"")
+    assert godot_exe({}, tmp_path, {}).name == "Godot_v4.8-stable_win64_console.exe"   # stdout reaches synth up
+    assert godot_exe({}, tmp_path / "nowhere", {"PATH": ""}) is None
+
+
+def test_argv_passes_user_args_after_double_dash(tmp_path):
+    a = argv("g.exe", "x.glb", project=Path("p"), screenshot=str(tmp_path / "s.png"), bench=30, windowed=True, top=False,
+             bus="ws://127.0.0.1:9000")
+    assert a[:4] == ["g.exe", "--path", "p", "--"]
+    assert "--glb=x.glb" in a and "--bench=30" in a and "--windowed" in a and "--no-top" in a and "--bus=ws://127.0.0.1:9000" in a
+    assert any(s.startswith("--screenshot=") and s.endswith("s.png") for s in a)
+    assert argv("g.exe")[-1] == f"--glb={GLB}" and str(PROJECT).endswith("robot")

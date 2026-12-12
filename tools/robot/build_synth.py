@@ -189,6 +189,21 @@ def boolean_cut(target, cutter):
     return boolean(target, cutter, "DIFFERENCE")
 
 
+def planar_uv(obj):
+    """UVs projected along Y (front view): u = x across, v = z up, over the mesh's own bounds."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.verify()
+    xs = [v.co.x for v in bm.verts]; zs = [v.co.z for v in bm.verts]
+    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = ((l.vert.co.x - x0) / (x1 - x0), (l.vert.co.z - z0) / (z1 - z0))
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
 def parent(child, par):
     """Parent keeping the world transform; the child's local location becomes pivot - parent pivot."""
     bpy.context.view_layer.update()                             # matrix_world is stale until the depsgraph runs
@@ -269,11 +284,20 @@ def build():
     col = lambda name, w, h, r: rounded_panel(name, "dark", w, h, 200, (0, yfront + 60, sz), radius=r)   # noqa: E731
     boolean_cut(head, col("cavity", SCREEN[0], SCREEN[1], 50))
     glass = boolean(head_shape("screen", "glass", -8), col("glass_col", SCREEN[0] - 1, SCREEN[1] - 1, 49.5), "INTERSECT")
+    planar_uv(glass)                                            # the live face texture maps straight onto the front
     parent(glass, head)
     bez = boolean(head_shape("screen_bezel", "chrome", 2), head_shape("bez_in", "dark", -6), "DIFFERENCE")
     rim = boolean(col("rim", SCREEN[0] + 24, SCREEN[1] + 24, 62), col("rim_in", SCREEN[0], SCREEN[1], 50), "DIFFERENCE")
     boolean(bez, rim, "INTERSECT")
     parent(bez, head)
+    # antenna: chrome stalk on the crown, a cyan tip that flashes while thinking (Brett, 2026-12-12)
+    ant_base = (0, 40, Z["head_top"] - 12)
+    stalk = cylinder("antenna", "chrome", 12, 120, (0, 40, Z["head_top"] + 42), origin=(0, 0, Z["neck"]))
+    parent(stalk, head)
+    foot = sphere("antenna_base", "chrome", 34, ant_base, origin=(0, 0, Z["neck"]))
+    parent(foot, head)
+    tip = sphere("antenna_tip", "cyan", 36, (0, 40, Z["head_top"] + 108), origin=(0, 0, Z["neck"]))
+    parent(tip, head)
     # ear pods
     ez = Z["neck"] + 185
     for sx, side in ((-1, "L"), (1, "R")):
@@ -305,12 +329,13 @@ def build():
         wp = ep + Vector((sx * math.sin(math.radians(FORE_OUT)), 0, -math.cos(math.radians(FORE_OUT)))) * FOREARM[1]
         wb = sphere(f"wrist_ball_{side}", "chrome", 68, wp, origin=wp)
         parent(wb, fa)
-        hand = rounded_box(f"hand_{side}", "pearl", (HAND[0], 44, 66), wp + Vector((0, 0, -40)), origin=wp, radius=20)
+        # hands hang with the palms facing the body and the thumbs forward (Brett: the neutral pose)
+        hand = rounded_box(f"hand_{side}", "pearl", (44, HAND[0], 66), wp + Vector((0, 0, -40)), origin=wp, radius=20)
         parent(hand, wb)
-        for i, dx in enumerate((-23, 0, 23)):
-            f = capsule(f"finger_{side}{i}", "pearl", 21, 54, wp + Vector((dx, 0, -68)))
+        for i, dy in enumerate((-23, 0, 23)):
+            f = capsule(f"finger_{side}{i}", "pearl", 21, 54, wp + Vector((0, dy, -68)))
             parent(f, hand)
-        th = capsule(f"thumb_{side}", "pearl", 19, 42, wp + Vector((sx * 36, -6, -44)), tilt_deg=-sx * 35)
+        th = capsule(f"thumb_{side}", "pearl", 19, 42, wp + Vector((sx * 6, -38, -44)), tilt_deg=35, tilt_axis="x")
         parent(th, hand)
 
     # legs

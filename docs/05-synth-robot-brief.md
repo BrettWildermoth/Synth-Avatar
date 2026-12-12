@@ -24,7 +24,7 @@ her are retired from the default path (keep them in git history; `--sprite` / `s
 ## Face = code, drawn on the screen
 
 - Nothing on the screen comes from image generation. The face is drawn by code into a texture on the screen mesh,
-  every frame: **eyes** (blink, glance, squash for happy), **brows** (moods: happy, puzzled, concerned, thinking),
+  every frame: **eyes** (blink, glance, squash for happy), upper lids per mood (no brows: D33, EVE-style),
   **mouth as glowing bars / an equaliser** driven by the voice's existing `mouth` level and shape events.
 - **Status lights** replace the jacket piping: ear-pod rings + chest lamp recoloured per state (cyan idle pulse,
   chase while thinking, amber working, red error, dim sleeping) — same Look table as design spec §3.4.
