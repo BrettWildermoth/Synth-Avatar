@@ -36,16 +36,28 @@ static func clips() -> Dictionary:
 			"shoulder_R/rot": [[0, 0, 0, 0], [0.4, -4, 0, 0]]}},
 		# hand on the face (Brett's sketch + side view: fingertips at the screen's lower-right corner, the hand lying up
 		# and outwards along the bezel in front of the helmet's lower front, palm to the face, like a chin resting on a
-		# hand). Solved with tools/robot/pose_check.py `line` mode against the helmet's rounded-box distance field: palm
-		# 2 mm off the helmet, finger caps 6+ mm clear, torso clearance 2.6 mm; the wrist bends 70 deg (the arms are
-		# short, the fingertip is at the reach limit). Checked along the blend. Head rolled 6 deg towards the hand.
+		# hand; then "a little lower on the corner, 50 deg wrist"). Solved with tools/robot/pose_check.py `line` mode
+		# against the helmet's rounded-box distance field: the front finger rests on the corner (1 mm), the palm 5 mm
+		# off, torso clearance 2.8 mm; checked along the blend. Head rolled 6 deg towards the hand.
 		"thinking": {"len": 0.6, "hold": true, "tracks": {
-			"shoulder_R/rot": [[0, 0, 0, 0], [0.6, -66, -28, 12]],
-			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.6, -54, -9, 0]],
-			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.6, -70, 0, 71]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.6, -31, -12, 6]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.6, -100, 6, 0]],
+			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.6, -16, 0, 51]],
 			"shoulder_L/rot": [[0, 0, 0, 0], [0.6, 6, 0, -4]],
 			"torso/rot": [[0, 0, 0, 0], [0.6, 0, -6, 0]],
 			"neck_ball/rot": [[0, 0, 0, 0], [0.6, 0, 0, -6]]}},
+		# restless feet: a small step in place (main plays one every 7-15 s while idle / listening / thinking); the
+		# pelvis leans onto the standing leg. hip - / knee + / ankle - = the leg folds (as in bounce).
+		"step_L": {"len": 0.8, "tracks": {
+			"hip_ball_L/rot": [[0, 0, 0, 0], [0.35, -14, 0, 0], [0.8, 0, 0, 0]],
+			"knee_L/rot": [[0, 0, 0, 0], [0.35, 28, 0, 0], [0.8, 0, 0, 0]],
+			"ankle_ball_L/rot": [[0, 0, 0, 0], [0.35, -12, 0, 0], [0.8, 0, 0, 0]],
+			"pelvis/pos": [[0, 0, 0, 0], [0.35, 6, -3, 0], [0.8, 0, 0, 0]]}},
+		"step_R": {"len": 0.8, "tracks": {
+			"hip_ball_R/rot": [[0, 0, 0, 0], [0.35, -14, 0, 0], [0.8, 0, 0, 0]],
+			"knee_R/rot": [[0, 0, 0, 0], [0.35, 28, 0, 0], [0.8, 0, 0, 0]],
+			"ankle_ball_R/rot": [[0, 0, 0, 0], [0.35, -12, 0, 0], [0.8, 0, 0, 0]],
+			"pelvis/pos": [[0, 0, 0, 0], [0.35, -6, -3, 0], [0.8, 0, 0, 0]]}},
 		# head down, hands forward, busy
 		"working": {"len": 0.5, "hold": true, "tracks": {
 			"neck_ball/rot": [[0, 0, 0, 0], [0.5, 9, 0, 0]],

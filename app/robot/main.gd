@@ -38,6 +38,7 @@ var waved := false
 var next_small_nod := 0.0
 var last_beat := 0.0
 var weight_shift := 0.0                          # target pelvis x, mm
+var next_step := 0.0                             # restless feet: next step in place
 var weight_shift_at := 0.0
 var demo := false
 var demo_i := -1
@@ -427,6 +428,10 @@ func _motion(snap: Dictionary, now: float) -> void:
 	if speaking and lvl > 0.45 and now - last_beat > 1.5 and not gestures.busy(now):
 		last_beat = now
 		gestures.play("beat", now)
+	if now >= next_step:                          # restless feet: a small step in place every 7-15 s
+		next_step = now + randf_range(7.0, 15.0)
+		if (st == "idle" or st == "listening" or st == "thinking") and not gestures.busy(now):
+			gestures.play("step_L" if randf() < 0.5 else "step_R", now)
 	if now >= weight_shift_at:                    # idle weight shift every 10-20 s
 		weight_shift_at = now + randf_range(10.0, 20.0)
 		weight_shift = randf_range(-8.0, 8.0) if st == "idle" else 0.0
@@ -442,6 +447,12 @@ func _motion(snap: Dictionary, now: float) -> void:
 	_add(pose, "torso", Vector3.ZERO, Vector3(0, 4.0 * sin(t * TAU / 4.5), 0))                      # breath
 	_add(pose, "pelvis", Vector3(0, 0, -0.18 * _pelvis_x), Vector3(_pelvis_x, 0, 0))                  # weight shift
 	_pelvis_x = lerpf(_pelvis_x, weight_shift, 0.01)
+	var free := absf(_pelvis_x) * 0.8                                                                  # the unloaded leg relaxes
+	var fl := "L" if _pelvis_x > 0.0 else "R"
+	_legs(pose, fl, free)
+	var kb := 0.8 + 0.8 * sin(t * TAU / 4.5 - 1.0)                                                     # knees breathe
+	_legs(pose, "L", kb)
+	_legs(pose, "R", kb)
 	var torso_rot: Vector3 = pose["torso"][0] if pose.has("torso") else Vector3.ZERO
 	var head := Vector3(-0.6 * torso_rot.x, -0.6 * torso_rot.y, 0.0)                                   # look-at: counter the lean
 	head += Vector3(0.3 * face.gaze.y, 0.3 * face.gaze.x, 0.0)                                         # follow the glance a little
@@ -470,6 +481,13 @@ func _motion(snap: Dictionary, now: float) -> void:
 
 
 var _pelvis_x := 0.0
+
+
+## Fold one leg by `a` degrees with the foot kept flat (hip -a, knee +2a, ankle -a; thigh and shin are equal).
+static func _legs(pose: Dictionary, side: String, a: float) -> void:
+	_add(pose, "hip_ball_" + side, Vector3(-a, 0, 0), Vector3.ZERO)
+	_add(pose, "knee_" + side, Vector3(2.0 * a, 0, 0), Vector3.ZERO)
+	_add(pose, "ankle_ball_" + side, Vector3(-a, 0, 0), Vector3.ZERO)
 
 
 static func _add(pose: Dictionary, j: String, rot: Vector3, pos: Vector3) -> void:

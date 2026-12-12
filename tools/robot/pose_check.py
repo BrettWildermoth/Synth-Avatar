@@ -133,7 +133,7 @@ def arm_clearance(a):
     return min(torso_sdf(p) - r for p, r in pts)
 
 
-def solve_line(tip, direction, palm, hf, w_dir=40000, elbow_max_y=560, wrist_max=50):
+def solve_line(tip, direction, palm, hf, w_dir=40000, elbow_max_y=560, wrist_max=50, w_contact=6):
     """Fingertips at `tip`, fingers along `direction`, hand local +X along `palm`, palm resting on the helmet,
     arm clear of the torso."""
     TIP = np.asarray(tip, float); D1 = np.asarray(direction, float) / np.linalg.norm(direction)
@@ -144,7 +144,7 @@ def solve_line(tip, direction, palm, hf, w_dir=40000, elbow_max_y=560, wrist_max
         c = np.sum((a["tip"] - TIP) ** 2)
         c += w_dir * (1 - a["up"] @ D1) + 0.25 * w_dir * (1 - (a["hand"].M @ np.array([1.0, 0, 0])) @ P1)
         m = min([helmet_sdf(k, hf) for k in a["hand_corners"]] + [helmet_sdf(k, hf) - 10.5 for k in a["caps"]])
-        c += 60 * max(0, -m) ** 2 + 6 * (m - 1) ** 2                  # touching, never inside the helmet
+        c += 60 * max(0, -m) ** 2 + w_contact * (m - 1) ** 2           # touching, never inside the helmet
         c += 60 * max(0, 3 - arm_clearance(a)) ** 2                   # arm clear of the torso by 3 mm
         c += 2.0 * max(0, a["elbow"][1] - elbow_max_y) ** 2
         c += 0.02 * (q[4] ** 2 + q[5] ** 2 + q[6] ** 2)
