@@ -28,7 +28,7 @@ Agreed in the planning chat (details in `docs/05-synth-robot-brief.md`):
 - **Body = real-time 3D:** rigid parts with origins on the pivots, one bone per part, glTF `.glb`. Sizes, pivot heights
   and the bone list: `docs/robot-reference-sheet.png` (1000 mm tall; front view sets heights/widths, side sets depths).
 - **Gestures:** clips (wave, nod, shrug, point, thinking, happy bounce, listening lean) + procedural idle/look-at layers.
-- **Voice:** `af_jessica` reads female → a less gendered voice and/or a subtle retro machine effect; A/B with Brett.
+- **Voice:** `am_fenrir` pitched up 5 semitones (Brett's pick from the samples, D32; `pitch` in `~/.synth/voice.json`).
 - Unchanged: bus, hooks, MCP, voice process, ears, call mode, interrupt, transcript, `synth up`.
 
 **Decided (D32, 2026-12-12):** Godot 4.8 renderer (`tools/godot/`, gitignored), scripted `bpy` mesh (`tools/robot/`

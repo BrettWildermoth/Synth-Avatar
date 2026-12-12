@@ -37,9 +37,9 @@ EAR = dict(bezel=175, ring=130, proud=38)
 TORSO = (236, 230, 290)     # W, D, H (sheet: 320 incl. the overlap with the pelvis; waist 185 deep)
 PELVIS = (236, 170, 90)
 LAMP = dict(ring=57, bezel=78)
-UPPER_ARM = (75, 112)       # dia, length (shoulder -> elbow)
-FOREARM = (80, 109)
-HAND = (60, 107)
+UPPER_ARM = (100, 112)      # width, length (shoulder -> elbow); chunky rounded segments like the legs (Brett)
+FOREARM = (105, 109)
+HAND = (72, 107)
 THIGH = (125, 114, 114)     # W, D, length
 SHIN = (125, 114, 109)
 FOOT = (120, 200, 81)       # W, D, H
@@ -151,6 +151,15 @@ def capsule(name, mat, dia, length, top, origin=None, tilt_deg=0.0, tilt_axis="y
     for p in o.data.polygons:
         p.use_smooth = True
     o.rotation_euler = (math.radians(tilt_deg), 0, 0) if tilt_axis == "x" else (0, math.radians(tilt_deg), 0)
+    return o
+
+
+def segment(name, mat, width, length, top, tilt_deg=0.0, radius=40, overlap=24):
+    """A chunky limb segment: rounded box width×width×(length+overlap) hanging from the pivot `top`, tilted outwards."""
+    o = rounded_box(name, mat, (width, width, length + overlap), (0, 0, -(length + overlap) / 2 + overlap / 2),
+                    origin=(0, 0, 0), radius=radius)
+    o.location = Vector(top) * MM
+    o.rotation_euler = (0, math.radians(tilt_deg), 0)
     return o
 
 
@@ -283,25 +292,25 @@ def build():
         sp = (sx * SHOULDER_X, 0, Z["shoulder"])
         shoulder = empty(f"shoulder_{side}", sp)
         parent(shoulder, torso)
-        ball = sphere(f"shoulder_ball_{side}", "chrome", 90, sp, origin=sp)
+        ball = sphere(f"shoulder_ball_{side}", "chrome", 104, sp, origin=sp)
         parent(ball, shoulder)
-        ua = capsule(f"upper_arm_{side}", "pearl", UPPER_ARM[0], UPPER_ARM[1] + 20, sp, tilt_deg=-sx * A_POSE)
+        ua = segment(f"upper_arm_{side}", "pearl", UPPER_ARM[0], UPPER_ARM[1], sp, tilt_deg=-sx * A_POSE, radius=40)
         parent(ua, shoulder)
         # elbow pivot = end of the tilted upper arm
         ep = Vector(sp) + Vector((sx * math.sin(math.radians(A_POSE)), 0, -math.cos(math.radians(A_POSE)))) * UPPER_ARM[1]
-        eb = sphere(f"elbow_ball_{side}", "chrome", 80, ep, origin=ep)
+        eb = sphere(f"elbow_ball_{side}", "chrome", 92, ep, origin=ep)
         parent(eb, ua)
-        fa = capsule(f"forearm_{side}", "pearl", FOREARM[0], FOREARM[1] + 16, ep, tilt_deg=-sx * FORE_OUT)
+        fa = segment(f"forearm_{side}", "pearl", FOREARM[0], FOREARM[1], ep, tilt_deg=-sx * FORE_OUT, radius=42)
         parent(fa, eb)
         wp = ep + Vector((sx * math.sin(math.radians(FORE_OUT)), 0, -math.cos(math.radians(FORE_OUT)))) * FOREARM[1]
-        wb = sphere(f"wrist_ball_{side}", "chrome", 56, wp, origin=wp)
+        wb = sphere(f"wrist_ball_{side}", "chrome", 68, wp, origin=wp)
         parent(wb, fa)
-        hand = rounded_box(f"hand_{side}", "pearl", (HAND[0], 34, 58), wp + Vector((0, 0, -36)), origin=wp, radius=16)
+        hand = rounded_box(f"hand_{side}", "pearl", (HAND[0], 44, 66), wp + Vector((0, 0, -40)), origin=wp, radius=20)
         parent(hand, wb)
-        for i, dx in enumerate((-18, 0, 18)):
-            f = capsule(f"finger_{side}{i}", "pearl", 16, 46, wp + Vector((dx, 0, -62)))
+        for i, dx in enumerate((-23, 0, 23)):
+            f = capsule(f"finger_{side}{i}", "pearl", 21, 54, wp + Vector((dx, 0, -68)))
             parent(f, hand)
-        th = capsule(f"thumb_{side}", "pearl", 15, 36, wp + Vector((sx * 30, -4, -40)), tilt_deg=-sx * 35)
+        th = capsule(f"thumb_{side}", "pearl", 19, 42, wp + Vector((sx * 36, -6, -44)), tilt_deg=-sx * 35)
         parent(th, hand)
 
     # legs

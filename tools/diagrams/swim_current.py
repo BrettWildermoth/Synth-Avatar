@@ -82,7 +82,7 @@ box("B", 0, "MCP server", "speak · set_state · caption\nmute · status · stdi
 box("C", 0, "Event bus", "own process (D21) · ws 8765\nhttp 8766 · snapshot · TTL revert")
 box("D", 0, "Console display", "one line per event\n+ status-light colour hint")
 box("E", 0, "Robot window (next)", "brief 05 · 3D body + screen face\nreplaces the removed face (D31)", dashed=True, fc="white")
-box("F", 0, "Voice (Kokoro)", "say → chunks → audio · 30 Hz mouth\nspeech start/end · summaries", dot=True)
+box("F", 0, "Voice (Kokoro)", "am_fenrir +5 · say → chunks → audio\n30 Hz mouth · speech start/end", dot=True)
 ya = lane_y[0] + h + 0.45                                   # hooks → bus, routed over the MCP box
 path([(cols["A"] + 3.0, lane_y[0] + h), (cols["A"] + 3.0, ya), (cols["C"] - 3.0, ya), (cols["C"] - 3.0, lane_y[0] + h)])
 arrow((cols["B"] + BW / 2, lane_y[0]), (cols["C"] - BW / 2, lane_y[0]), "say, state …", ly=1.0)
@@ -102,7 +102,7 @@ arrow((cols["D"] - 4.0, lane_y[1] + h), (cols["C"] + BW / 2 - 0.8, lane_y[0] - h
 box("A", 2, "02 Whisper", "small.en int8 + glossary · 0.15 s\nWER 2 % · D18")
 box("B", 2, "04 Agent SDK", "Haiku 0.95 s to first sentence\nwarm-up turn · D20")
 box("D", 2, "RESULTS.md", "all 11 targets met · test 6: 1.87 s turn\n(LivePortrait tests removed, D31)")
-box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\nsamples_robot.py: male voices +3/+5", dot=True)
+box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\nam_fenrir +5 semitones picked (D32)")
 # Robot lane (3): R1 in progress (D32)
 box("A", 3, "Parts sheet", "robot-reference-sheet.png\n1000 mm · pivots · materials")
 box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n51 parts · 55k faces · 10 s", dot=True)
@@ -196,7 +196,7 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: Brett judges the R1 stills and picks the voice (O8) · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: Brett judges the R1 stills; am_fenrir +5 heard in a call · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))

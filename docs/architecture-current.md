@@ -22,7 +22,7 @@ server** (`speak`, `set_state`, `show_caption`, `set_mute`, `get_status`, stdio,
 Verified end to end with a headless Claude Code run: tool states per call, `speak` → `say` on the console,
 Stop → one-sentence summary.
 
-**App, phase 3:** `synth voice` — Kokoro-82M on CUDA (TF32 off, `af_jessica`, 2.3 s load) in its own process, fed by
+**App, phase 3:** `synth voice` — Kokoro-82M on CUDA (TF32 off, `am_fenrir` pitched up 5 semitones by resampling (D32), 2.3 s load) in its own process, fed by
 `say` events: sentence chunks (first clause early), sounddevice playback whose callback is the clock, `speech start/end`
 and `mouth` levels at 30 Hz (level = 150–1200 Hz vowel-band envelope, 40/60 ms; shape = spectral centroid; read at the
 DAC time, the 200 ms MME buffer compensated), emotion published for the duration, mute honoured, Stop summaries
@@ -74,8 +74,7 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 - **Robot R1:** Brett to judge the first-pass stills (`assets/robot/previews/strip.png`): proportions, the helmet and
   screen, the chunkiness of arms and legs, materials. Known first-pass gaps: no panel lines or screws, plain torso
   (no shoulder caps), simple hands.
-- **Voice (O8):** Brett to pick a voice and pitch from `spike/03_kokoro/samples/_robot_all.wav` (am_michael /
-  am_fenrir / bm_george at +0 / +3 / +5 semitones); the pitch shift goes into the voice process after the pick.
+- Voice: Brett picked `am_fenrir` +5 (O8 closed); in the voice process, to be heard in a call.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
 - Voice: Brett to judge the summary-speaking default in real sessions. A genderless voice is O8.

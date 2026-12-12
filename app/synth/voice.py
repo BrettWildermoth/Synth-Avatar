@@ -14,7 +14,9 @@ speech duration plus about 2 s, then re-publishes it at `speech end` with EMOTIO
 voice stops whatever the pace was. `muted` drops requests; `interrupt` aborts the output
 stream (flushes the buffered 200 ms), drops the queue and ends every open utterance. Stop-hook `summary` events are
 spoken when `speak_summaries` is on and Claude did not `speak` itself this turn (O5).
-Config ~/.synth/voice.json: voice, speed, device, speak_summaries, model_dir.
+Config ~/.synth/voice.json: voice, speed, pitch (semitones), device, speak_summaries, model_dir. Synth the robot (D32):
+`am_fenrir` pitched up 5 semitones (Kokoro runs at speed / 2^(5/12), the audio is resampled by the same factor: pitch
+and formants rise, the duration stays, no vocoder; Brett picked it from spike/03_kokoro/samples_robot.py).
 """
 from __future__ import annotations
 
@@ -42,7 +44,8 @@ EMOTION_TAIL_MS = 1500                           # the mood face (grin) stays th
 GAMMA = 0.8
 CFG = Path.home() / ".synth" / "voice.json"
 APP = Path(__file__).resolve().parents[1]
-DEFAULTS = dict(voice="af_jessica", speed=1.0, device=None, speak_summaries=True, model_dir=str(APP / "models" / "kokoro"))
+DEFAULTS = dict(voice="am_fenrir", speed=1.0, pitch=5.0, device=None, speak_summaries=True,
+                model_dir=str(APP / "models" / "kokoro"))
 
 
 def config() -> dict:
@@ -111,7 +114,7 @@ def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_m
 class KokoroSynth:
     """Kokoro-82M via kokoro-onnx on the CUDA execution provider, TF32 off (D17); CPU if CUDA is unavailable."""
 
-    def __init__(self, model_dir: Path, voice: str = "af_jessica", speed: float = 1.0):
+    def __init__(self, model_dir: Path, voice: str = "am_fenrir", speed: float = 1.0, pitch: float = 5.0):
         import onnxruntime as ort
         from kokoro_onnx import Kokoro
         ort.set_default_logger_severity(3)
@@ -123,13 +126,18 @@ class KokoroSynth:
         sess = ort.InferenceSession(str(model_dir / "kokoro-v1.0.onnx"), providers=providers)
         self.provider = sess.get_providers()[0]
         self.k = Kokoro.from_session(sess, str(model_dir / "voices-v1.0.bin"))
-        self.voice, self.speed = voice, speed
+        self.voice, self.speed, self.pitch = voice, speed, pitch
         self.synth("Hi.")                                            # warm-up
 
     def synth(self, text: str) -> np.ndarray:
-        audio, sr = self.k.create(text, voice=self.voice, speed=self.speed, lang="en-us")
+        f = 2 ** (self.pitch / 12)                                   # pitch shift by resampling (D32): synthesise slower
+        audio, sr = self.k.create(text, voice=self.voice, speed=self.speed / f, lang="en-us")
         assert sr == SR, sr
-        return np.asarray(audio, dtype=np.float32)
+        a = np.asarray(audio, dtype=np.float32)
+        if f != 1.0:
+            n = int(round(len(a) / f))
+            a = np.interp(np.arange(n) * f, np.arange(len(a)), a).astype(np.float32)
+        return a
 
 
 # -- playback ------------------------------------------------------------------------------------------------------
@@ -335,7 +343,7 @@ def run(test_line: str | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     cfg = config()
     t0 = time.time()
-    synth = KokoroSynth(Path(cfg["model_dir"]), cfg["voice"], cfg["speed"])
+    synth = KokoroSynth(Path(cfg["model_dir"]), cfg["voice"], cfg["speed"], cfg.get("pitch", 0.0))
     log.info("Kokoro ready on %s in %.1f s (voice %s)", synth.provider, time.time() - t0, cfg["voice"])
     player = Player(cfg["device"])
     if test_line:
