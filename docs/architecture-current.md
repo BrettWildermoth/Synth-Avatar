@@ -98,7 +98,9 @@ the GPU is free while listening and thinking (the spike's contention item). `syn
 - GPU contention: STT 0.15 → 0.42 s and TTS 0.20 → 0.43 s beside the 30 fps render loop; render p90 up to 62 ms while a
   sentence is synthesised. App: the idle loop is cached and replayed while listening/thinking (phase 5); the envelope is
   computed in the voice process. Re-measure STT/TTS beside `synth face` in a live call.
-- Face (phase 5): Brett to judge the live look (mouth on the D2 shapes with the voice's envelope, happy source swap,
+- **Robot redesign (2026-12-12, brief `05-synth-robot-brief.md`):** Synth becomes a genderless retro robot; the
+  LivePortrait face below is to be retired once the robot renderer works. Plan to be agreed with Brett first.
+- Face (phase 5, superseded by the robot redesign): Brett to judge the live look (mouth on the D2 shapes with the voice's envelope, happy source swap,
   blink schedule, 25 fps) in a call; thinking / puzzled / concerned deltas at gain 1 are placeholders (Brett: only happy
   and neutral read in the sprite test). The happy source cross-fade renders twice for 4 frames (~70 ms each).
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
@@ -112,4 +114,4 @@ the GPU is free while listening and thinking (the spike's contention item). `syn
 
 ## Designed, not built yet
 
-Always-listening + VAD, barge-in by voice, model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).
+Robot Synth (3D body + code-drawn screen face, brief 05; replaces the LivePortrait face) · Always-listening + VAD, barge-in by voice, model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).

@@ -3,6 +3,7 @@
 A personal home project: give Claude a face and a voice — the avatar is called **Synth** — so talking to it feels like a
 video call rather than a chat window. A Gemini-generated character on the PC monitor
 listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion was dropped 2026-12-12, D26.)
+**2026-12-12: Synth is being redesigned as a genderless retro robot. Read "START HERE" below first.**
 
 ## How Brett works — read this first
 
@@ -12,7 +13,34 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Current status (2026-12-09)
+## START HERE (2026-12-12): Synth becomes a robot
+
+**Brett's decision (claude.ai planning chat, 2026-12-12):** a female, human-looking avatar is not the right fit.
+Synth must read as a **genderless, friendly, retro-futurist robot**: clearly a machine, not a modern "creepy"
+humanoid, not modelled on any film robot. The Gemini character is retired, and so is the LivePortrait face built on
+her (phase 5, D27) once the robot works. Record this as **D28** (plus follow-on decisions) before anything else.
+
+Agreed in the planning chat (details in `docs/05-synth-robot-brief.md`):
+- **Look:** Gemini robot views in `assets/source/robot/` (`front.jpg` is the master). Big helmet head whose whole front
+  is **one large blank screen**; ear pods and chest lamp with cyan rings; chibi proportions; round ball joints everywhere.
+- **Face = code** drawn onto the screen every frame (eyes, brows, glowing mouth bars from the voice's `mouth` events).
+  Status lights = ear rings + chest lamp (replace the jacket piping).
+- **Body = real-time 3D:** rigid parts with origins on the pivots, one bone per part, glTF `.glb`. Sizes, pivot heights
+  and the bone list: `docs/robot-reference-sheet.png` (1000 mm tall; front view sets heights/widths, side sets depths).
+- **Gestures:** clips (wave, nod, shrug, point, thinking, happy bounce, listening lean) + procedural idle/look-at layers.
+- **Voice:** `af_jessica` reads female → a less gendered voice and/or a subtle retro machine effect; A/B with Brett.
+- Unchanged: bus, hooks, MCP, voice process, ears, call mode, interrupt, transcript, `synth up`.
+
+**Open for Brett (propose, don't decide):** mesh source (the brief suggests a scripted `bpy` build in its own venv
+first; alternatives: Brett models it in Blender/SolidWorks, or AI image-to-3D as reference only), renderer (Godot 4 vs
+three.js in a borderless webview), voice option, gesture list and phase order.
+
+**Done 2026-12-12:** D28–D30 + O6–O9 in `03-decisions.md`; design spec §3.3 / §3.4 / §5 / §6 / §7 rewritten for the
+robot; brief, sheet, robot views and the diagram committed. **Robot plan proposed to Brett (R1 mesh → R2 renderer +
+screen face → R3 life → R4 voice; Godot 4 + scripted `bpy` mesh recommended) — waiting for his approval / picks on
+O6–O9.** Don't keep tuning the LivePortrait face or the Gemini moods; don't delete them yet either.
+
+## Current status (2026-12-12, before the robot redesign)
 
 - Design agreed in a claude.ai planning chat; captured in `docs/`.
 - Avatar art generated (Gemini) and proven: variants are pixel-aligned with the base and
@@ -35,8 +63,8 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   variant swapped in as the source while idle, neutral idle loop cached (2 ms/frame), `synth up` starts it by default
   (`--sprite` for the old window). Measured: load ~4 s, live frame 35 ms, 24–25 fps shown. 48 tests. Brett has not yet
   judged it live.
-- **Next step: Brett's live call with the face, then phase 7 items (always-listening + VAD barge-in, model switching,
-  transcript window)** — plan first, agree with Brett, then build. Small open item: Whisper says "Thank you." for a press
+- ~~Next step: Brett's live call with the face~~ → superseded by the robot redesign (START HERE above). Phase 7 items
+  (always-listening + VAD barge-in, model switching, transcript window) come after it. Small open item: Whisper says "Thank you." for a press
   with no speech (energy gate).
 
 ## Pick up here (2026-12-12, phase 5 done)
@@ -105,6 +133,7 @@ How:
 2. `docs/02-spike-plan.md` — what to measure first, and pass criteria
 3. `docs/03-decisions.md` — what is decided, why, and what is still open
 4. `docs/architecture-current.md` + `docs/diagrams/avatar-architecture-current.png` — what is actually built now
+5. `docs/05-synth-robot-brief.md` + `docs/robot-reference-sheet.png` — the robot redesign (start here)
 
 ## Environment
 

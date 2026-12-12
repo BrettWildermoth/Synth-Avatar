@@ -15,9 +15,7 @@ ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis("
 
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
-HEADSHOT = REPO / "assets" / "source" / "gemini" / "happy.jpg"
-if not HEADSHOT.exists():
-    HEADSHOT = Path("/mnt/user-data/uploads/18c47f8d-image.jpg")
+HEADSHOT = REPO / "assets" / "source" / "robot" / "front.jpg"   # Synth the robot (D28), not the retired Gemini character
 OUT = REPO / "docs" / "diagrams" if (REPO / "docs").exists() else Path(".")
 OUT.mkdir(parents=True, exist_ok=True)
 INK = "#1d2230"; MUTED = "#5b6475"; YEL = "#f2b705"
@@ -170,7 +168,37 @@ ax.imshow(c0 * (1 - grad) + c1 * grad, extent=(0, W, BY0, H), aspect="auto", zor
 for lw, a in [(7, 0.08), (4, 0.18), (1.6, 0.9)]:  # neon underline
     ax.plot([0, W], [BY0, BY0], color="#37d5ff", lw=lw, alpha=a, solid_capstyle="butt", zorder=1)
 # headshot (smiling variant), circular with neon ring
-hs = Image.open(HEADSHOT).convert("RGB").crop((300, 75, 580, 355)).resize((400, 400), Image.LANCZOS)
+# Synth's screen face is drawn in code, as it will be in the app (brief 05)
+def synth_face(img):
+    """Draw Synth's neutral-happy screen face (glowing eyes + equaliser smile) onto the front view (832×1248)."""
+    from PIL import ImageDraw, ImageFilter
+    S = 4                                                   # supersample for smooth edges
+    x0, y0, x1, y1 = 246, 216, 586, 497                     # screen bbox in front.jpg
+    W, H = (x1 - x0) * S, (y1 - y0) * S
+    lay = Image.new("L", (W, H), 0); d = ImageDraw.Draw(lay)
+    cx, ey = (x1 - x0) / 2, 118                             # face centre x, eye centre y (screen coords)
+    for sx in (-1, 1):                                      # eyes: tall rounded pills
+        ex = cx + sx * 72
+        d.rounded_rectangle([(ex - 24) * S, (ey - 36) * S, (ex + 24) * S, (ey + 36) * S], radius=24 * S, fill=255)
+    # mouth: equaliser bars along a gentle smile
+    n, span, my = 9, 150, 186
+    for i in range(n):
+        t = i / (n - 1) - 0.5
+        bx = cx + t * span; by = my + 12 * (1 - 4 * t * t)       # smile curve: centre lowest, ends lifted
+        h = 10 + 16 * (1 - abs(t) * 1.6)
+        d.rounded_rectangle([(bx - 6) * S, (by - h / 2) * S, (bx + 6) * S, (by + h / 2) * S], radius=6 * S, fill=230)
+    lay = lay.resize((x1 - x0, y1 - y0), Image.LANCZOS)
+    glow = lay.filter(ImageFilter.GaussianBlur(9))
+    col = np.array([90, 225, 255], float) / 255
+    base = np.asarray(img.convert("RGB")).astype(float) / 255
+    reg = base[y0:y1, x0:x1]
+    a = np.asarray(lay, float)[..., None] / 255; g = np.asarray(glow, float)[..., None] / 255
+    reg = reg + g * col * 0.9                               # soft glow on the glass
+    reg = reg * (1 - a) + a * (col * 0.55 + 0.45)           # bright core, slightly white-hot
+    base[y0:y1, x0:x1] = np.clip(reg, 0, 1)
+    return Image.fromarray((base * 255).astype(np.uint8))
+
+hs = synth_face(Image.open(HEADSHOT)).crop((136, 60, 696, 620)).resize((400, 400), Image.LANCZOS)
 hs = np.asarray(hs).astype(float) / 255
 yy, xx = np.mgrid[0:400, 0:400]; m = ((xx - 199.5) ** 2 + (yy - 199.5) ** 2) <= 199.5 ** 2
 rgba = np.dstack([hs, m.astype(float)])
@@ -199,9 +227,9 @@ ax.text(bx + bw, by - 0.95, "headroom ~6 ms", fontsize=9, color="#9aa8c7", va="c
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(design spec phase 7; next: Brett's live call with the face, then phase 7 polish — plan first)",
+ax.text(17.5, 10.9, "(next: the robot redesign, docs/05-synth-robot-brief.md — plan first; then phase 7 polish)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Always-listening + VAD", "phase 7 · barge-in by voice"), ("Model switching", "phase 7 · Opus on request"),
+todo = [("Robot Synth (3D)", "brief 05 · replaces the face"), ("Always-listening + VAD", "phase 7 · barge-in by voice"), ("Model switching", "phase 7 · Opus on request"),
         ("Transcript window", "phase 7 · if the terminal is not enough")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):
@@ -213,7 +241,7 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: face judged live (mouth, happy swap, blinks) · thinking/puzzled/concerned deltas placeholders · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: robot redesign plan (brief 05) — the LivePortrait face is to be retired · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))

@@ -1,7 +1,9 @@
 # 01 — Design specification
 
-Status: **spike complete (2026-12-09, D20), phases 1–3 built** (event bus, hooks, MCP server, console display, sprite
-window, voice out — `app/`).
+Status: **spike complete (2026-12-09, D20), phases 1–5 built** (event bus, hooks, MCP server, console display, sprite
+window, voice out, call mode, LivePortrait face — `app/`). **2026-12-12, D28: Synth is being redesigned as a
+genderless retro robot** (brief `05-synth-robot-brief.md`); §3.3, §3.4, §5, §6 below describe the robot, the
+retired Gemini / LivePortrait path is kept in short *(retired: …)* notes.
 Amendments from the build are marked *(built: …)*. What exists right now: `architecture-current.md`.
 
 ## 1. Goal
@@ -30,7 +32,7 @@ Non-goals (for now): multi-user, cloud hosting, the claude.ai web app, sending v
                                                         │ audio level / timing               │
                                                         ▼                                    │
  Claude Code (VS Code) ──► MCP server  ──►  ┌──────────────────────┐ ──► [Avatar window]     │
-                     └──► hooks CLI    ──►  │ Event bus (WebSocket) │      LivePortrait       │
+                     └──► hooks CLI    ──►  │ Event bus (WebSocket) │      robot Synth (3D)   │
                                             └──────────────────────┘                         │
               └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -77,40 +79,43 @@ Claude directly. That keeps the PC avatar and any future display interchangeable
   for now: You / Synth / on-screen detail; a window later if the terminal is not enough.)*
 
 ### 3.3 Avatar renderer (PC window)
-- **Primary: LivePortrait** animating `base` (framing B, waist-up) on the RTX 4070.
-  - Drivers: a small library of short **motion clips per state** (idle sway + blinks,
-    listening nod, thinking look-away, head tilt for confused, etc.) plus live
-    **mouth-open control** driven by the TTS audio level while speaking.
-  - To keep GPU load and fan noise down, idle may play a pre-rendered loop; live inference
-    runs for speech and state transitions.
-- **Fallback: sprite compositor** using the proven Gemini face set (base + masked face
-  rectangles + tintable piping glow). Same events, no GPU needed. This is also the art
-  path for the board. *(built, phase 2, D23: `synth window`, pygame-ce, 30 fps, ~8 ms a frame; `synth assets`
-  builds plate / glow / face sprites + manifest into `assets/build/`; the Look state machine in `synth/look.py`
-  implements the table in 3.4 — mouth cross-faded closed → small → ah/oo from the `mouth` level (floor 0.35, span 0.50 of the
-  normalised 150–1200 Hz vowel-band envelope, 40/60 ms, so syllable troughs close it; the voice reads the level at the
-  DAC time, not at the buffer-fill position, so the mouth is on the sound and not ~200 ms ahead of it), the wide
-  mouth blends ah → oo continuously by the spectral `shape`, expression changes cross-fade over 100 ms, oo from the spectral `shape`, blinks
-  every 3–5 s, chase = brightness sweep down the glow; `say` / `summary` / `caption` show as captions.
-  Moods while speaking: the mood face (grin before and after the line) is swapped for a `<mood>_talk` sprite
-  — expression in the eyes and cheeks, neutral mouth — and the mouth sprites are lower-face RGBA overlays,
-  so the mouth is neutral between words and the grin never flashes mid-sentence.)*
-- **Piping glow = status light:** the jacket's neon piping is a separate glow layer
-  (`base − piping_off`) recoloured per state.
-- Window: borderless, resizable, optional always-on-top; captions overlay optional.
+
+**Synth the robot** (D28–D30): a real-time 3D body with a face drawn in code on its screen, in the same borderless
+480×800 portrait window, started by `synth up` and driven by the same bus events as every earlier renderer
+(`snapshot`, `state`, `emotion`, `speech`, `mouth`, `caption`, `say`, `summary`, `notify`, `interrupt`, `shutdown`).
+
+- **Body:** one glTF (`.glb`) of rigid parts, each on its own bone, origins on the pivots of the reference sheet
+  (`docs/robot-reference-sheet.png`: 1000 mm tall, chibi, head ≈ 40 % of the height). Pearl-gloss shells, satin
+  chrome ball joints, bronze trim, cyan emissive rings, black glass screen. Renders in ~1 ms on the 4070, so the GPU
+  stays free for Whisper and Kokoro.
+- **Screen face:** a texture drawn every frame (eyes that blink / glance / squash, brows per mood, a glowing bar or
+  equaliser mouth from the voice's `mouth` level and `shape`), applied as the screen's emissive layer. Captions as now.
+- **Status lights:** the ear-pod rings and the chest lamp are the Look table of 3.4 (they replace the jacket piping).
+- **Life:** gesture clips (idle breathe / bob, listening lean-in, nod, head tilt, thinking hand-to-chin + look up, wave,
+  point, shrug, happy bounce, working head-down) blended with procedural layers (look-at the camera, speech-timed head
+  moves, weight shift, micro-motion, blinks), so it never freezes.
+- **Renderer:** Godot 4 proposed (glTF, animation blending, built-in WebSocket client, environment reflections and glow
+  for chrome and emissives); alternative three.js in a borderless webview (O7). Window: borderless, always-on-top
+  toggle, drag to move, Esc stops everything via `shutdown`, same as the earlier windows.
+
+*(retired by D28, both still in `app/` until the robot works in a live call: the **LivePortrait face** `synth face`,
+phase 5, D27 — own venv, TensorRT, 35 ms a frame, moods as keypoint deltas with the happy variant as the source while
+idle, neutral idle loop cached at 2 ms; and the **sprite window** `synth window`, phase 2, D23 — pygame-ce, Gemini face
+set composited per state, mouth cross-faded from the D19 envelope. Everything learned about the mouth lives on in
+the voice process: vowel-band envelope at the DAC time, shape from the spectral centroid, 40/60 ms smoothing.)*
 
 ### 3.4 States and their look
 
-| State | Trigger | Face / motion | Piping |
+| State | Trigger | Screen face / body | Ear rings + chest lamp |
 |---|---|---|---|
-| idle | nothing happening | blinks, breathing, slight sway | slow cyan pulse |
-| listening | Brett talking / prompt submitted | eyes forward, small nods | brighter cyan |
-| thinking | waiting for first token | glance up/aside | light chases along piping |
-| working | Claude running tools | focused, occasional glance | faster chase |
-| speaking | TTS playing | mouth from audio level, expression from `emotion` | steady |
-| happy / puzzled / concerned | `emotion` hint or MCP call | matching expression | tint per mood |
-| error | failure reported | concerned | red |
-| sleeping | long idle / quiet hours | eyes closed | dim |
+| idle | nothing happening | blinks, slow glance, breathe / bob, weight shift | slow cyan pulse |
+| listening | Brett talking / prompt submitted | eyes on the camera, lean-in, small nods | brighter cyan |
+| thinking | waiting for first token | eyes up and aside, hand to chin | light chases round the rings |
+| working | Claude running tools | eyes down, busy, occasional glance | amber, faster chase |
+| speaking | TTS playing | mouth bars from `mouth` level + shape, speech-timed head moves, expression from `emotion` | steady cyan |
+| happy / puzzled / concerned | `emotion` hint or MCP call | brows + eye shape; happy bounce / head tilt / lowered brows | tint per mood |
+| error | failure reported | concerned brows, slight shrink | red |
+| sleeping | long idle / quiet hours | eyes closed, screen dimmed, slumped | dim |
 
 ### 3.5 Claude Code integration (coding sessions in VS Code)
 - **MCP server** (`avatar-mcp`, Python, stdio, registered with `claude mcp add`). Tools:
@@ -163,16 +168,19 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 
 ## 5. Assets
 
-- Source: `assets/source/gemini/` — 848×1264, pixel-aligned (measured offset 0,0 for all).
-- Framing **B**: native 1:1 crop of the base to 480×800 (x 184–664, y 10–810) — sharper
-  and expressions readable. Re-check the crop window if LivePortrait output size differs.
-- Face set: base, blink, halfblink, mouth_small, mouth_ah, mouth_oo, happy, thinking,
-  puzzled, concerned. Missing (optional): mouth_ee, empty background plate. Derived at build:
-  `<mood>_talk` (mood minus its mouth) and the mouth_* sprites as RGBA overlays limited to the lower face.
-- Glow layer: `base − piping_off` (clip ≥ 0), recoloured per state.
-- Asset pipeline (sprites/board): composite face variant onto the **piping-off** base
-  with a feathered diff mask → cut a fixed face rectangle → convert (RGB888 or dithered
-  RGB565) → pack + `manifest.json` (states → layers, frames, fps, loop).
+- **Robot references:** `assets/source/robot/` — `front.jpg` (master), `side.jpg`, `back.jpg`, `three_quarter.jpg`,
+  `head_side.jpg` (Gemini, 2026-12-12, flat `#10131C` background). Parts, sizes, pivots, materials:
+  `docs/robot-reference-sheet.png` (front sets heights and widths, side sets depths; the AI views differ by a few %).
+- **Mesh:** `assets/robot/synth.glb` built by a script from the parts spec (O6: `bpy` in its own venv, proposed) —
+  primitives with bevels, one object per part, origin on its pivot, armature with one bone per part, PBR materials,
+  turntable previews rendered headless for review. Rebuilt whenever the spec changes.
+- **Screen face:** no image assets; drawn by the renderer from a small parameter set (eye openness / squash / gaze,
+  brow angle and height per mood, mouth bar heights from the envelope). Reference mock-up: the banner headshot in
+  `tools/diagrams/swim_current.py` (`synth_face`).
+- **Gestures:** short clips, keyframed in the renderer's editor or by script, named per state (3.4) and per gesture.
+
+*(retired by D28: `assets/source/gemini/` and the sprite build pipeline in `synth assets`; the LivePortrait weights
+and TensorRT engine in `spike/`. Kept until the robot replaces them in a live call.)*
 
 ## 6. Phases (after the spike)
 
@@ -180,17 +188,24 @@ after `ttl_ms`; `mouth` only valid between speech start/end.
 2. ~~**Sprite avatar window** on the PC (fallback renderer) — proves states end to end.~~ Built 2026-12-09.
 3. ~~**Voice out:** Kokoro streaming TTS + mouth level events; `speak` tool works.~~ Built 2026-12-09.
 4. ~~**Call mode:** push-to-talk → Whisper → Agent SDK → TTS; transcript panel.~~ Built 2026-12-09.
-5. **LivePortrait renderer** with motion clips + audio-driven mouth.
+5. ~~**LivePortrait renderer** with motion clips + audio-driven mouth.~~ Built 2026-12-12 (D27); retired by D28.
 6. ~~**Board:** firmware, then the USB bridge.~~ Dropped 2026-12-12 (D26).
-7. Polish: barge-in, always-listening, quiet hours, model switching, settings.
+7. Polish: barge-in, always-listening, quiet hours, model switching, settings — after the robot.
+8. **Robot Synth** (D28–D30, brief 05; plan to be agreed with Brett, O6–O9):
+   - R1 **mesh**: scripted build from the parts sheet → `.glb` + turntable stills; Brett judges the look.
+   - R2 **renderer**: window, bus client, body in the engine, status lights, the screen face with the mouth bars,
+     captions, `synth up` starts it (`synth robot`); measured fps, GPU time, VRAM, STT/TTS beside it.
+   - R3 **life**: gesture clips + procedural idle / look-at / speech layers, moods on the brows; Brett's live call.
+   - R4 **voice**: genderless voice A/B (O8). Then retire `synth face` / `synth window` and the Gemini assets.
 
 ## 7. Risks
 
 | Risk | Mitigation |
 |---|---|
 | End-to-end latency feels laggy | Streaming everywhere; sentence-level TTS; persistent SDK session; measure in spike |
-| LivePortrait artefacts on hair / neon piping during head motion | Spike visual check; limit head motion amplitude; sprite fallback |
-| GPU contention (STT + TTS + LivePortrait) | Measure VRAM/latency together in spike; idle loop pre-rendered |
+| A primitives-built robot looks cheap next to the Gemini art | Bevels, panel lines and PBR materials with an environment map first; Brett judges turntable stills before the renderer is built; hand-modelling (O6 A) stays open |
+| The code-drawn face reads as a gadget, not a character | Eyes do the acting: blink timing, gaze, squash, brows; review clips with Brett early |
+| A second toolchain (Godot / GDScript) beside Python | Keep the Look rules and the bus parsing small and mirrored in the Python tests; the renderer stays a thin consumer of events |
 | Avatar speech is echoed into the mic | Headset first; AEC later |
 | Agent SDK usage limits | Fast model for chat; long-lived session; monitor usage |
 | Spoken replies too long | Call-mode prompt; detail goes to the panel |
