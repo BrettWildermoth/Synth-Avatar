@@ -47,8 +47,8 @@ Locations built (D37): `scenes.gd`, seven presets, `synth send scene disco` / MC
 off/on, `listen` event, "Thank you." gated). **Part 2 built (D39): model switching — say "use Opus" / `synth send model opus` /
 MCP `set_model`, live `set_model` on the session; Haiku answers `[escalate]` and the core re-asks on Opus for that turn.
 Part 3 built (D40): the transcript window, a second native Godot window (Tab toggles; `robot.json` `transcript`) + a daily
-`~/.synth/transcripts/<date>.md`. Phase 7 done except quiet hours (`synth send mute true` by hand). Next: Brett's live call
-with all three; then whatever he picks.** Face settled with
+`~/.synth/transcripts/<date>.md`. Phase 7 done except quiet hours (`synth send mute true` by hand). Brett, live: "barge-in
+works, transcript window is up". Next: whatever Brett picks (quiet hours, Gemini backplates, or new).** Face settled with
 Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
 (`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,

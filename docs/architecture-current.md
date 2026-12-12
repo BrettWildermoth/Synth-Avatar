@@ -128,10 +128,10 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
 - Voice: Brett to judge the summary-speaking default in real sessions. A genderless voice is O8.
-- **Always-listening (D38):** Brett to live with it: false triggers from room noise or the TV, barge-in while Synth is
+- **Always-listening (D38):** barge-in confirmed live by Brett (2026-12-12). Still to live with: false triggers from room noise or the TV, barge-in while Synth is
   mid-sentence at his normal speaker volume, the 0.7 s end-of-speech pause (ears.json `end_silence`), and whether the
   tap-to-close toggle is the right control. Knobs: `echo_k`, `echo_corr`, `barge_frames`, `min_dbfs`.
-- **Transcript window (D40):** Brett to place it and say whether it should start hidden; a monospace font for the
+- **Transcript window (D40):** up in Brett's session (2026-12-12); he places it and says whether it should start hidden; a monospace font for the
   on-screen detail if the default reads badly.
 - **Model switching (D39):** Brett to judge the escalation prompt in real calls: does Haiku escalate the right
   questions and leave small talk alone (`escalate: false` in call.json turns it off; `sticky: true` stays on Opus)?
