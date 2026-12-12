@@ -14,6 +14,7 @@ V = 0
 STATES = ("idle", "listening", "thinking", "working", "speaking", "happy", "puzzled", "concerned", "error", "sleeping")
 EMOTIONS = ("neutral", "happy", "puzzled", "concerned")
 GESTURES = ("wave", "nod", "shrug", "point", "bounce", "beat", "nod_small")   # robot clips (R3, D34)
+SCENES = ("studio", "moon", "beach", "city", "office", "factory", "disco")    # robot locations (O10, D37)
 SOURCES = ("hook", "mcp", "core", "display", "cli", "bus")
 
 # type -> required fields (beyond v / type / ts / source)
@@ -36,6 +37,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "gesture": ("name",),              # robot: play a one-shot clip (GESTURES)
     "dance": (),                       # robot: dance for `seconds` (default 16, 0 stops) at `bpm` (default 120) (D35)
     "beat": ("bpm",),                  # robot: live tempo from a music listener (later); + t0 = wall time of a downbeat
+    "scene": ("name",),                # robot: switch the location (SCENES)
 }
 
 
@@ -64,6 +66,8 @@ def validate(ev: Any) -> str | None:
         return f"unknown emotion {ev['emotion']!r}"
     if t == "gesture" and ev["name"] not in GESTURES:
         return f"unknown gesture {ev['name']!r}"
+    if t == "scene" and ev["name"] not in SCENES:
+        return f"unknown scene {ev['name']!r}"
     if t in ("dance", "beat") and "bpm" in ev and not (isinstance(ev["bpm"], (int, float)) and 40 <= ev["bpm"] <= 240):
         return f"{t}: bpm must be 40..240"
     if t == "dance" and "seconds" in ev and not (isinstance(ev["seconds"], (int, float)) and ev["seconds"] >= 0):

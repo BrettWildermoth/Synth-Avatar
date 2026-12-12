@@ -21,6 +21,8 @@ def test_validate():
     assert validate(make("dance", "cli", bpm=400)) == "dance: bpm must be 40..240"
     assert validate(make("beat", "core", bpm=128, t0=1.0)) is None
     assert validate(make("beat", "core")) == "beat: missing bpm"
+    assert validate(make("scene", "cli", name="disco")) is None
+    assert validate(make("scene", "cli", name="mars")) == "unknown scene 'mars'"
     assert validate("nope")
 
 

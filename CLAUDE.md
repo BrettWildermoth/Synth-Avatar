@@ -41,7 +41,8 @@ R1 built and approved (`tools/robot/build_synth.py` → `assets/robot/synth.glb`
 antenna). **R2 built (D33): `synth robot` = Godot 4.8 project `app/robot/`, started by `synth up`. R3 built (D34):
 gesture clips as tables in `gestures.gd` + procedural life, `gesture` event, `synth robot --demo`. Dance built (D35):
 `synth dance --seconds 30 --bpm 136` / MCP `dance`, a looping clip at the live BPM. Music listener built (D36): `synth beat`
-(WASAPI loopback → tempo → `beat` + `dance` events, lock ≈ 5 s; part of `synth up`, `--no-beat`; `uv sync --group beat`).** Face settled with
+(WASAPI loopback → tempo → `beat` + `dance` events, lock ≈ 5 s; part of `synth up`, `--no-beat`; `uv sync --group beat`).
+Locations built (D37): `scenes.gd`, seven presets, `synth send scene disco` / MCP `set_scene` / `--scene`. Next: phase 7.** Face settled with
 Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
 (`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,

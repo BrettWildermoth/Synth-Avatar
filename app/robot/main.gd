@@ -8,7 +8,7 @@
 ## --state=S --emotion=E --gesture=G --at=SECONDS (fixed pose for a screenshot: the gesture is `at` s in at 2 s)
 ## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms)
 ## --aabb (print world boxes of every part with the screenshot)  --pose=joint:x,y,z;... (degrees added, for sweeps)
-## --dance=T (screenshot T s into the dance at 120 BPM).
+## --dance=T (screenshot T s into the dance at 120 BPM)  --scene=NAME (location: studio moon beach city office factory disco).
 ## Life (R3): gestures.gd clips layered on the joint nodes + procedural breath, weight shift, look-at, beats, moods.
 extends Node3D
 
@@ -16,6 +16,7 @@ const Look = preload("res://look.gd")            # preloads: no editor class cac
 const BusT = preload("res://bus.gd")
 const FaceT = preload("res://face.gd")
 const GesturesT = preload("res://gestures.gd")
+const ScenesT = preload("res://scenes.gd")
 
 const FACE_PX := Vector2i(660, 546)
 const STATS_EVERY := 10.0
@@ -63,6 +64,9 @@ var stats_ms := 0.0
 var screenshot_path := ""
 var bench_n := 0
 var args := {}
+var scene_root: Node3D
+var scene := {}
+var scene_name := ""
 var pose_override := {}                           # --pose=joint:x,y,z;joint:x,y,z (degrees, added to the pose)
 
 
@@ -79,7 +83,7 @@ func _ready() -> void:
 		var v: PackedStringArray = jv[1].split(",")
 		pose_override[jv[0]] = Vector3(float(v[0]), float(v[1]), float(v[2]))
 	_window()
-	_scene(cfg.get("scene", "studio"))
+	_scene(args.get("scene", cfg.get("scene", "studio")))
 	_body(args.get("glb", cfg.get("glb", "")))
 	_face()
 	_ui()
@@ -143,46 +147,7 @@ func _window() -> void:
 
 
 func _scene(preset: String) -> void:
-	var env := Environment.new()
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.35, 0.45, 0.6)
-	sm.sky_horizon_color = Color(0.7, 0.72, 0.78)
-	sm.ground_bottom_color = Color(0.12, 0.12, 0.14)
-	sm.ground_horizon_color = Color(0.5, 0.5, 0.55)
-	sky.sky_material = sm
-	env.sky = sky
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.063, 0.075, 0.11)          # #10131C like the Gemini views
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 0.6
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.1
-	env.ssao_enabled = true
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var key := DirectionalLight3D.new()
-	key.light_energy = 1.6
-	key.rotation_degrees = Vector3(-38, 35, 0)
-	key.shadow_enabled = true
-	add_child(key)
-	var fill := OmniLight3D.new()
-	fill.light_energy = 1.2
-	fill.omni_range = 4.0
-	fill.position = Vector3(-1.2, 0.9, 1.4)
-	add_child(fill)
-	var rim := OmniLight3D.new()
-	rim.light_energy = 1.0
-	rim.light_color = Color(0.7, 0.9, 1.0)
-	rim.omni_range = 4.0
-	rim.position = Vector3(0.8, 1.4, -1.2)
-	add_child(rim)
+	_set_scene(preset)
 	cam = Camera3D.new()
 	var c: Dictionary = cfg.get("camera", {})
 	var dist: float = float(c.get("distance", 2.0))
@@ -193,19 +158,23 @@ func _scene(preset: String) -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, aim_y, 0))
 	cam.current = true
-	# a floor disc so the robot stands on something
-	var floor := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 1.2; pm.bottom_radius = 1.2; pm.height = 0.02
-	floor.mesh = pm
-	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(0.09, 0.1, 0.14)
-	fm.roughness = 0.35
-	fm.metallic = 0.2
-	floor.material_override = fm
-	floor.position.y = -0.01
-	add_child(floor)
 
+
+## Build (or rebuild) the location around the robot: scenes.gd presets, switched live by the `scene` bus event.
+func _set_scene(name: String) -> void:
+	if name == scene_name or not ScenesT.NAMES.has(name):
+		if not ScenesT.NAMES.has(name):
+			print("robot: unknown scene ", name)
+		return
+	if scene_root:
+		remove_child(scene_root)
+		scene_root.queue_free()
+	scene_root = Node3D.new()
+	scene_root.name = "scene"
+	add_child(scene_root)
+	scene = ScenesT.build(name, scene_root)
+	scene_name = name
+	print("robot: scene ", name)
 
 func _body(glb: String) -> void:
 	if glb == "":
@@ -371,6 +340,10 @@ func _process(_delta: float) -> void:
 		antenna_mat.emission = l["color"]
 		antenna_mat.emission_energy_multiplier = Look.antenna(snap, l, now)
 	_motion(snap, now)
+	if bus.scene != "" and bus.scene != scene_name and not args.has("scene"):
+		_set_scene(bus.scene)
+	var beat_phase := fmod((now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0, 1.0) if snap["dance"] else fmod(now * 2.0, 1.0)
+	ScenesT.tick(scene, now, beat_phase, snap["dance"])
 	# captions + status
 	if snap["caption"] != "":
 		caption_label.text = snap["caption"]

@@ -13,7 +13,7 @@ import anyio
 from mcp.server.mcpserver import MCPServer
 
 from . import bus
-from .events import EMOTIONS, STATES, make
+from .events import EMOTIONS, SCENES, STATES, make
 
 log = logging.getLogger("synth.mcp")
 server = MCPServer(
@@ -69,6 +69,14 @@ async def dance(seconds: float = 16.0, bpm: float = 120.0) -> str:
     if not 40 <= bpm <= 240:
         return "bpm must be 40..240"
     return await _publish(make("dance", "mcp", seconds=max(0.0, float(seconds)), bpm=float(bpm)))
+
+
+@server.tool()
+async def set_scene(name: str) -> str:
+    """Change the location around the avatar: studio, moon, beach, city, office, factory or disco."""
+    if name not in SCENES:
+        return f"unknown scene {name!r}; use one of {', '.join(SCENES)}"
+    return await _publish(make("scene", "mcp", name=name))
 
 
 @server.tool()

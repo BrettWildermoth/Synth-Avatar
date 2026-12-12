@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> None:
     ro.add_argument("--emotion", help="fixed emotion for a screenshot")
     ro.add_argument("--gesture", help="one-shot clip for a screenshot (wave, nod, shrug, point, bounce)")
     ro.add_argument("--at", type=float, default=0.5, help="seconds into the gesture at the screenshot (default 0.5)")
+    ro.add_argument("--scene", help="location: studio moon beach city office factory disco (default from robot.json)")
     v = sub.add_parser("voice", help="voice process: Kokoro on GPU, speaks `say` requests from the bus (phase 3)")
     v.add_argument("--test", metavar="LINE", help="speak one line locally without the bus and exit")
     sy = sub.add_parser("say", help="publish a say request for the voice process, e.g. `synth say \"Hello Brett\"`")
@@ -92,7 +93,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "robot":
         from .robot import run as robot_run
         sys.exit(robot_run(screenshot=a.screenshot, bench=a.bench, windowed=a.windowed, top=a.top, demo=a.demo,
-                           state=a.state, emotion=a.emotion, gesture=a.gesture, at=a.at))
+                           state=a.state, emotion=a.emotion, gesture=a.gesture, at=a.at, scene=a.scene))
     elif a.cmd == "voice":
         from .voice import run as voice_run
         voice_run(a.test)
@@ -122,7 +123,7 @@ def main(argv: list[str] | None = None) -> None:
         from .bus import ensure_running, post
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
-               "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds"}.get(a.type)
+               "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name"}.get(a.type)
         if key == "seconds" and a.value is not None:
             a.value = float(a.value)
         fields = {}

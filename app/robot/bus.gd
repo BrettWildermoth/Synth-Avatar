@@ -27,6 +27,7 @@ var interrupted := false
 var dance_until := -1.0            # `dance` event: dancing while now < dance_until (D35)
 var dance_bpm := 120.0
 var dance_t0 := 0.0                # wall time of a downbeat (the clip phase runs from here)
+var scene := ""                    # `scene` event: location preset wanted (O10)
 
 
 func _init(bus_url: String) -> void:
@@ -112,6 +113,8 @@ func handle(ev: Dictionary, now: float) -> void:
 				if now >= dance_until:
 					dance_t0 = now                      # a fresh dance starts on the beat
 				dance_until = now + secs
+		"scene":
+			scene = str(ev.get("name", ""))
 		"beat":                                   # live tempo + phase from a music listener (later)
 			dance_bpm = clampf(float(ev.get("bpm", dance_bpm)), 40.0, 240.0)
 			if ev.has("t0"):

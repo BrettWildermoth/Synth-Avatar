@@ -108,7 +108,7 @@ box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\nam_fenrir +5 se
 box("A", 3, "Parts sheet", "robot-reference-sheet.png\n1000 mm · pivots · materials")
 box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n54 parts · 50k faces · 10 s · antenna")
 box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.4 MB · Cycles stills")
-box("D", 3, "Godot project (R2)", "main.gd scene in code · bus.gd\nGLTFDocument at runtime, no import")
+box("D", 3, "Godot project (R2)", "main.gd · bus.gd · scenes.gd\n7 locations · GLTFDocument at runtime")
 box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna")
 box("F", 3, "Life (R3): gestures.gd", "clip tables + procedural layers\nnod · think · wave · steps · dance", dot=True)
 arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))
@@ -166,7 +166,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1–R3 + dance + music (D36)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1–R3 · dance · music · locations (D37)", fontsize=14, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Push-to-talk → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
@@ -187,7 +187,7 @@ ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · interrupt ≈ 25 ms · voice 
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
 ax.text(17.5, 10.9, "(next: Brett judges the clips (synth robot --demo) → live call; then locations (O10) and phase 7 polish)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Locations (O10)", "scene presets: beach · moon · city · office · factory · disco"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
+todo = [("Gemini backplates (optional)", "a picture behind the code props of a location"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
         ("Model switching", "phase 7 · Opus on request"), ("Transcript window", "phase 7 · if the terminal is not enough")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):

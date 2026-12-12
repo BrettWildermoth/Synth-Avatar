@@ -56,11 +56,11 @@ def godot_exe(cfg: dict | None = None, godot_dir: Path = GODOT_DIR, env: dict | 
 def argv(exe: Path | str, glb: Path | str = GLB, project: Path = PROJECT, screenshot: str | None = None,
          bench: int | None = None, windowed: bool = False, top: bool | None = None, bus: str | None = None,
          demo: bool = False, state: str | None = None, emotion: str | None = None, gesture: str | None = None,
-         at: float | None = None) -> list[str]:
+         at: float | None = None, scene: str | None = None) -> list[str]:
     a = [str(exe), "--path", str(project), "--", f"--glb={glb}"]
     if demo:
         a.append("--demo")
-    for k, v in (("state", state), ("emotion", emotion), ("gesture", gesture), ("at", at)):
+    for k, v in (("state", state), ("emotion", emotion), ("gesture", gesture), ("at", at), ("scene", scene)):
         if v is not None and (k != "at" or gesture):
             a.append(f"--{k}={v}")
     if screenshot:
@@ -78,7 +78,7 @@ def argv(exe: Path | str, glb: Path | str = GLB, project: Path = PROJECT, screen
 
 def run(screenshot: str | None = None, bench: int | None = None, windowed: bool = False, top: bool | None = None,
         demo: bool = False, state: str | None = None, emotion: str | None = None, gesture: str | None = None,
-        at: float | None = None) -> int:
+        at: float | None = None, scene: str | None = None) -> int:
     cfg = load_cfg()
     exe = godot_exe(cfg)
     if exe is None or not Path(exe).exists():
@@ -88,5 +88,5 @@ def run(screenshot: str | None = None, bench: int | None = None, windowed: bool 
     if not glb.exists():
         sys.exit(f"{glb} missing: cd tools/robot && .venv\\Scripts\\python build_synth.py --no-render")
     a = argv(exe, glb, screenshot=screenshot, bench=bench, windowed=windowed, top=top, bus=cfg.get("bus"), demo=demo,
-             state=state, emotion=emotion, gesture=gesture, at=at)
+             state=state, emotion=emotion, gesture=gesture, at=at, scene=scene)
     return subprocess.call(a)
