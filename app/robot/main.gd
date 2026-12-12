@@ -101,9 +101,15 @@ func _load_cfg() -> Dictionary:
 	return d if typeof(d) == TYPE_DICTIONARY else {}
 
 
+## Remember where Brett put the window and how; never from a headless / test run (screenshot, bench, demo, posed) and
+## never a position off the screen (the title-bar offset used to accumulate run after run until it was off-screen).
 func _save_cfg() -> void:
+	var headless := screenshot_path != "" or bench_n > 0 or demo or args.has("state") or args.has("gesture")
+	if headless or args.has("windowed") or args.has("no-top"):
+		return
 	var p := DisplayServer.window_get_position()
-	cfg["pos"] = [p.x, p.y]
+	if _on_screen(p):
+		cfg["pos"] = [p.x, p.y]
 	cfg["top"] = DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP)
 	cfg["borderless"] = DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 	DirAccess.make_dir_recursive_absolute(_cfg_path().get_base_dir())
@@ -112,8 +118,16 @@ func _save_cfg() -> void:
 		f.store_string(JSON.stringify(cfg, " "))
 
 
+static func _on_screen(p: Vector2i) -> bool:
+	for i in DisplayServer.get_screen_count():
+		var r := Rect2i(DisplayServer.screen_get_position(i), DisplayServer.screen_get_size(i))
+		if r.grow(-40).has_point(p + Vector2i(40, 40)):
+			return true
+	return false
+
+
 func _window() -> void:
-	if cfg.has("pos"):
+	if cfg.has("pos") and _on_screen(Vector2i(int(cfg["pos"][0]), int(cfg["pos"][1]))):
 		DisplayServer.window_set_position(Vector2i(int(cfg["pos"][0]), int(cfg["pos"][1])))
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, bool(cfg.get("top", true)) and not args.has("no-top"))
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, bool(cfg.get("borderless", true)) and not args.has("windowed"))
