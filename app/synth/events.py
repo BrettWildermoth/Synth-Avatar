@@ -13,6 +13,7 @@ from typing import Any
 V = 0
 STATES = ("idle", "listening", "thinking", "working", "speaking", "happy", "puzzled", "concerned", "error", "sleeping")
 EMOTIONS = ("neutral", "happy", "puzzled", "concerned")
+GESTURES = ("wave", "nod", "shrug", "point", "bounce", "beat", "nod_small")   # robot clips (R3, D34)
 SOURCES = ("hook", "mcp", "core", "display", "cli", "bus")
 
 # type -> required fields (beyond v / type / ts / source)
@@ -32,6 +33,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "transcript": ("role", "text"),    # call core: role user | synth | screen (detail shown, not spoken)
     "interrupt": (),                   # ears: Brett pressed to talk -> voice stops, core cancels
     "shutdown": (),                    # launcher (synth up, Esc): every service closes itself and exits; the bus stays
+    "gesture": ("name",),              # robot: play a one-shot clip (GESTURES)
 }
 
 
@@ -58,6 +60,8 @@ def validate(ev: Any) -> str | None:
         return f"unknown state {ev['state']!r}"
     if t == "emotion" and ev["emotion"] not in EMOTIONS:
         return f"unknown emotion {ev['emotion']!r}"
+    if t == "gesture" and ev["name"] not in GESTURES:
+        return f"unknown gesture {ev['name']!r}"
     if t == "speech" and ev["phase"] not in ("start", "end"):
         return f"speech: bad phase {ev['phase']!r}"
     if t == "mouth" and not (isinstance(ev["level"], (int, float)) and 0 <= ev["level"] <= 1):

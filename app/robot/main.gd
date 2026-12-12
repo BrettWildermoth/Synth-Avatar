@@ -4,19 +4,44 @@
 ## chest lamp (Look), captions, the bus client. Keys as the earlier windows: Esc quits (synth up then stops the rest),
 ## T always-on-top, B border, drag to move. ~/.synth/robot.json: pos, top, borderless, glb, scene, camera.
 ## User args (after `--`): --glb=PATH  --bus=ws://host:port  --screenshot=PATH (write a PNG after 2 s and quit)
-## --bench=N (print timings for N frames and quit).
+## --bench=N (print timings for N frames and quit)  --demo (cycle every state, mood and gesture, 3 s each, no bus)
+## --state=S --emotion=E --gesture=G --at=SECONDS (fixed pose for a screenshot: the gesture is `at` s in at 2 s)
+## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms).
+## Life (R3): gestures.gd clips layered on the joint nodes + procedural breath, weight shift, look-at, beats, moods.
 extends Node3D
 
 const Look = preload("res://look.gd")            # preloads: no editor class cache needed
 const BusT = preload("res://bus.gd")
 const FaceT = preload("res://face.gd")
+const GesturesT = preload("res://gestures.gd")
 
 const FACE_PX := Vector2i(660, 546)
 const STATS_EVERY := 10.0
+const DEMO_STEP := 3.0
+# the demo script: [state, emotion, gesture or ""]
+const DEMO := [["idle", "neutral", ""], ["idle", "neutral", "wave"], ["listening", "neutral", ""],
+			   ["thinking", "neutral", ""], ["working", "neutral", ""], ["speaking", "neutral", "nod"],
+			   ["idle", "happy", "bounce"], ["idle", "puzzled", "shrug"], ["idle", "concerned", ""],
+			   ["idle", "neutral", "point"], ["error", "neutral", ""], ["sleeping", "neutral", ""]]
 
 var cfg := {}
 var bus
 var face
+var gestures
+var joints := {}                                 # name -> Node3D
+var joint_base := {}                             # name -> [rotation, position] at rest
+var last_state := "idle"
+var last_emotion := "neutral"
+var was_speaking := false
+var waved := false
+var next_small_nod := 0.0
+var last_beat := 0.0
+var weight_shift := 0.0                          # target pelvis x, mm
+var weight_shift_at := 0.0
+var demo := false
+var demo_i := -1
+var demo_t0 := 0.0
+var demo_level := 0.0
 var face_vp: SubViewport
 var body: Node3D
 var parts := {}                                  # name -> MeshInstance3D
@@ -43,14 +68,20 @@ func _ready() -> void:
 	cfg = _load_cfg()
 	screenshot_path = args.get("screenshot", "")
 	bench_n = int(args.get("bench", "0"))
+	demo = args.has("demo")
 	_window()
 	_scene(cfg.get("scene", "studio"))
 	_body(args.get("glb", cfg.get("glb", "")))
 	_face()
 	_ui()
+	gestures = GesturesT.new()
 	bus = BusT.new(args.get("bus", cfg.get("bus", "ws://127.0.0.1:8765")))
 	t0 = Time.get_unix_time_from_system()
 	stats_t = t0
+	demo_t0 = t0
+	waved = args.has("gesture") or args.has("state") or args.has("emotion")   # posed screenshots: no hello wave
+	if args.has("gesture"):                       # screenshot of a pose: start it so it is `at` s in at the 2 s shot
+		gestures.play(args["gesture"], t0 + 2.0 - float(args.get("at", "0.5")))
 	print("robot: ready (%d parts, %s)" % [parts.size(), DisplayServer.window_get_size()])
 
 
@@ -134,7 +165,8 @@ func _scene(preset: String) -> void:
 	var dist: float = float(c.get("distance", 2.0))
 	var aim_y: float = float(c.get("aim", 0.6))
 	cam.fov = float(c.get("fov", 42.0))
-	cam.position = Vector3(0, aim_y + float(c.get("height", 0.08)), dist)
+	var yaw := deg_to_rad(float(args.get("yaw", c.get("yaw", 0.0))))     # orbit: 90 = from the robot's left side
+	cam.position = Vector3(dist * sin(yaw), aim_y + float(c.get("height", 0.08)), dist * cos(yaw))
 	add_child(cam)
 	cam.look_at(Vector3(0, aim_y, 0))
 	cam.current = true
@@ -179,7 +211,14 @@ func _body(glb: String) -> void:
 				antenna_mat = m
 			else:
 				light_mats.append(m)
-	print("robot: body %s, %d parts" % [glb.get_file(), parts.size()])
+	for j in GesturesT.JOINTS:
+		var n: Node3D = body.find_child(j, true, false)
+		if n:
+			joints[j] = n
+			joint_base[j] = [n.rotation, n.position]
+			if args.has("joints"):
+				print("robot: joint %s rot %s pos %s" % [j, n.rotation_degrees, n.position])
+	print("robot: body %s, %d parts, %d joints" % [glb.get_file(), parts.size(), joints.size()])
 
 
 func _collect(n: Node) -> void:
@@ -256,6 +295,12 @@ func _process(_delta: float) -> void:
 		_quit()
 		return
 	var snap: Dictionary = bus.current(now)
+	if demo:
+		snap = _demo_snap(snap, now)
+	elif args.has("state") or args.has("emotion") or args.has("gesture"):   # posed shot: fixed state (idle by default)
+		snap["state"] = args.get("state", "idle")
+		snap["emotion"] = args.get("emotion", "neutral")
+		snap["speaking"] = snap["state"] == "speaking"
 	face.update(snap, now)
 	var l: Dictionary = Look.lights(snap, now)
 	for m in light_mats:
@@ -272,7 +317,7 @@ func _process(_delta: float) -> void:
 		caption_panel.visible = true
 	else:
 		caption_panel.visible = false
-	status_label.visible = not bus.connected
+	status_label.visible = not bus.connected and not demo
 	# stats every 10 s: fps, process ms
 	stats_n += 1
 	stats_ms += (Time.get_ticks_usec() - t_frame) / 1000.0
@@ -296,38 +341,116 @@ func _process(_delta: float) -> void:
 		_quit()
 
 
-## Procedural life (R2 minimum, R3 adds clips): breathing bob on the torso, a slow head sway, a nod on speech.
+## Life (R3): triggers from the snapshot edges, then pose = rest + state clip + one-shot + procedural layers.
 func _motion(snap: Dictionary, now: float) -> void:
-	if body == null:
+	if body == null or joints.is_empty():
 		return
 	var t := now - t0
-	var torso := body.find_child("torso", true, false)
-	var head := body.find_child("neck_ball", true, false)
-	if torso:
-		torso.position.y = torso.position.y * 0.0 + 0.0 + 0.004 * sin(t * TAU / 4.5) + _base_y(torso, "torso")
-	if head:
-		var lvl: float = snap["level"]
-		var st: String = snap["state"]
-		var pitch := -1.5 * lvl + 1.0 * sin(t * TAU / 7.0)
-		var yaw := 2.5 * sin(t * TAU / 11.0)
-		var roll := 0.0
-		if st == "thinking":
-			pitch -= 4.0; yaw += 8.0; roll = -3.0
-		elif st == "listening":
-			pitch += 3.0
-		elif st == "sleeping":
-			pitch += 10.0
-		elif snap["emotion"] == "puzzled":
-			roll = 7.0
-		var want := Vector3(deg_to_rad(pitch), deg_to_rad(yaw), deg_to_rad(roll))
-		head.rotation = head.rotation.lerp(want, 0.08)
+	var st: String = snap["state"]
+	var em: String = snap["emotion"]
+	var speaking: bool = snap["speaking"]
+	var lvl: float = snap["level"]
+	# -- triggers ------------------------------------------------------------------------------------------------
+	if st != last_state:
+		if last_state == "listening" and st == "thinking":
+			gestures.play("nod", now)                 # heard you
+		if st == "listening" or st == "sleeping":
+			gestures.cancel(now)
+		last_state = st
+	if em != last_emotion:
+		if em == "happy":
+			gestures.play("bounce", now)
+		last_emotion = em
+	if speaking and not was_speaking:
+		gestures.play("nod_small", now)
+	was_speaking = speaking
+	if not waved and bus.connected and t > 0.6:   # hello when the window comes up on a live bus
+		waved = true
+		gestures.play("wave", now)
+	for g in bus.gestures:                        # `gesture` events (synth send gesture wave) + session start
+		gestures.play(g, now)
+	bus.gestures.clear()
+	if bus.interrupted:
+		gestures.cancel(now)
+		bus.interrupted = false
+	if st == "listening" and now >= next_small_nod:
+		next_small_nod = now + randf_range(2.0, 3.2)
+		if not gestures.busy(now):
+			gestures.play("nod_small", now)
+	if speaking and lvl > 0.45 and now - last_beat > 1.5 and not gestures.busy(now):
+		last_beat = now
+		gestures.play("beat", now)
+	if now >= weight_shift_at:                    # idle weight shift every 10-20 s
+		weight_shift_at = now + randf_range(10.0, 20.0)
+		weight_shift = randf_range(-8.0, 8.0) if st == "idle" else 0.0
+	# -- state clip ----------------------------------------------------------------------------------------------
+	var clip: String = GesturesT.STATE_CLIP.get(st, "idle")
+	if em == "concerned" and clip == "idle":
+		clip = "concerned"
+	gestures.set_state_clip(clip, now)
+	var pose: Dictionary = gestures.pose(now)
+	# -- procedural layers (degrees, mm) -------------------------------------------------------------------------
+	_add(pose, "torso", Vector3.ZERO, Vector3(0, 4.0 * sin(t * TAU / 4.5), 0))                      # breath
+	_add(pose, "pelvis", Vector3(0, 0, -0.18 * _pelvis_x), Vector3(_pelvis_x, 0, 0))                  # weight shift
+	_pelvis_x = lerpf(_pelvis_x, weight_shift, 0.01)
+	var torso_rot: Vector3 = pose["torso"][0] if pose.has("torso") else Vector3.ZERO
+	var head := Vector3(-0.6 * torso_rot.x, -0.6 * torso_rot.y, 0.0)                                   # look-at: counter the lean
+	head += Vector3(0.3 * face.gaze.y, 0.3 * face.gaze.x, 0.0)                                         # follow the glance a little
+	head += Vector3(1.0 * sin(t * TAU / 7.0), 2.5 * sin(t * TAU / 11.0), 0.0)                          # slow sway
+	head += Vector3(0.3 * sin(t * 5.3), 0.3 * sin(t * 4.1 + 1.0), 0.2 * sin(t * 3.7 + 2.0))             # micro-motion
+	if em == "puzzled":
+		head.z += 7.0
+	_add(pose, "neck_ball", head, Vector3.ZERO)
+	_add(pose, "shoulder_L", Vector3(1.5 * sin(t * TAU / 9.0), 0, 0.3 * sin(t * 4.7)), Vector3.ZERO)
+	_add(pose, "shoulder_R", Vector3(1.5 * sin(t * TAU / 9.0 + 1.0), 0, 0.3 * sin(t * 4.3)), Vector3.ZERO)
+	if st == "working":                                                                                  # busy hands
+		_add(pose, "wrist_ball_L", Vector3(6.0 * sin(t * 9.0), 0, 0), Vector3.ZERO)
+		_add(pose, "wrist_ball_R", Vector3(6.0 * sin(t * 11.0 + 1.0), 0, 0), Vector3.ZERO)
+	if st == "thinking":                                                                                 # fingers tap
+		_add(pose, "wrist_ball_R", Vector3(-3.0 * maxf(0.0, sin(t * 7.0)), 0, 0), Vector3.ZERO)   # fingers tap
+	# -- apply ---------------------------------------------------------------------------------------------------
+	for j in joints:
+		var n: Node3D = joints[j]
+		var base: Array = joint_base[j]
+		var rot: Vector3 = pose[j][0] if pose.has(j) else Vector3.ZERO
+		var pos: Vector3 = pose[j][1] if pose.has(j) else Vector3.ZERO
+		if j == "neck_ball":
+			rot = Vector3(clampf(rot.x, -25.0, 25.0), clampf(rot.y, -35.0, 35.0), clampf(rot.z, -15.0, 15.0))
+		n.rotation = base[0] + Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))
+		n.position = base[1] + pos / 1000.0
 
 
-var _base := {}
-func _base_y(n: Node3D, key: String) -> float:
-	if not _base.has(key):
-		_base[key] = n.position.y
-	return _base[key]
+var _pelvis_x := 0.0
+
+
+static func _add(pose: Dictionary, j: String, rot: Vector3, pos: Vector3) -> void:
+	if not pose.has(j):
+		pose[j] = [Vector3.ZERO, Vector3.ZERO]
+	pose[j][0] += rot
+	pose[j][1] += pos
+
+
+## Demo mode: no bus needed; walks DEMO every DEMO_STEP s with the step as caption and a fake mouth level while speaking.
+func _demo_snap(snap: Dictionary, now: float) -> Dictionary:
+	var i := int((now - demo_t0) / DEMO_STEP) % DEMO.size()
+	var step: Array = DEMO[i]
+	if i != demo_i:
+		demo_i = i
+		if step[2] != "":
+			gestures.play(step[2], now + 0.4)
+		print("robot: demo %d/%d %s" % [i + 1, DEMO.size(), step])
+	var s := snap.duplicate()
+	s["state"] = step[0]
+	s["emotion"] = step[1]
+	s["speaking"] = step[0] == "speaking"
+	s["caption"] = "%s / %s%s" % [step[0], step[1], ("  +" + step[2]) if step[2] != "" else ""]
+	s["caption_alpha"] = 1.0
+	if s["speaking"]:
+		demo_level = clampf(0.5 + 0.5 * sin(now * 9.0) * sin(now * 2.3), 0.0, 1.0)
+		s["level"] = demo_level
+		s["shape"] = sin(now * 1.7)
+	s["connected"] = true
+	return s
 
 
 # -- input ---------------------------------------------------------------------------------------------------------

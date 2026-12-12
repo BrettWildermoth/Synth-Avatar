@@ -14,6 +14,8 @@ def test_validate():
     assert validate(make("mute", "cli", muted="yes"))
     assert validate({"v": 1, "type": "state", "state": "idle"})
     assert validate(make("whatever", "cli")) is None                 # unknown types pass through
+    assert validate(make("gesture", "cli", name="wave")) is None
+    assert validate(make("gesture", "cli", name="moonwalk")) == "unknown gesture 'moonwalk'"
     assert validate("nope")
 
 

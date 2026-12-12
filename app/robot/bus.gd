@@ -22,6 +22,8 @@ var caption_until := -1.0
 var level := 0.0            # last mouth level 0..1
 var shape := 0.0            # last mouth shape (-1 oo .. +1 ee)
 var mouth_at := -1e9
+var gestures: Array[String] = []   # `gesture` events + session start (wave), drained by main (R3)
+var interrupted := false
 
 
 func _init(bus_url: String) -> void:
@@ -95,6 +97,12 @@ func handle(ev: Dictionary, now: float) -> void:
 		"interrupt":
 			level = 0.0
 			speaking = ""
+			interrupted = true
+		"gesture":
+			gestures.append(str(ev.get("name", "")))
+		"session":
+			if ev.get("phase") == "start":
+				gestures.append("wave")
 
 
 ## The snapshot a frame needs: expired emotion / caption cleared, mouth level held MOUTH_HOLD s while speaking.

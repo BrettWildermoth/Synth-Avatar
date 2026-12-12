@@ -54,8 +54,15 @@ def godot_exe(cfg: dict | None = None, godot_dir: Path = GODOT_DIR, env: dict | 
 
 
 def argv(exe: Path | str, glb: Path | str = GLB, project: Path = PROJECT, screenshot: str | None = None,
-         bench: int | None = None, windowed: bool = False, top: bool | None = None, bus: str | None = None) -> list[str]:
+         bench: int | None = None, windowed: bool = False, top: bool | None = None, bus: str | None = None,
+         demo: bool = False, state: str | None = None, emotion: str | None = None, gesture: str | None = None,
+         at: float | None = None) -> list[str]:
     a = [str(exe), "--path", str(project), "--", f"--glb={glb}"]
+    if demo:
+        a.append("--demo")
+    for k, v in (("state", state), ("emotion", emotion), ("gesture", gesture), ("at", at)):
+        if v is not None and (k != "at" or gesture):
+            a.append(f"--{k}={v}")
     if screenshot:
         a.append(f"--screenshot={Path(screenshot).resolve()}")
     if bench:
@@ -69,7 +76,9 @@ def argv(exe: Path | str, glb: Path | str = GLB, project: Path = PROJECT, screen
     return a
 
 
-def run(screenshot: str | None = None, bench: int | None = None, windowed: bool = False, top: bool | None = None) -> int:
+def run(screenshot: str | None = None, bench: int | None = None, windowed: bool = False, top: bool | None = None,
+        demo: bool = False, state: str | None = None, emotion: str | None = None, gesture: str | None = None,
+        at: float | None = None) -> int:
     cfg = load_cfg()
     exe = godot_exe(cfg)
     if exe is None or not Path(exe).exists():
@@ -78,5 +87,6 @@ def run(screenshot: str | None = None, bench: int | None = None, windowed: bool 
     glb = Path(cfg.get("glb") or GLB)
     if not glb.exists():
         sys.exit(f"{glb} missing: cd tools/robot && .venv\\Scripts\\python build_synth.py --no-render")
-    a = argv(exe, glb, screenshot=screenshot, bench=bench, windowed=windowed, top=top, bus=cfg.get("bus"))
+    a = argv(exe, glb, screenshot=screenshot, bench=bench, windowed=windowed, top=top, bus=cfg.get("bus"), demo=demo,
+             state=state, emotion=emotion, gesture=gesture, at=at)
     return subprocess.call(a)

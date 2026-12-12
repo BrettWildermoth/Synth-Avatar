@@ -38,8 +38,10 @@ venv), a male Kokoro voice pitched up towards the middle (Brett picks voice + se
 **Done 2026-12-12:** D28–D30 + O6–O9 in `03-decisions.md`; design spec §3.3 / §3.4 / §5 / §6 / §7 rewritten for the
 robot; brief, sheet, robot views and the diagram committed. Plan approved with D32; voice samples generated;
 R1 built and approved (`tools/robot/build_synth.py` → `assets/robot/synth.glb`; chunky arms, thumbs forward,
-antenna). **R2 built (D33): `synth robot` = Godot 4.8 project `app/robot/`, started by `synth up`.** Next: Brett judges
-the window live, then R3 (gesture clips + procedural life), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
+antenna). **R2 built (D33): `synth robot` = Godot 4.8 project `app/robot/`, started by `synth up`. R3 built (D34):
+gesture clips as tables in `gestures.gd` + procedural life, `gesture` event, `synth robot --demo`.** Face settled with
+Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
+(`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
 pygame / Pillow / scipy. There is **no avatar window** until the robot renderer exists; `synth up` runs voice + call +
 ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history before the D31 commit has the code.
@@ -73,7 +75,10 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   the window or the terminal, q or Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
   `--no-window`, `--no-transcript`), or separate terminals: `synth robot`, `synth voice`, `synth call`
   (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`.
-  `synth robot --screenshot r.png --bench 300` checks the window headlessly. Hold **Right Ctrl**, talk, release.
+  `synth robot --screenshot r.png --bench 300` checks the window headlessly; `synth robot --demo` cycles every state,
+  mood and clip; posed stills: `--state thinking --gesture wave --at 0.5` (+ `--yaw=90` after `--` for a side view when
+  running the Godot exe directly). Clip tables: `app/robot/gestures.gd` (body faces +Z; sign notes in its header).
+  Hold **Right Ctrl**, talk, release.
   Press again while Synth speaks to cut it off. `synth say "Hello Brett" --emotion happy` works for the voice alone.
 - Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
   `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Robot mesh: `cd tools/robot && uv

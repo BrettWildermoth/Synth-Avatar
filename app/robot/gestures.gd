@@ -1,0 +1,204 @@
+## Gestures (R3, D34): clips as tables, evaluated in code and layered onto the rigid body's joint nodes.
+##
+## A clip is {"len": s, "loop"/"hold": bool, "tracks": {"joint/rot": keys, "joint/pos": keys}} with keys
+## [[t, x, y, z], ...]: rot in degrees about the joint's local X, Y and Z, pos in mm. The body faces +Z (the camera).
+## Checked from the side (--yaw=90): about X a hanging arm swings FORWARD for -, the head and torso tip forward / down
+## for +; about Y a forward-pointing right arm (+X side) swings OUT for +, in for -; about Z + rolls the right arm out
+## and tips the top of the head towards -X (the viewer's left). Elbow bend (forearm up and forward) is -X.
+## Keys ease in-out between each other; a "hold" clip keeps its last key, a "loop" clip wraps.
+## Every clip is an OFFSET from the rest pose, so clips blend by weighted sum: the state clip (cross-faded on state
+## change) + one one-shot (nod, bounce, wave, beat) + the procedural layers main.gd adds (breath, weight shift,
+## look-at, micro-motion, mood). Sides: _R is +X (the viewer's right).
+extends RefCounted
+
+const FADE := 0.25                               # state clip cross-fade, s
+const SHOT_FADE := 0.15                          # one-shot cancel fade, s
+
+const JOINTS := ["pelvis", "torso", "neck_ball", "shoulder_L", "shoulder_R", "elbow_ball_L", "elbow_ball_R",
+				 "wrist_ball_L", "wrist_ball_R", "hip_ball_L", "hip_ball_R", "knee_L", "knee_R", "ankle_ball_L",
+				 "ankle_ball_R"]
+
+# state -> held / looping clip
+const STATE_CLIP := {"idle": "idle", "speaking": "idle", "listening": "listening", "thinking": "thinking",
+					 "working": "working", "sleeping": "sleeping", "error": "concerned", "happy": "idle",
+					 "puzzled": "idle", "concerned": "concerned"}
+
+
+static func clips() -> Dictionary:
+	return {
+		"idle": {"len": 1.0, "hold": true, "tracks": {}},
+		# lean towards the camera; small nods come from main as one-shots
+		"listening": {"len": 0.4, "hold": true, "tracks": {
+			"torso/rot": [[0, 0, 0, 0], [0.4, 6, 0, 0]],
+			"neck_ball/rot": [[0, 0, 0, 0], [0.4, 2, 0, 0]],
+			"shoulder_L/rot": [[0, 0, 0, 0], [0.4, -4, 0, 0]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.4, -4, 0, 0]]}},
+		# hand to chin (Brett: bottom right corner of the helmet front, head tilted towards the hand): upper arm
+		# forward, forearm straight up in front of the torso corner, hand cocked up so the fingertips sit just under
+		# the helmet edge. The upper arm is too short for a centred chin touch without the forearm cutting the chest
+		# (tried; parts must never pass through other parts, Brett)
+		"thinking": {"len": 0.6, "hold": true, "tracks": {
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.6, -58, 0, 0]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.6, -110, 0, 0]],
+			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.6, 0, 0, 40]],
+			"shoulder_L/rot": [[0, 0, 0, 0], [0.6, 6, 0, -4]],
+			"torso/rot": [[0, 0, 0, 0], [0.6, 0, -6, 0]],
+			"neck_ball/rot": [[0, 0, 0, 0], [0.6, 4, 0, -10]]}},
+		# head down, hands forward, busy
+		"working": {"len": 0.5, "hold": true, "tracks": {
+			"neck_ball/rot": [[0, 0, 0, 0], [0.5, 9, 0, 0]],
+			"torso/rot": [[0, 0, 0, 0], [0.5, 4, 0, 0]],
+			"shoulder_L/rot": [[0, 0, 0, 0], [0.5, -30, 0, -6]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.5, -30, 0, 6]],
+			"elbow_ball_L/rot": [[0, 0, 0, 0], [0.5, -45, 0, 0]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.5, -45, 0, 0]]}},
+		"sleeping": {"len": 1.2, "hold": true, "tracks": {
+			"neck_ball/rot": [[0, 0, 0, 0], [1.2, 12, 0, 3]],
+			"torso/rot": [[0, 0, 0, 0], [1.2, 5, 0, 0]],
+			"shoulder_L/rot": [[0, 0, 0, 0], [1.2, 3, 0, 0]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [1.2, 3, 0, 0]]}},
+		"concerned": {"len": 0.4, "hold": true, "tracks": {
+			"neck_ball/rot": [[0, 0, 0, 0], [0.4, 4, 0, 0]],
+			"torso/rot": [[0, 0, 0, 0], [0.4, 2, 0, 0]]}},
+		# one-shots
+		"nod": {"len": 0.55, "tracks": {
+			"neck_ball/rot": [[0, 0, 0, 0], [0.2, 9, 0, 0], [0.4, -2, 0, 0], [0.55, 0, 0, 0]]}},
+		"nod_small": {"len": 0.4, "tracks": {
+			"neck_ball/rot": [[0, 0, 0, 0], [0.15, 2.5, 0, 0], [0.4, 0, 0, 0]]}},
+		"beat": {"len": 0.35, "tracks": {
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.12, -7, 0, 0], [0.35, 0, 0, 0]],
+			"neck_ball/rot": [[0, 0, 0, 0], [0.12, 1.5, 0, 0], [0.35, 0, 0, 0]]}},
+		# crouch (knees forward; the pelvis drops only what the bent legs give, 16 mm, so the feet stay on the floor),
+		# hop with the arms out (feet leave the floor), land, settle
+		"bounce": {"len": 0.8, "tracks": {
+			"pelvis/pos": [[0, 0, 0, 0], [0.2, 0, -16, 0], [0.45, 0, 22, 0], [0.62, 0, -2, 0], [0.8, 0, 0, 0]],
+			"hip_ball_L/rot": [[0, 0, 0, 0], [0.2, -22, 0, 0], [0.45, 2, 0, 0], [0.62, -6, 0, 0], [0.8, 0, 0, 0]],
+			"hip_ball_R/rot": [[0, 0, 0, 0], [0.2, -22, 0, 0], [0.45, 2, 0, 0], [0.62, -6, 0, 0], [0.8, 0, 0, 0]],
+			"knee_L/rot": [[0, 0, 0, 0], [0.2, 44, 0, 0], [0.45, -2, 0, 0], [0.62, 12, 0, 0], [0.8, 0, 0, 0]],
+			"knee_R/rot": [[0, 0, 0, 0], [0.2, 44, 0, 0], [0.45, -2, 0, 0], [0.62, 12, 0, 0], [0.8, 0, 0, 0]],
+			"ankle_ball_L/rot": [[0, 0, 0, 0], [0.2, -22, 0, 0], [0.45, 0, 0, 0], [0.62, -6, 0, 0], [0.8, 0, 0, 0]],
+			"ankle_ball_R/rot": [[0, 0, 0, 0], [0.2, -22, 0, 0], [0.45, 0, 0, 0], [0.62, -6, 0, 0], [0.8, 0, 0, 0]],
+			"shoulder_L/rot": [[0, 0, 0, 0], [0.2, 5, 0, 8], [0.45, -10, 0, -30], [0.8, 0, 0, 0]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.2, 5, 0, -8], [0.45, -10, 0, 30], [0.8, 0, 0, 0]],
+			"neck_ball/rot": [[0, 0, 0, 0], [0.2, 6, 0, 0], [0.45, -6, 0, 0], [0.8, 0, 0, 0]]}},
+		# right arm out and up, a touch forward, forearm wags three times, head rolls towards it
+		"wave": {"len": 1.7, "tracks": {
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, -25, 0, 85], [1.3, -25, 0, 85], [1.7, 0, 0, 0]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 95], [0.5, 0, 0, 120], [0.67, 0, 0, 70], [0.83, 0, 0, 120],
+								 [1.0, 0, 0, 70], [1.17, 0, 0, 120], [1.3, 0, 0, 95], [1.7, 0, 0, 0]],
+			"wrist_ball_R/rot": [[0, 0, 0, 0], [0.35, 0, 0, 15], [1.3, 0, 0, 15], [1.7, 0, 0, 0]],
+			"neck_ball/rot": [[0, 0, 0, 0], [0.4, -2, 8, -6], [1.3, -2, 8, -6], [1.7, 0, 0, 0]],
+			"torso/rot": [[0, 0, 0, 0], [0.4, 0, 0, -3], [1.3, 0, 0, -3], [1.7, 0, 0, 0]]}},
+		# both arms out a little, forearms up, torso lifts, head tilts
+		"shrug": {"len": 1.4, "tracks": {
+			"shoulder_L/rot": [[0, 0, 0, 0], [0.35, -20, 0, -35], [1.0, -20, 0, -35], [1.4, 0, 0, 0]],
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.35, -20, 0, 35], [1.0, -20, 0, 35], [1.4, 0, 0, 0]],
+			"elbow_ball_L/rot": [[0, 0, 0, 0], [0.35, -70, 0, -20], [1.0, -70, 0, -20], [1.4, 0, 0, 0]],
+			"elbow_ball_R/rot": [[0, 0, 0, 0], [0.35, -70, 0, 20], [1.0, -70, 0, 20], [1.4, 0, 0, 0]],
+			"torso/pos": [[0, 0, 0, 0], [0.35, 0, 8, 0], [1.0, 0, 8, 0], [1.4, 0, 0, 0]],
+			"neck_ball/rot": [[0, 0, 0, 0], [0.35, -3, 0, 8], [1.0, -3, 0, 8], [1.4, 0, 0, 0]]}},
+		# right arm straight forward at the camera, a little inward; the torso turns with it
+		"point": {"len": 1.3, "tracks": {
+			"shoulder_R/rot": [[0, 0, 0, 0], [0.3, -95, -10, 0], [0.95, -95, -10, 0], [1.3, 0, 0, 0]],
+			"torso/rot": [[0, 0, 0, 0], [0.3, 0, -8, 0], [0.95, 0, -8, 0], [1.3, 0, 0, 0]],
+			"neck_ball/rot": [[0, 0, 0, 0], [0.3, 2, 0, 0], [0.95, 2, 0, 0], [1.3, 0, 0, 0]]}},
+	}
+
+
+static func names() -> Array:
+	return clips().keys()
+
+
+# -- evaluation --------------------------------------------------------------------------------------------------------
+var _clips := clips()
+var state_clip := "idle"
+var state_t0 := 0.0
+var prev_clip := ""
+var prev_t0 := 0.0
+var fade_t0 := -1.0
+var shot := ""
+var shot_t0 := 0.0
+var shot_cancel := -1.0
+
+
+func set_state_clip(name: String, now: float) -> void:
+	if name == state_clip or not _clips.has(name):
+		return
+	prev_clip = state_clip
+	prev_t0 = state_t0
+	fade_t0 = now
+	state_clip = name
+	state_t0 = now
+
+
+func play(name: String, now: float) -> bool:
+	if not _clips.has(name):
+		return false
+	shot = name
+	shot_t0 = now
+	shot_cancel = -1.0
+	return true
+
+
+func cancel(now: float) -> void:
+	if shot != "" and shot_cancel < 0.0:
+		shot_cancel = now
+
+
+func busy(now: float) -> bool:
+	return shot != "" and now - shot_t0 < float(_clips[shot]["len"])
+
+
+## The blended offset pose: {joint: [rot_deg Vector3, pos_mm Vector3]}.
+func pose(now: float) -> Dictionary:
+	var p := {}
+	var w_prev := 0.0
+	if fade_t0 >= 0.0:
+		w_prev = 1.0 - clampf((now - fade_t0) / FADE, 0.0, 1.0)
+		if w_prev <= 0.0:
+			fade_t0 = -1.0
+			prev_clip = ""
+	if w_prev > 0.0 and prev_clip != "":
+		_accumulate(p, prev_clip, now - prev_t0, w_prev)
+	_accumulate(p, state_clip, now - state_t0, 1.0 - w_prev)
+	if shot != "":
+		var t := now - shot_t0
+		var c: Dictionary = _clips[shot]
+		var w := 1.0
+		if shot_cancel >= 0.0:
+			w = 1.0 - clampf((now - shot_cancel) / SHOT_FADE, 0.0, 1.0)
+		if t >= float(c["len"]) or w <= 0.0:
+			shot = ""
+		else:
+			_accumulate(p, shot, t, w)
+	return p
+
+
+func _accumulate(p: Dictionary, name: String, t: float, w: float) -> void:
+	var c: Dictionary = _clips[name]
+	var len_s: float = c["len"]
+	if c.get("loop", false):
+		t = fmod(t, len_s)
+	elif c.get("hold", false):
+		t = minf(t, len_s)
+	for track in c["tracks"]:
+		var parts: PackedStringArray = track.split("/")
+		var v := _sample(c["tracks"][track], t) * w
+		if not p.has(parts[0]):
+			p[parts[0]] = [Vector3.ZERO, Vector3.ZERO]
+		p[parts[0]][0 if parts[1] == "rot" else 1] += v
+
+
+static func _sample(keys: Array, t: float) -> Vector3:
+	var k0: Array = keys[0]
+	if t <= float(k0[0]):
+		return Vector3(k0[1], k0[2], k0[3])
+	for i in range(1, keys.size()):
+		var k1: Array = keys[i]
+		if t <= float(k1[0]):
+			var a: Array = keys[i - 1]
+			var u := (t - float(a[0])) / maxf(1e-6, float(k1[0]) - float(a[0]))
+			u = u * u * (3.0 - 2.0 * u)                   # smoothstep ease in-out
+			return Vector3(a[1], a[2], a[3]).lerp(Vector3(k1[1], k1[2], k1[3]), u)
+	var kl: Array = keys[-1]
+	return Vector3(kl[1], kl[2], kl[3])

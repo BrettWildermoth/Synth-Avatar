@@ -21,3 +21,6 @@ def test_argv_passes_user_args_after_double_dash(tmp_path):
     assert "--glb=x.glb" in a and "--bench=30" in a and "--windowed" in a and "--no-top" in a and "--bus=ws://127.0.0.1:9000" in a
     assert any(s.startswith("--screenshot=") and s.endswith("s.png") for s in a)
     assert argv("g.exe")[-1] == f"--glb={GLB}" and str(PROJECT).endswith("robot")
+    b = argv("g.exe", demo=True, state="thinking", gesture="wave", at=0.4)
+    assert "--demo" in b and "--state=thinking" in b and "--gesture=wave" in b and "--at=0.4" in b
+    assert "--at=0.5" not in argv("g.exe", at=0.5)                   # `at` only matters with a gesture

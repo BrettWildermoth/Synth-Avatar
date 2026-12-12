@@ -19,7 +19,7 @@ lanes = [  # name, sub, fill, box colour
     ("App · phases 1–3", "app/synth · Python 3.11", "#fbf4f4", "#f3d4d4"),
     ("App · phase 4 · call", "synth call · ears venv", "#fdf7ee", "#f6e3c2"),
     ("Spike · kept", "spike/ · RESULTS.md", "#f3f7f7", "#d3e6e6"),
-    ("Robot · R1 + R2", "tools/robot · app/robot", "#f0f6f0", "#cfe6cf"),
+    ("Robot · R1 R2 R3", "tools/robot · app/robot", "#f0f6f0", "#cfe6cf"),
 ]
 LH = 6.6
 H = 14.2 + len(lanes) * LH + 11.5           # strip + lanes + banner
@@ -108,8 +108,9 @@ box("A", 3, "Parts sheet", "robot-reference-sheet.png\n1000 mm · pivots · mate
 box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n54 parts · 50k faces · 10 s · antenna")
 box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.4 MB · Cycles stills")
 box("D", 3, "Godot project (R2)", "main.gd scene in code · bus.gd\nGLTFDocument at runtime, no import")
-box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna", dot=True)
-box("F", 3, "Gestures (R3)", "core five clips + procedural\nlook-at, idle, speech moves", dashed=True, fc="white")
+box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna")
+box("F", 3, "Life (R3): gestures.gd", "clip tables + procedural layers\nnod · think · bounce · wave · demo", dot=True)
+arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))
 arrow((cols["A"] + BW / 2, lane_y[3]), (cols["B"] - BW / 2, lane_y[3]))
 arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
 arrow((cols["C"] + BW / 2, lane_y[3]), (cols["D"] - BW / 2, lane_y[3]))
@@ -164,7 +165,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1 + R2 built (D33)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1–R3 built (D34)", fontsize=14, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Push-to-talk → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
@@ -183,9 +184,9 @@ ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · interrupt ≈ 25 ms · voice 
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(next: Brett judges the window → R3 gestures + life → live call; then locations (O10) and phase 7 polish)",
+ax.text(17.5, 10.9, "(next: Brett judges the clips (synth robot --demo) → live call; then locations (O10) and phase 7 polish)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Gestures + life (R3)", "core five clips · look-at · then locations (O10)"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
+todo = [("Locations (O10)", "scene presets: beach · moon · city · office · factory · disco"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
         ("Model switching", "phase 7 · Opus on request"), ("Transcript window", "phase 7 · if the terminal is not enough")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):
@@ -197,12 +198,12 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: Brett judges the robot window live · am_fenrir +5 heard in a call · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: Brett judges the clips live (--demo, then a call) · am_fenrir +5 heard in a call · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.1 ms script  |  37 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  37 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")
