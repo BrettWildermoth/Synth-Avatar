@@ -63,6 +63,15 @@ async def show_caption(text: str, duration_ms: int = 5000) -> str:
 
 
 @server.tool()
+async def dance(seconds: float = 16.0, bpm: float = 120.0) -> str:
+    """Make the avatar dance for `seconds` (0 stops) at `bpm` beats per minute (40..240). Use it when Brett asks
+    Synth to dance or celebrate."""
+    if not 40 <= bpm <= 240:
+        return "bpm must be 40..240"
+    return await _publish(make("dance", "mcp", seconds=max(0.0, float(seconds)), bpm=float(bpm)))
+
+
+@server.tool()
 async def set_mute(muted: bool) -> str:
     """Mute or unmute the avatar's voice."""
     return await _publish(make("mute", "mcp", muted=bool(muted)))

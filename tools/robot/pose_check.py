@@ -133,6 +133,26 @@ def arm_clearance(a):
     return min(torso_sdf(p) - r for p, r in pts)
 
 
+EAR_LO, EAR_HI = np.array([157, 692, -94]), np.array([253, 870, 85])          # right ear pod, world mm (upright)
+
+def ear_sdf(p):
+    q = np.maximum(EAR_LO - p, p - EAR_HI)
+    return np.linalg.norm(np.maximum(q, 0)) + min(q.max(), 0)
+
+def clearance(q, hf=None, torso=(0, 0, 0)):
+    """Smallest clearance (mm) of the right arm against the helmet, the ear pod and the torso for keyed angles
+    q = (shoulder xyz, elbow xy, wrist xz). Negative = inside something."""
+    hf = hf or helmet(torso=torso, neck=(0, 0, 0))
+    a = arm(shoulder=q[:3], elbow=(q[3], q[4], 0), wrist=(q[5], 0, q[6]), torso=torso)
+    pts = [(a["elbow"], 46), (a["wrist"], 34)]
+    for k in (0.25, 0.5, 0.75):
+        pts.append((a["elbow"] + k * (a["wrist"] - a["elbow"]), 52.5))
+    pts += [(c, 0) for c in a["hand_corners"]] + [(c, 10.5) for c in a["caps"]]
+    worst = {"helmet": min(helmet_sdf(p, hf) - r for p, r in pts), "ear": min(ear_sdf(p) - r for p, r in pts),
+             "torso": min(torso_sdf(p) - r for p, r in pts)}
+    return worst, a
+
+
 def solve_line(tip, direction, palm, hf, w_dir=40000, elbow_max_y=560, wrist_max=50, w_contact=6):
     """Fingertips at `tip`, fingers along `direction`, hand local +X along `palm`, palm resting on the helmet,
     arm clear of the torso."""

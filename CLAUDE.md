@@ -39,7 +39,9 @@ venv), a male Kokoro voice pitched up towards the middle (Brett picks voice + se
 robot; brief, sheet, robot views and the diagram committed. Plan approved with D32; voice samples generated;
 R1 built and approved (`tools/robot/build_synth.py` → `assets/robot/synth.glb`; chunky arms, thumbs forward,
 antenna). **R2 built (D33): `synth robot` = Godot 4.8 project `app/robot/`, started by `synth up`. R3 built (D34):
-gesture clips as tables in `gestures.gd` + procedural life, `gesture` event, `synth robot --demo`.** Face settled with
+gesture clips as tables in `gestures.gd` + procedural life, `gesture` event, `synth robot --demo`. Dance built (D35):
+`synth dance --seconds 30 --bpm 136` / MCP `dance`, a looping clip at the live BPM; `beat` events will re-time it when the
+music listener (O11, later) exists.** Face settled with
 Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
 (`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,

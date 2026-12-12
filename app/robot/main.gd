@@ -7,7 +7,8 @@
 ## --bench=N (print timings for N frames and quit)  --demo (cycle every state, mood and gesture, 3 s each, no bus)
 ## --state=S --emotion=E --gesture=G --at=SECONDS (fixed pose for a screenshot: the gesture is `at` s in at 2 s)
 ## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms)
-## --aabb (print world boxes of every part with the screenshot)  --pose=joint:x,y,z;... (degrees added, for sweeps).
+## --aabb (print world boxes of every part with the screenshot)  --pose=joint:x,y,z;... (degrees added, for sweeps)
+## --dance=T (screenshot T s into the dance at 120 BPM).
 ## Life (R3): gestures.gd clips layered on the joint nodes + procedural breath, weight shift, look-at, beats, moods.
 extends Node3D
 
@@ -23,7 +24,8 @@ const DEMO_STEP := 3.0
 const DEMO := [["idle", "neutral", ""], ["idle", "neutral", "wave"], ["listening", "neutral", ""],
 			   ["thinking", "neutral", ""], ["working", "neutral", ""], ["speaking", "neutral", "nod"],
 			   ["idle", "happy", "bounce"], ["idle", "puzzled", "shrug"], ["idle", "concerned", ""],
-			   ["idle", "neutral", "point"], ["error", "neutral", ""], ["sleeping", "neutral", ""]]
+			   ["idle", "neutral", "point"], ["idle", "neutral", "dance"], ["idle", "neutral", "dance"],
+			   ["idle", "neutral", "dance"], ["error", "neutral", ""], ["sleeping", "neutral", ""]]
 
 var cfg := {}
 var bus
@@ -347,11 +349,24 @@ func _process(_delta: float) -> void:
 		snap["state"] = args.get("state", "idle")
 		snap["emotion"] = args.get("emotion", "neutral")
 		snap["speaking"] = snap["state"] == "speaking"
+	if args.has("dance"):                                                   # posed shot T s into the dance
+		snap["dance"] = true
+		snap["bpm"] = 120.0
+		snap["dance_t0"] = t0 + 2.0 - float(args["dance"])
+	if snap["dance"] and (snap["state"] == "listening" or snap["state"] == "sleeping"):
+		bus.dance_until = -1.0                                               # Brett talks: the dance stops
+		snap["dance"] = false
+	if snap["dance"]:
+		snap["emotion"] = "happy"
 	face.update(snap, now)
 	var l: Dictionary = Look.lights(snap, now)
+	var pulse := 1.0
+	if snap["dance"]:                                                       # rings and lamp pump on the beat
+		var ph := fmod((now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0, 1.0)
+		pulse = 0.6 + 1.4 * maxf(0.0, 1.0 - ph * 2.5)
 	for m in light_mats:
 		m.emission = l["color"]
-		m.emission_energy_multiplier = Look.energy(l)
+		m.emission_energy_multiplier = Look.energy(l) * pulse
 	if antenna_mat:
 		antenna_mat.emission = l["color"]
 		antenna_mat.emission_energy_multiplier = Look.antenna(snap, l, now)
@@ -398,7 +413,10 @@ func _motion(snap: Dictionary, now: float) -> void:
 	var em: String = snap["emotion"]
 	var speaking: bool = snap["speaking"]
 	var lvl: float = snap["level"]
+	var dancing: bool = snap.get("dance", false)
 	# -- triggers ------------------------------------------------------------------------------------------------
+	if dancing and gestures.busy(now) and gestures.shot != "beat" and gestures.shot != "nod_small":
+		gestures.cancel(now)
 	if st != last_state:
 		if last_state == "listening" and st == "thinking":
 			gestures.play("nod", now)                 # heard you
@@ -430,7 +448,7 @@ func _motion(snap: Dictionary, now: float) -> void:
 		gestures.play("beat", now)
 	if now >= next_step:                          # restless feet: a small step in place every 7-15 s
 		next_step = now + randf_range(7.0, 15.0)
-		if (st == "idle" or st == "listening" or st == "thinking") and not gestures.busy(now):
+		if (st == "idle" or st == "listening" or st == "thinking") and not gestures.busy(now) and not dancing:
 			gestures.play("step_L" if randf() < 0.5 else "step_R", now)
 	if now >= weight_shift_at:                    # idle weight shift every 10-20 s
 		weight_shift_at = now + randf_range(10.0, 20.0)
@@ -439,8 +457,23 @@ func _motion(snap: Dictionary, now: float) -> void:
 	var clip: String = GesturesT.STATE_CLIP.get(st, "idle")
 	if em == "concerned" and clip == "idle":
 		clip = "concerned"
+	if dancing:                                   # the dance is the state clip, run at the live tempo from the downbeat
+		clip = "dance"
+		gestures.state_rate = float(snap["bpm"]) / 120.0
+		if gestures.state_clip != "dance":
+			gestures.cancel(now)
+			gestures.set_state_clip("dance", now)
+			gestures.state_t0 = float(snap["dance_t0"])
+	else:
+		gestures.state_rate = 1.0
 	gestures.set_state_clip(clip, now)
 	var pose: Dictionary = gestures.pose(now)
+	if dancing:                                   # groove: knees dip on every beat, head bobs
+		var ph := fmod((now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0, 1.0)
+		var dip := 4.0 * maxf(0.0, 1.0 - ph * 2.0)
+		_legs(pose, "L", dip)
+		_legs(pose, "R", dip)
+		_add(pose, "neck_ball", Vector3(3.0 * maxf(0.0, 1.0 - ph * 2.0), 0, 0), Vector3.ZERO)
 	for j in pose_override:                                                                              # --pose sweep
 		_add(pose, j, pose_override[j], Vector3.ZERO)
 	# -- procedural layers (degrees, mm) -------------------------------------------------------------------------
@@ -503,7 +536,7 @@ func _demo_snap(snap: Dictionary, now: float) -> Dictionary:
 	var step: Array = DEMO[i]
 	if i != demo_i:
 		demo_i = i
-		if step[2] != "":
+		if step[2] != "" and step[2] != "dance":
 			gestures.play(step[2], now + 0.4)
 		print("robot: demo %d/%d %s" % [i + 1, DEMO.size(), step])
 	var s := snap.duplicate()
@@ -517,6 +550,9 @@ func _demo_snap(snap: Dictionary, now: float) -> Dictionary:
 		s["level"] = demo_level
 		s["shape"] = sin(now * 1.7)
 	s["connected"] = true
+	s["dance"] = step[2] == "dance"
+	s["bpm"] = 120.0
+	s["dance_t0"] = demo_t0
 	return s
 
 

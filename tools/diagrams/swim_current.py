@@ -78,7 +78,7 @@ def path(pts, label=None, lpos=None):
 h = BH / 2
 # App lane (0): phases 1–3
 box("A", 0, "Claude Code hooks", "http hooks → POST /hook\nno process per hook (D22)", dot=True)
-box("B", 0, "MCP server", "speak · set_state · caption\nmute · status · stdio, .mcp.json", dot=True)
+box("B", 0, "MCP server", "speak · set_state · caption\nmute · status · dance · stdio", dot=True)
 box("C", 0, "Event bus", "own process (D21) · ws 8765\nhttp 8766 · snapshot · TTL revert")
 box("D", 0, "Console display", "one line per event\n+ status-light colour hint")
 box("E", 0, "Robot window", "synth robot · Godot 4.8 · 60 fps\n0.1 ms script · Esc stops all", dot=True)
@@ -109,7 +109,7 @@ box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n54 parts ·
 box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.4 MB · Cycles stills")
 box("D", 3, "Godot project (R2)", "main.gd scene in code · bus.gd\nGLTFDocument at runtime, no import")
 box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna")
-box("F", 3, "Life (R3): gestures.gd", "clip tables + procedural layers\nnod · think · bounce · wave · demo", dot=True)
+box("F", 3, "Life (R3): gestures.gd", "clip tables + procedural layers\nnod · think · wave · steps · dance", dot=True)
 arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))
 arrow((cols["A"] + BW / 2, lane_y[3]), (cols["B"] - BW / 2, lane_y[3]))
 arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
@@ -165,7 +165,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1–R3 built (D34)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1–R3 + dance built (D35)", fontsize=14, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Push-to-talk → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start

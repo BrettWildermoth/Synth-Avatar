@@ -16,6 +16,11 @@ def test_validate():
     assert validate(make("whatever", "cli")) is None                 # unknown types pass through
     assert validate(make("gesture", "cli", name="wave")) is None
     assert validate(make("gesture", "cli", name="moonwalk")) == "unknown gesture 'moonwalk'"
+    assert validate(make("dance", "cli")) is None
+    assert validate(make("dance", "cli", seconds=30, bpm=136)) is None
+    assert validate(make("dance", "cli", bpm=400)) == "dance: bpm must be 40..240"
+    assert validate(make("beat", "core", bpm=128, t0=1.0)) is None
+    assert validate(make("beat", "core")) == "beat: missing bpm"
     assert validate("nope")
 
 

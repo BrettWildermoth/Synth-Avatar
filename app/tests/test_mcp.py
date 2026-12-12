@@ -50,6 +50,6 @@ async def test_stdio_lists_tools(monkeypatch):
         async with ClientSession(r, w) as s:
             await s.initialize()
             names = sorted(t.name for t in (await s.list_tools()).tools)
-            assert names == ["get_status", "set_mute", "set_state", "show_caption", "speak"]
+            assert names == ["dance", "get_status", "set_mute", "set_state", "show_caption", "speak"]
             res = await s.call_tool("set_state", {"state": "nope"})
             assert "unknown state" in res.content[0].text

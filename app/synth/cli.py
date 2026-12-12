@@ -41,6 +41,10 @@ def main(argv: list[str] | None = None) -> None:
     sy = sub.add_parser("say", help="publish a say request for the voice process, e.g. `synth say \"Hello Brett\"`")
     sy.add_argument("text")
     sy.add_argument("--emotion", choices=("neutral", "happy", "puzzled", "concerned"))
+    d = sub.add_parser("dance", help="the robot dances, e.g. `synth dance --seconds 30 --bpm 136`; `synth dance --stop`")
+    d.add_argument("--seconds", type=float, default=16.0)
+    d.add_argument("--bpm", type=float, default=120.0)
+    d.add_argument("--stop", action="store_true")
     s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking` or `synth send say \"Hi\"`")
     s.add_argument("type")
     s.add_argument("value", nargs="?")
@@ -96,11 +100,19 @@ def main(argv: list[str] | None = None) -> None:
         if a.emotion:
             ev["emotion"] = a.emotion
         print(post("/event", ev))
+    elif a.cmd == "dance":
+        from .bus import ensure_running, post
+        from .events import make
+        if not ensure_running():
+            sys.exit("bus not running and could not be started")
+        print(post("/event", make("dance", "cli", seconds=0.0 if a.stop else a.seconds, bpm=a.bpm)))
     elif a.cmd == "send":
         from .bus import ensure_running, post
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
-               "mute": "muted", "notify": "kind", "gesture": "name"}.get(a.type)
+               "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds"}.get(a.type)
+        if key == "seconds" and a.value is not None:
+            a.value = float(a.value)
         fields = {}
         if key:
             v = a.value

@@ -24,6 +24,9 @@ var shape := 0.0            # last mouth shape (-1 oo .. +1 ee)
 var mouth_at := -1e9
 var gestures: Array[String] = []   # `gesture` events + session start (wave), drained by main (R3)
 var interrupted := false
+var dance_until := -1.0            # `dance` event: dancing while now < dance_until (D35)
+var dance_bpm := 120.0
+var dance_t0 := 0.0                # wall time of a downbeat (the clip phase runs from here)
 
 
 func _init(bus_url: String) -> void:
@@ -98,6 +101,21 @@ func handle(ev: Dictionary, now: float) -> void:
 			level = 0.0
 			speaking = ""
 			interrupted = true
+			dance_until = -1.0
+		"dance":
+			var secs := float(ev.get("seconds", 16.0))
+			if ev.has("bpm"):
+				dance_bpm = clampf(float(ev["bpm"]), 40.0, 240.0)
+			if secs <= 0.0:
+				dance_until = -1.0
+			else:
+				if now >= dance_until:
+					dance_t0 = now                      # a fresh dance starts on the beat
+				dance_until = now + secs
+		"beat":                                   # live tempo + phase from a music listener (later)
+			dance_bpm = clampf(float(ev.get("bpm", dance_bpm)), 40.0, 240.0)
+			if ev.has("t0"):
+				dance_t0 = float(ev["t0"])
 		"gesture":
 			gestures.append(str(ev.get("name", "")))
 		"session":
@@ -120,4 +138,5 @@ func current(now: float) -> Dictionary:
 	var is_speaking := state == "speaking" or speaking != ""
 	var lvl := level if (is_speaking and now - mouth_at < MOUTH_HOLD) else 0.0
 	return {"state": state, "emotion": em, "speaking": is_speaking, "level": lvl, "shape": shape,
-			"caption": cap, "caption_alpha": cap_alpha, "muted": muted, "connected": connected}
+			"caption": cap, "caption_alpha": cap_alpha, "muted": muted, "connected": connected,
+			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0}

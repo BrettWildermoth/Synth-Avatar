@@ -34,6 +34,8 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "interrupt": (),                   # ears: Brett pressed to talk -> voice stops, core cancels
     "shutdown": (),                    # launcher (synth up, Esc): every service closes itself and exits; the bus stays
     "gesture": ("name",),              # robot: play a one-shot clip (GESTURES)
+    "dance": (),                       # robot: dance for `seconds` (default 16, 0 stops) at `bpm` (default 120) (D35)
+    "beat": ("bpm",),                  # robot: live tempo from a music listener (later); + t0 = wall time of a downbeat
 }
 
 
@@ -62,6 +64,10 @@ def validate(ev: Any) -> str | None:
         return f"unknown emotion {ev['emotion']!r}"
     if t == "gesture" and ev["name"] not in GESTURES:
         return f"unknown gesture {ev['name']!r}"
+    if t in ("dance", "beat") and "bpm" in ev and not (isinstance(ev["bpm"], (int, float)) and 40 <= ev["bpm"] <= 240):
+        return f"{t}: bpm must be 40..240"
+    if t == "dance" and "seconds" in ev and not (isinstance(ev["seconds"], (int, float)) and ev["seconds"] >= 0):
+        return "dance: seconds must be >= 0"
     if t == "speech" and ev["phase"] not in ("start", "end"):
         return f"speech: bad phase {ev['phase']!r}"
     if t == "mouth" and not (isinstance(ev["level"], (int, float)) and 0 <= ev["level"] <= 1):
