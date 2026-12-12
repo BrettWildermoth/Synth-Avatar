@@ -79,7 +79,8 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   mood and clip; posed stills: `--state thinking --gesture wave --at 0.5` (+ `--yaw=90` after `--` for a side view when
   running the Godot exe directly; `--aabb` prints every part's world box and `--pose=joint:x,y,z;...` adds joint degrees for
   sweeps). Clip tables: `app/robot/gestures.gd` (body faces +Z; sign notes in its header). Poses are solved numerically,
-  not by hand: the arm chain for a numpy forward-kinematics model is in the thinking-clip comment / `--aabb` tree dump.
+  not by hand: `tools/robot/pose_check.py solve X Y Z` (numpy FK of the right arm) and `pose_check.py check '<json>'`
+  (Godot world boxes, overlap report) — hand-derived Euler poses failed every time.
   Hold **Right Ctrl**, talk, release.
   Press again while Synth speaks to cut it off. `synth say "Hello Brett" --emotion happy` works for the voice alone.
 - Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
