@@ -37,7 +37,8 @@ venv), a male Kokoro voice pitched up towards the middle (Brett picks voice + se
 
 **Done 2026-12-12:** D28–D30 + O6–O9 in `03-decisions.md`; design spec §3.3 / §3.4 / §5 / §6 / §7 rewritten for the
 robot; brief, sheet, robot views and the diagram committed. Plan approved with D32; voice samples generated;
-**next: Brett's voice pick, then R1 (mesh build script in `tools/robot/`, stills for Brett).** **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
+R1 first pass built (`tools/robot/build_synth.py` → `assets/robot/synth.glb` + `previews/strip.png`). **Next: Brett
+judges the stills and picks the voice; iterate the mesh on his notes, then R2 (Godot renderer, `app/robot/`).** **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
 pygame / Pillow / scipy. There is **no avatar window** until the robot renderer exists; `synth up` runs voice + call +
 ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history before the D31 commit has the code.
@@ -73,7 +74,10 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`. Hold **Right Ctrl**, talk, release.
   Press again while Synth speaks to cut it off. `synth say "Hello Brett" --emotion happy` works for the voice alone.
 - Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
-  `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Kokoro models in
+  `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Robot mesh: `cd tools/robot && uv
+  sync` (bpy 4.2, ~300 MB) then `.venv\Scripts\python build_synth.py` (10 s + 8 s of Cycles stills; `--no-render`).
+  Diagram: `python tools/diagrams/swim_current.py` needs matplotlib + Pillow (the `tools/robot/.venv` has Pillow and
+  numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
   effort, warmup), `~/.synth/up.json` (ears exe, skip). Stop summaries are spoken by default; `synth send mute true`
@@ -144,6 +148,9 @@ CLAUDE.md                 this file
 docs/                     design spec, spike plan, decisions, what is built
 assets/source/robot/      Gemini views of Synth the robot (front.jpg master, side, back, three_quarter, head_side)
 tools/diagrams/           the architecture diagram script
+tools/robot/              build_synth.py: the robot mesh from the parts sheet (bpy venv) → assets/robot/synth.glb + previews/
+tools/godot/              Godot 4.8 exe (gitignored; download from godotengine releases)
+assets/robot/             synth.glb (built) + previews/ (Cycles stills)
 spike/                    benchmark spike (done; RESULTS.md; 02 Whisper, 03 Kokoro, 04 Agent SDK, common)
 app/                      the app: package `synth` (bus, hooks, MCP, console, voice, ears, call, up), tests, README
                           own venv: app/ears/ (Whisper, CUDA 12)

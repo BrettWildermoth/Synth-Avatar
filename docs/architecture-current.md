@@ -4,10 +4,17 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-12, D31 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2026-12-12, D32 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode); **no avatar window at the moment**: the sprite window (phase 2) and the LivePortrait face (phase 5) built on the
 Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history before that commit). The
-next component is the robot renderer (`05-synth-robot-brief.md`, plan to be agreed with Brett).
+next component is the robot renderer (`05-synth-robot-brief.md`, plan agreed: D32).
+
+**Robot, R1 mesh (D32, in progress):** `tools/robot/build_synth.py` (Blender 4.2 as a pip module in its own venv)
+builds every part from bevelled primitives at the sheet's sizes and pivots, with booleans for the screen cavity,
+glass and chrome bezel that follow the helmet's curved surface, and exports `assets/robot/synth.glb` (51 parts, 55k
+faces, 2.7 MB, 10 s). Parts are a plain node hierarchy with origins on the pivots, no armature (rigid parts need no
+skin weights; Godot animates node transforms). Materials: pearl (clearcoat), satin chrome, bronze, cyan emissive,
+black glass. Cycles GPU previews in `assets/robot/previews/` (1.6 s a view). Brett to judge before R2.
 
 **App, phase 1 (`app/`, package `synth`, Python 3.11, uv):** the event bus (own process, ws 8765 + http 8766, snapshot,
 validation, TTL revert), Claude Code **http hooks** → `/hook` → state / summary / notify / session events, the **MCP
@@ -42,6 +49,7 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 |---|---|---|---|---|---|---|
 | App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert | Console display: one line per event + status-light colour hint | *(designed only)* robot window, brief 05 | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
 | App · phase 4 · call (`synth call`, ears venv) | Ears (PTT + Whisper): hold Right Ctrl, 16 kHz mic, small.en int8, 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen | Transcript: console --transcript, You / Synth / on screen | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | | |
+| Robot · R1 mesh (`tools/robot/`, bpy venv) | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 51 parts, 55k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Previews (Cycles GPU): front, 3/4, side, back, head | *(designed only)* Godot 4.8 renderer (R2) | *(designed only)* gestures (R3) |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
 
 ## Numbers
@@ -63,8 +71,11 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 ## Pending checks
 
-- **Robot redesign (2026-12-12, brief `05-synth-robot-brief.md`):** plan proposed (R1 mesh → R2 renderer + screen face →
-  R3 life → R4 voice; Godot 4 + scripted `bpy` mesh recommended), waiting for Brett's approval and picks on O6–O9.
+- **Robot R1:** Brett to judge the first-pass stills (`assets/robot/previews/strip.png`): proportions, the helmet and
+  screen, the chunkiness of arms and legs, materials. Known first-pass gaps: no panel lines or screws, plain torso
+  (no shoulder caps), simple hands.
+- **Voice (O8):** Brett to pick a voice and pitch from `spike/03_kokoro/samples/_robot_all.wav` (am_michael /
+  am_fenrir / bm_george at +0 / +3 / +5 semitones); the pitch shift goes into the voice process after the pick.
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
 - Voice: Brett to judge the summary-speaking default in real sessions. A genderless voice is O8.
@@ -76,5 +87,5 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 ## Designed, not built yet
 
-Robot Synth (3D body + code-drawn screen face, brief 05; the avatar window) · Always-listening + VAD, barge-in by voice,
+Robot renderer + screen face + gestures (R2/R3, Godot 4.8; the avatar window) · Always-listening + VAD, barge-in by voice,
 model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).

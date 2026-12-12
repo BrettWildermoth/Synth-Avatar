@@ -19,6 +19,7 @@ lanes = [  # name, sub, fill, box colour
     ("App · phases 1–3", "app/synth · Python 3.11", "#fbf4f4", "#f3d4d4"),
     ("App · phase 4 · call", "synth call · ears venv", "#fdf7ee", "#f6e3c2"),
     ("Spike · kept", "spike/ · RESULTS.md", "#f3f7f7", "#d3e6e6"),
+    ("Robot · R1 mesh", "tools/robot · bpy venv", "#f0f6f0", "#cfe6cf"),
 ]
 LH = 6.6
 H = 14.2 + len(lanes) * LH + 11.5           # strip + lanes + banner
@@ -101,7 +102,17 @@ arrow((cols["D"] - 4.0, lane_y[1] + h), (cols["C"] + BW / 2 - 0.8, lane_y[0] - h
 box("A", 2, "02 Whisper", "small.en int8 + glossary · 0.15 s\nWER 2 % · D18")
 box("B", 2, "04 Agent SDK", "Haiku 0.95 s to first sentence\nwarm-up turn · D20")
 box("D", 2, "RESULTS.md", "all 11 targets met · test 6: 1.87 s turn\n(LivePortrait tests removed, D31)")
-box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\naf_jessica · D16/D17 · voice O8 open", dot=True)
+box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\nsamples_robot.py: male voices +3/+5", dot=True)
+# Robot lane (3): R1 in progress (D32)
+box("A", 3, "Parts sheet", "robot-reference-sheet.png\n1000 mm · pivots · materials")
+box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n51 parts · 55k faces · 10 s", dot=True)
+box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.7 MB")
+box("D", 3, "Previews (Cycles GPU)", "front · 3/4 · side · back · head\n1.6 s each · Brett to judge", dot=True)
+box("E", 3, "Godot 4.8 renderer (R2)", "tools/godot · app/robot\nbus client · screen face · lights", dashed=True, fc="white")
+box("F", 3, "Gestures (R3)", "core five clips + procedural\nlook-at, idle, speech moves", dashed=True, fc="white")
+arrow((cols["A"] + BW / 2, lane_y[3]), (cols["B"] - BW / 2, lane_y[3]))
+arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
+arrow((cols["C"] + BW / 2, lane_y[3]), (cols["D"] - BW / 2, lane_y[3]))
 
 # Header banner
 import numpy as np
@@ -152,7 +163,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot next (D28)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 built  ·  robot R1 in progress (D32)", fontsize=14, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Push-to-talk → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
@@ -171,9 +182,9 @@ ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · interrupt ≈ 25 ms · voice 
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(next: the robot redesign, docs/05-synth-robot-brief.md — plan proposed, waiting for Brett; then phase 7 polish)",
+ax.text(17.5, 10.9, "(next: R1 judged → R2 Godot renderer + screen face → R3 life; then phase 7 polish)",
         fontsize=10, color=MUTED, va="center")
-todo = [("Robot Synth (3D)", "brief 05 · body, screen face, lights, gestures"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
+todo = [("Robot renderer + face", "R2/R3 · Godot, screen face, lights, gestures"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
         ("Model switching", "phase 7 · Opus on request"), ("Transcript window", "phase 7 · if the terminal is not enough")]
 n = len(todo); gx0, gx1 = 1.5, 98.5; gw = (gx1 - gx0) / n
 for i, (t, b) in enumerate(todo):
@@ -185,7 +196,7 @@ for i, (t, b) in enumerate(todo):
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: robot plan approval (O6–O9) · genderless voice (O8) · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: Brett judges the R1 stills and picks the voice (O8) · Whisper 'Thank you.' (energy gate) · SessionStart hook · summary default", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
