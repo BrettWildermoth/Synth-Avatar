@@ -7,7 +7,15 @@ Turn: `heard` -> transcript(user) + state thinking -> SDK stream -> first full s
 ... -> transcript(synth) [+ transcript(screen) for detail after a `---` line] -> state idle after the last speech end.
 `interrupt` (Brett pressed to talk while she speaks) cancels the turn and tells the SDK to stop.
 The model may start a reply with [happy] / [puzzled] / [concerned]; the tag is stripped and sent as the say emotion.
-Config ~/.synth/call.json: model (haiku), effort (low), warmup (true), cwd.
+
+Model switching (D39, phase 7): "use Opus" / "switch to Haiku" / "use the big model" spoken (caught here, never sent
+to the model), the `model` {name} bus event (`synth send model opus`, MCP `set_model`) -> SDK set_model on the live
+session, the conversation is kept; the core announces every change as `model` {name, reason} from source core.
+Escalation: the system prompt lets the fast model answer with only [escalate] when a question needs real reasoning;
+the core then says "Let me think harder about that", re-asks the same text on `escalate_to` and drops back after the
+turn unless `sticky`. "What model are you on?" is answered locally too.
+Config ~/.synth/call.json: model (haiku), effort (low), warmup (true), cwd, escalate (true), escalate_to (opus),
+sticky (false).
 """
 from __future__ import annotations
 
@@ -25,7 +33,16 @@ from .events import EMOTIONS, make
 
 log = logging.getLogger("synth.call")
 CFG = Path.home() / ".synth" / "call.json"
-DEFAULTS = {"model": "haiku", "effort": "low", "warmup": True, "cwd": str(Path(__file__).resolve().parents[2])}
+DEFAULTS = {"model": "haiku", "effort": "low", "warmup": True, "cwd": str(Path(__file__).resolve().parents[2]),
+            "escalate": True, "escalate_to": "opus", "sticky": False}
+MODELS = ("haiku", "sonnet", "opus")
+MODEL_WORDS = {"haiku": "haiku", "sonnet": "sonnet", "opus": "opus", "fast": "haiku", "small": "haiku", "quick": "haiku",
+               "big": "opus", "strong": "opus", "smart": "opus", "best": "opus", "large": "opus", "middle": "sonnet",
+               "medium": "sonnet"}
+SWITCH = re.compile((r"^\W*(?:synth\W+)?(?:please\W+)?(?:can you\W+|could you\W+)?"
+                     r"(?:use|switch to|switch over to|go to|change to|go back to|swap to)\s+(?:the\s+)?(%s)\b\s*"
+                     r"(?:model|one)?\W*(?:for (?:this|that)\W*(?:one|question)?)?\W*(?:please)?\W*$") % "|".join(MODEL_WORDS), re.I)
+WHICH = re.compile(r"^\W*(?:synth\W+)?(?:which|what)\s+model\b", re.I)
 
 SYSTEM = (
     "You are Synth, Claude speaking aloud through an animated avatar on Brett's monitor, like a video call. "
@@ -34,10 +51,13 @@ SYSTEM = (
     "file paths or emoji in the spoken part. "
     "If something genuinely needs detail (a list, numbers, code), say so in a sentence, then put a line containing "
     "only --- and write the detail after it; that part is shown on screen, not spoken. "
-    "You may start a reply with a mood tag when it fits the tone: [happy], [puzzled] or [concerned]. Usually none."
+    "You may start a reply with a mood tag when it fits the tone: [happy], [puzzled] or [concerned]. Usually none. "
+    "If a question needs careful multi-step reasoning, real analysis or knowledge beyond a quick chat answer, reply "
+    "with exactly [escalate] and nothing else: a stronger model will answer it instead. Small talk, status and simple "
+    "questions never escalate."
 )
 SENTENCE_END = re.compile(r"[.!?]['\")\]]*(?=\s|$)")
-TAG = re.compile(r"^\s*\[(happy|puzzled|concerned|neutral)\]\s*", re.I)
+TAG = re.compile(r"^\s*\[(happy|puzzled|concerned|neutral|escalate)\]\s*", re.I)
 SCREEN_SEP = re.compile(r"(^|\n)\s*---\s*(\n|$)")
 
 
@@ -48,6 +68,7 @@ class SentenceSplitter:
     def __init__(self) -> None:
         self.buf = ""
         self.emotion: str | None = None
+        self.escalate = False                                        # the reply was [escalate]: ask a stronger model
         self.tag_checked = False
         self.screen: str | None = None
 
@@ -62,9 +83,16 @@ class SentenceSplitter:
                 return []                                            # tag may still be streaming in
             m = TAG.match(self.buf)
             if m:
-                self.emotion = m.group(1).lower()
+                tag = m.group(1).lower()
                 self.buf = self.buf[m.end():]
+                if tag == "escalate":
+                    self.escalate = True
+                    self.buf = ""
+                    return []
+                self.emotion = tag
             self.tag_checked = True
+        if self.escalate:
+            return []
         out = []
         sep = SCREEN_SEP.search(self.buf)
         if sep:
@@ -122,6 +150,12 @@ class SdkChat:
             except Exception as e:                                   # noqa: BLE001
                 log.warning("interrupt failed: %s", e)
 
+    async def set_model(self, model: str) -> None:
+        """Switch the live session (the conversation is kept; measured ~1 ms, the next turn pays nothing extra)."""
+        if self.client is not None:
+            await self.client.set_model(model)
+        self.model = model
+
     async def close(self) -> None:
         if self.client is not None:
             await self.client.disconnect()
@@ -130,11 +164,14 @@ class SdkChat:
 class Core:
     """Bus-facing turn logic. `chat` has ask(text) -> async iterator of text deltas and interrupt()."""
 
-    def __init__(self, publish: Callable[[dict], None], chat, now: Callable[[], float] = time.time):
+    def __init__(self, publish: Callable[[dict], None], chat, now: Callable[[], float] = time.time,
+                 cfg: dict | None = None):
         self.publish, self.chat, self.now = publish, chat, now
+        self.cfg = {**DEFAULTS, **(cfg or {})}
         self.task: asyncio.Task | None = None
         self.last_utt: str | None = None                             # idle again once this utterance has been spoken
         self.stopping = False                                        # `shutdown` from the bus: run() closes the SDK
+        self.home = getattr(chat, "model", self.cfg["model"])        # the model to drop back to after an escalation
 
     async def handle(self, ev: dict) -> None:
         t = ev.get("type")
@@ -150,6 +187,24 @@ class Core:
         elif t == "speech" and ev.get("phase") == "end" and ev.get("utt_id") == self.last_utt:
             self.last_utt = None
             self.publish(make("state", "core", state="idle"))
+        elif t == "model" and ev.get("source") != "core" and ev.get("name") in MODELS:
+            await self.switch(ev["name"], "asked")
+            self.home = ev["name"]
+
+    async def switch(self, name: str, reason: str) -> None:
+        if name != self.chat.model:
+            await self.chat.set_model(name)
+            log.info("model -> %s (%s)", name, reason)
+        self.publish(make("model", "core", name=name, reason=reason))
+
+    def spoken_command(self, text: str) -> str | None:
+        """A model request said aloud: "use Opus", "switch to the fast model", "what model are you on?"."""
+        m = SWITCH.match(text)
+        if m and m.group(1):
+            return MODEL_WORDS[m.group(1).lower()]
+        if WHICH.match(text):
+            return "?"
+        return None
 
     async def cancel(self) -> None:
         if self.task and not self.task.done():
@@ -164,13 +219,37 @@ class Core:
     async def turn(self, text: str, heard_id: str) -> dict:
         t0 = self.now()
         self.publish(make("transcript", "core", role="user", text=text))
+        cmd = self.spoken_command(text)
+        if cmd:                                                      # answered here, never sent to the model
+            if cmd == "?":
+                line = f"I'm on {self.chat.model.capitalize()}."
+            else:
+                await self.switch(cmd, "asked")
+                self.home = cmd
+                line = f"Switching to {cmd.capitalize()}."
+            self._say(line, heard_id, 0, None, [])
+            self.publish(make("transcript", "core", role="synth", text=line))
+            return {"spoken": [line], "screen": None, "emotion": None, "n": 1, "model": self.chat.model,
+                    "first_sentence_s": 0.0, "total_s": self.now() - t0}
         self.publish(make("state", "core", state="thinking"))
         sp, spoken, n, t_first = SentenceSplitter(), [], 0, None
+        escalated = False
         try:
-            async for delta in self.chat.ask(text):
-                for s in sp.feed(delta):
+            up = self.cfg["escalate"] and self.chat.model != self.cfg["escalate_to"]
+            async for delta in self.chat.ask(text):                   # drained to the end even on [escalate]: leaving
+                for s in sp.feed(delta):                             # the stream early breaks the next SDK response
                     n = self._say(s, heard_id, n, sp.emotion, spoken)
                     t_first = t_first or self.now()
+                if sp.escalate and up and not escalated:              # announce at once, while the stream drains
+                    escalated = True
+                    n = self._say("Let me think harder about that.", heard_id, n, None, spoken)
+                    t_first = t_first or self.now()
+            if escalated:
+                await self.switch(self.cfg["escalate_to"], "escalated")
+                sp = SentenceSplitter()
+                async for delta in self.chat.ask(text):
+                    for s in sp.feed(delta):
+                        n = self._say(s, heard_id, n, sp.emotion, spoken)
             rest = sp.flush()
             if rest:
                 n = self._say(rest, heard_id, n, sp.emotion, spoken)
@@ -189,8 +268,11 @@ class Core:
             self.publish(make("transcript", "core", role="screen", text=sp.screen_text()))
         if n == 0:
             self.publish(make("state", "core", state="idle"))
-        return {"spoken": spoken, "screen": sp.screen_text(), "emotion": sp.emotion, "n": n,
-                "first_sentence_s": None if t_first is None else t_first - t0, "total_s": self.now() - t0}
+        if escalated and not self.cfg["sticky"]:
+            await self.switch(self.home, "back")
+        return {"spoken": spoken, "screen": sp.screen_text(), "emotion": sp.emotion, "n": n, "model": self.chat.model,
+                "escalated": escalated, "first_sentence_s": None if t_first is None else t_first - t0,
+                "total_s": self.now() - t0}
 
     def _say(self, sentence: str, heard_id: str, n: int, emotion: str | None, spoken: list[str]) -> int:
         utt = f"{heard_id}-{n + 1}"
@@ -221,7 +303,8 @@ async def run(model: str | None = None, text: str | None = None) -> None:
     dt = await chat.connect()
     log.info("Agent SDK session up in %.1f s (model %s, effort %s, warm-up %s)", dt, chat.model, chat.effort, cfg["warmup"])
     if text:
-        core = Core(lambda ev: print(f"  -> {ev['type']} {ev.get('text') or ev.get('state') or ''}"), chat)
+        core = Core(lambda ev: print(f"  -> {ev['type']} {ev.get('text') or ev.get('state') or ev.get('name') or ''}"), chat,
+                    cfg=cfg)
         r = await core.turn(text, f"t{uuid.uuid4().hex[:6]}")
         print(json.dumps(r, indent=1))
         await chat.close()
@@ -235,7 +318,8 @@ async def run(model: str | None = None, text: str | None = None) -> None:
                 async with connect(uri) as ws:
                     log.info("connected to the bus")
                     q: asyncio.Queue = asyncio.Queue()
-                    core = Core(q.put_nowait, chat)
+                    core = Core(q.put_nowait, chat, cfg=cfg)
+                    core.publish(make("model", "core", name=chat.model, reason="start"))
 
                     async def sender():
                         while True:

@@ -1,4 +1,4 @@
-"""Phase 4: the call core — sentence splitter, mood tag, screen detail, turn event order, interrupt."""
+"""Phase 4 + D39: the call core — sentence splitter, mood tag, screen detail, turn event order, interrupt, model switching."""
 import asyncio
 
 import pytest
@@ -35,17 +35,27 @@ def test_splitter_screen_detail():
 
 
 class FakeChat:
-    def __init__(self, reply: str, delay: float = 0.0):
-        self.reply, self.delay, self.interrupted = reply, delay, 0
+    """`reply` is the text streamed back, or a dict model -> text (D39: escalation switches models mid-turn)."""
+
+    def __init__(self, reply, delay: float = 0.0, model: str = "haiku"):
+        self.reply, self.delay, self.interrupted, self.model = reply, delay, 0, model
+        self.models: list[str] = []                                  # every set_model, in order
+        self.asked: list[tuple[str, str]] = []                       # (model, text) per ask
 
     async def ask(self, text):
-        for i in range(0, len(self.reply), 7):
+        self.asked.append((self.model, text))
+        reply = self.reply[self.model] if isinstance(self.reply, dict) else self.reply
+        for i in range(0, len(reply), 7):
             if self.delay:
                 await asyncio.sleep(self.delay)
-            yield self.reply[i:i + 7]
+            yield reply[i:i + 7]
 
     async def interrupt(self):
         self.interrupted += 1
+
+    async def set_model(self, model):
+        self.models.append(model)
+        self.model = model
 
 
 async def test_turn_event_order():
@@ -101,3 +111,69 @@ def test_transcript_lines():
     assert "[on screen]" in s and s.endswith("         a\n         b")
     assert transcript_line({"type": "mouth", "level": 0.5}) is None
     assert transcript_line({"type": "transcript", "role": "user", "text": "x", "ts": 0}) is None   # heard covers it
+
+
+# -- model switching (D39) -----------------------------------------------------------------------------------------
+async def test_spoken_model_command_switches_without_asking_the_model():
+    events = []
+    chat = FakeChat("never")
+    core = Core(events.append, chat)
+    await core.handle({"type": "heard", "text": "Synth, use Opus.", "utt_id": "h5"})
+    r = await core.task
+    assert chat.asked == [] and chat.models == ["opus"] and r["model"] == "opus"
+    kinds = [(e["type"], e.get("name") or e.get("text") or e.get("state")) for e in events]
+    assert kinds == [("transcript", "Synth, use Opus."), ("model", "opus"), ("state", "speaking"),
+                     ("say", "Switching to Opus."), ("transcript", "Switching to Opus.")]
+    assert events[1]["source"] == "core" and events[1]["reason"] == "asked" and validate(events[1]) is None
+    await core.handle({"type": "heard", "text": "what model are you on?", "utt_id": "h6"})
+    await core.task
+    assert events[-1]["text"] == "I'm on Opus." and chat.asked == []
+    await core.handle({"type": "heard", "text": "Use the oscilloscope.", "utt_id": "h7"})
+    await core.task
+    assert chat.asked == [("opus", "Use the oscilloscope.")]           # a real question: asked, on Opus (sticky)
+
+
+async def test_escalate_tag_reasks_on_opus_then_drops_back():
+    events = []
+    chat = FakeChat({"haiku": "[escalate]", "opus": "[puzzled] Forty-two, after a long think. Really."})
+    core = Core(events.append, chat)
+    await core.handle({"type": "heard", "text": "Why does the DMA stall on the third transfer?", "utt_id": "h8"})
+    r = await core.task
+    assert chat.models == ["opus", "haiku"] and r["escalated"] is True and r["model"] == "haiku"
+    assert [m for m, _ in chat.asked] == ["haiku", "opus"]
+    says = [e["text"] for e in events if e["type"] == "say"]
+    assert says == ["Let me think harder about that.", "Forty-two, after a long think.", "Really."]
+    assert [e["text"] for e in events if e["type"] == "say"][1:] and events[-1]["type"] == "model"
+    assert events[-1]["name"] == "haiku" and events[-1]["reason"] == "back"
+    models = [(e["name"], e["reason"]) for e in events if e["type"] == "model"]
+    assert models == [("opus", "escalated"), ("haiku", "back")]
+    kinds = [(e["type"], e.get("text", e.get("name"))) for e in events if e["type"] in ("say", "model")]
+    assert kinds[:2] == [("say", "Let me think harder about that."), ("model", "opus")]   # said before the switch
+    # sticky: stays on Opus; escalate off: the tag is just an empty reply
+    chat = FakeChat({"haiku": "[escalate]", "opus": "Yes."})
+    core = Core(events.append, chat, cfg={"sticky": True})
+    await core.handle({"type": "heard", "text": "why?", "utt_id": "h9"})
+    await core.task
+    assert chat.models == ["opus"] and chat.model == "opus"
+    chat = FakeChat({"haiku": "[escalate]", "opus": "Yes."})
+    core = Core(events.append, chat, cfg={"escalate": False})
+    await core.handle({"type": "heard", "text": "why?", "utt_id": "h10"})
+    r = await core.task
+    assert chat.models == [] and r["n"] == 0 and events[-1]["state"] == "idle"
+
+
+async def test_model_event_from_the_bus_switches_the_session():
+    events = []
+    chat = FakeChat("ok.")
+    core = Core(events.append, chat)
+    await core.handle({"type": "model", "name": "sonnet", "source": "cli"})
+    assert chat.models == ["sonnet"] and events[-1]["type"] == "model" and events[-1]["source"] == "core"
+    await core.handle({"type": "model", "name": "sonnet", "source": "core"})   # its own announcement: ignored
+    assert chat.models == ["sonnet"]
+    assert validate({"v": 0, "type": "model", "ts": 0, "source": "cli", "name": "gpt"}) is not None
+
+
+def test_model_transcript_line():
+    assert transcript_line({"type": "model", "name": "opus", "reason": "escalated", "source": "core", "ts": 0}).endswith(
+        "(model: opus, escalated)")
+    assert transcript_line({"type": "model", "name": "opus", "source": "cli", "ts": 0}) is None

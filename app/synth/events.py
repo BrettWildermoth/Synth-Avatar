@@ -15,6 +15,7 @@ STATES = ("idle", "listening", "thinking", "working", "speaking", "happy", "puzz
 EMOTIONS = ("neutral", "happy", "puzzled", "concerned")
 GESTURES = ("wave", "nod", "shrug", "point", "bounce", "beat", "nod_small")   # robot clips (R3, D34)
 SCENES = ("studio", "moon", "beach", "city", "office", "factory", "disco")    # robot locations (O10, D37)
+MODELS = ("haiku", "sonnet", "opus")                                          # call-mode model switching (D39)
 SOURCES = ("hook", "mcp", "core", "display", "cli", "bus")
 
 # type -> required fields (beyond v / type / ts / source)
@@ -39,6 +40,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "beat": ("bpm",),                  # robot: live tempo from a music listener (later); + t0 = wall time of a downbeat
     "scene": ("name",),                # robot: switch the location (SCENES)
     "listen": ("open",),               # ears: always-listening open / closed (D38); the robot dims the ear rings
+    "model": ("name",),                # call core: switch the model (MODELS); from core = announcement, + reason (D39)
 }
 
 
@@ -69,6 +71,8 @@ def validate(ev: Any) -> str | None:
         return f"unknown gesture {ev['name']!r}"
     if t == "scene" and ev["name"] not in SCENES:
         return f"unknown scene {ev['name']!r}"
+    if t == "model" and ev["name"] not in MODELS:
+        return f"unknown model {ev['name']!r}; one of {', '.join(MODELS)}"
     if t in ("dance", "beat") and "bpm" in ev and not (isinstance(ev["bpm"], (int, float)) and 40 <= ev["bpm"] <= 240):
         return f"{t}: bpm must be 40..240"
     if t == "dance" and "seconds" in ev and not (isinstance(ev["seconds"], (int, float)) and ev["seconds"] >= 0):
@@ -98,6 +102,7 @@ class Snapshot:
     caption_until: float | None = None
     session_id: str | None = None     # last Claude Code session that produced a state event
     ears_open: bool = True            # always-listening ears open (D38)
+    model: str | None = None          # the call core's current model (D39)
     clients: int = 0
 
     def apply(self, ev: dict, now: float | None = None) -> None:
@@ -122,6 +127,8 @@ class Snapshot:
             self.caption_until = now + ev["ttl_ms"] / 1000 if ev.get("ttl_ms") else None
         elif t == "listen":
             self.ears_open = ev["open"]
+        elif t == "model" and ev.get("source") == "core":
+            self.model = ev["name"]
 
     def current(self, now: float | None = None) -> dict:
         """Snapshot with expired emotion / caption cleared."""

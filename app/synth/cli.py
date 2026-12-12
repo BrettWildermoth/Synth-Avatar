@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> None:
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
                "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name",
-               "listen": "open"}.get(a.type)
+               "listen": "open", "model": "name"}.get(a.type)
         if key == "seconds" and a.value is not None:
             a.value = float(a.value)
         fields = {}

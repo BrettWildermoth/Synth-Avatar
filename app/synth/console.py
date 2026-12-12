@@ -66,6 +66,8 @@ def transcript_line(ev: dict) -> str | None:
         return f"{ts}  [on screen]\n{body}"
     if t == "interrupt":
         return f"{ts}  (interrupted)"
+    if t == "model" and ev.get("source") == "core":
+        return f"{ts}  (model: {ev['name']}, {ev.get('reason', '')})"
     if t == "state" and ev.get("state") == "error":
         return f"{ts}  (error: {ev.get('detail') or ''})"
     return None

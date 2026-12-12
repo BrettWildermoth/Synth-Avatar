@@ -44,7 +44,9 @@ gesture clips as tables in `gestures.gd` + procedural life, `gesture` event, `sy
 (WASAPI loopback → tempo → `beat` + `dance` events, lock ≈ 5 s; part of `synth up`, `--no-beat`; `uv sync --group beat`).
 Locations built (D37): `scenes.gd`, seven presets, `synth send scene disco` / MCP `set_scene` / `--scene`. **Phase 7 part 1 built
 (D38): always-listening + barge-in by voice in `synth ears` (Silero VAD, echo gate against the speakers, tap Right Ctrl = ears
-off/on, `listen` event, "Thank you." gated). Next: part 2 model switching, part 3 transcript window.** Face settled with
+off/on, `listen` event, "Thank you." gated). **Part 2 built (D39): model switching — say "use Opus" / `synth send model opus` /
+MCP `set_model`, live `set_model` on the session; Haiku answers `[escalate]` and the core re-asks on Opus for that turn.
+Next: part 3 transcript window.** Face settled with
 Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
 (`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
@@ -95,7 +97,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
-  effort, warmup), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence), `~/.synth/robot.json` (window pos/top/border, `godot` exe,
+  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence), `~/.synth/robot.json` (window pos/top/border, `godot` exe,
   `camera` {distance, aim, height, fov}, `scene`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait

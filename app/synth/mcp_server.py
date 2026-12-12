@@ -1,4 +1,4 @@
-"""MCP server for Claude Code (D10): speak, set_state, show_caption, set_mute, get_status. stdio transport.
+"""MCP server for Claude Code (D10): speak, set_state, show_caption, dance, set_scene, set_model, set_mute, get_status. stdio.
 
 Registered in .mcp.json at the repo root. Makes sure the bus is running, then publishes over the bus's HTTP port
 (no persistent connection to look after). `speak` returns at once: it publishes a `say` request; the core (phase 3)
@@ -13,7 +13,7 @@ import anyio
 from mcp.server.mcpserver import MCPServer
 
 from . import bus
-from .events import EMOTIONS, SCENES, STATES, make
+from .events import EMOTIONS, MODELS, SCENES, STATES, make
 
 log = logging.getLogger("synth.mcp")
 server = MCPServer(
@@ -77,6 +77,14 @@ async def set_scene(name: str) -> str:
     if name not in SCENES:
         return f"unknown scene {name!r}; use one of {', '.join(SCENES)}"
     return await _publish(make("scene", "mcp", name=name))
+
+
+@server.tool()
+async def set_model(name: str) -> str:
+    """Switch the call-mode model Synth answers with: haiku (fast, default), sonnet or opus (strongest)."""
+    if name not in MODELS:
+        return f"unknown model {name!r}; use one of {', '.join(MODELS)}"
+    return await _publish(make("model", "mcp", name=name))
 
 
 @server.tool()

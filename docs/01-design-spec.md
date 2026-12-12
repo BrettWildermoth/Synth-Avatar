@@ -68,7 +68,9 @@ Claude directly. That keeps the PC avatar and any future display interchangeable
 - **Call-mode system prompt:** short, natural spoken replies; no markdown, code, paths or
   lists read aloud; anything detailed goes to a side panel / transcript instead.
   Optional `emotion` hint per reply (see 3.4) so the face matches the tone.
-- **Model switching:** fast model for chat, stronger model when a real task is requested.
+- **Model switching:** fast model for chat, stronger model when a real task is requested. *(built, D39: spoken "use
+  Opus" / `model` bus event / MCP `set_model` switch the live session; the fast model answers `[escalate]` when a
+  question needs real reasoning and the core re-asks it on Opus, dropping back after the turn.)*
 - **Sentence pipeline:** split the stream into sentences → TTS each as it arrives, so
   speech starts before the full reply is generated.
 - **TTS:** Kokoro (fallback Piper). Voice chosen in the spike. *(built, phase 3, D24: `synth voice` is its own
