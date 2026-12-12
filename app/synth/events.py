@@ -23,7 +23,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "emotion": ("emotion",),           # + ttl_ms
     "caption": ("text",),              # + ttl_ms
     "speech": ("phase", "utt_id"),     # phase start|end, + text on start
-    "mouth": ("utt_id", "level"),      # level 0..1, 30-60 Hz while speaking
+    "mouth": ("utt_id", "level"),      # level 0..1, 30-60 Hz while speaking; + shape, rms (the ears' echo reference)
     "mute": ("muted",),
     "say": ("text", "utt_id"),         # request to speak (MCP speak tool); the core turns it into speech events
     "notify": ("kind",),               # Claude Code Notification: kind = notification_type, + text
@@ -38,6 +38,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "dance": (),                       # robot: dance for `seconds` (default 16, 0 stops) at `bpm` (default 120) (D35)
     "beat": ("bpm",),                  # robot: live tempo from a music listener (later); + t0 = wall time of a downbeat
     "scene": ("name",),                # robot: switch the location (SCENES)
+    "listen": ("open",),               # ears: always-listening open / closed (D38); the robot dims the ear rings
 }
 
 
@@ -78,6 +79,8 @@ def validate(ev: Any) -> str | None:
         return "mouth: level must be 0..1"
     if t == "mute" and not isinstance(ev["muted"], bool):
         return "mute: muted must be a bool"
+    if t == "listen" and not isinstance(ev["open"], bool):
+        return "listen: open must be a bool"
     return None
 
 
@@ -94,6 +97,7 @@ class Snapshot:
     caption: str | None = None
     caption_until: float | None = None
     session_id: str | None = None     # last Claude Code session that produced a state event
+    ears_open: bool = True            # always-listening ears open (D38)
     clients: int = 0
 
     def apply(self, ev: dict, now: float | None = None) -> None:
@@ -116,6 +120,8 @@ class Snapshot:
         elif t == "caption":
             self.caption = ev["text"]
             self.caption_until = now + ev["ttl_ms"] / 1000 if ev.get("ttl_ms") else None
+        elif t == "listen":
+            self.ears_open = ev["open"]
 
     def current(self, now: float | None = None) -> dict:
         """Snapshot with expired emotion / caption cleared."""

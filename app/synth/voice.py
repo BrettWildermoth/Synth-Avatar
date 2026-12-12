@@ -80,13 +80,14 @@ def chunks(text: str) -> list[str]:
 VOWEL_BAND = (150.0, 1200.0)                     # Hz: the mouth opens on vowels; fricatives and nasals sit outside it
 
 
-def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 60.0) -> tuple[np.ndarray, np.ndarray]:
-    """Per 20 ms hop: (level 0..1, shape -1..1).
+def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_ms: float = 60.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per 20 ms hop: (level 0..1, shape -1..1, full-band rms).
 
     level: D19 recipe on the vowel band — 150-1200 Hz RMS, attack/release one-pole, p95-normalised, gamma 0.8. The
            band (not the full-band RMS) gives the dips between syllables that a loudness envelope misses: 1.5 vs 1.0
            closes/s on Brett's recorded line.
     shape: spectral centroid, 500 Hz ("oo", rounded) -> -1 … 2.5 kHz ("ee", wide) -> +1, level-gated, 80 ms smoothed.
+    rms:   plain loudness of the hop, published in `mouth` as the echo reference for the ears' barge-in gate (D38).
     """
     hop = int(sr * HOP_S)
     n = max(1, len(audio) // hop)
@@ -107,7 +108,7 @@ def envelope(audio: np.ndarray, sr: int = SR, attack_ms: float = 40.0, release_m
         env[i] = env[i - 1] + k * (rms[i] - env[i - 1])
         shape[i] = shape[i - 1] + ks * (bright[i] * min(1.0, rms[i] / gate_ref) - shape[i - 1])
     env = np.clip(env / (np.percentile(env, 95) + 1e-6), 0, 1)
-    return env ** GAMMA, shape
+    return env ** GAMMA, shape, np.sqrt((a ** 2).mean(1)).astype(np.float32)
 
 
 # -- synthesis -----------------------------------------------------------------------------------------------------
@@ -142,7 +143,7 @@ class KokoroSynth:
 
 # -- playback ------------------------------------------------------------------------------------------------------
 class Player:
-    """Queue of (utt_id, audio, (env, shape), last) chunks played by a sounddevice callback. The callback is the clock.
+    """Queue of (utt_id, audio, (env, shape, rms), last) chunks played by a sounddevice callback. The callback is the clock.
 
     The callback fills the output buffer one latency ahead of the loudspeaker (~200 ms on MME), so each filled block is
     logged with the DAC time PortAudio gives for it, and `level()` / `sync()` look up what the DAC is playing *now*
@@ -150,12 +151,12 @@ class Player:
 
     def __init__(self, device=None, stream=True):
         self.lock = threading.Lock()
-        self.items: list[tuple[str, np.ndarray, tuple[np.ndarray, np.ndarray], bool]] = []
+        self.items: list[tuple[str, np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray], bool]] = []
         self.pos = 0
         self.started: queue.Queue = queue.Queue()      # utt_ids whose first chunk began playing (at the DAC)
         self.finished: queue.Queue = queue.Queue()     # utt_ids whose last chunk finished (at the DAC)
         self._begun: set[str] = set()
-        self.blocks: collections.deque = collections.deque(maxlen=100)   # (dac_time, utt, env, shape, hop) per block
+        self.blocks: collections.deque = collections.deque(maxlen=100)   # (dac_time, utt, envs, hop) per block
         self.pending: collections.deque = collections.deque()            # (dac_time, queue, utt) not yet released
         self.clock = None                              # () -> stream time, same base as the callback's DAC times
         self.stream = None
@@ -166,7 +167,7 @@ class Player:
             self.stream.start()
             self.clock = lambda: self.stream.time
 
-    def enqueue(self, utt_id: str, audio: np.ndarray, env: tuple[np.ndarray, np.ndarray], last: bool) -> None:
+    def enqueue(self, utt_id: str, audio: np.ndarray, env: tuple[np.ndarray, np.ndarray, np.ndarray], last: bool) -> None:
         with self.lock:
             self.items.append((utt_id, audio, env, last))
 
@@ -189,13 +190,13 @@ class Player:
         i = 0
         with self.lock:
             while i < frames and self.items:
-                utt, audio, (env, shape), last = self.items[0]
+                utt, audio, envs, last = self.items[0]
                 t = None if dac is None else dac + i / SR
                 if utt not in self._begun:
                     self._begun.add(utt)
                     self._emit(self.started, utt, t)
                 if i == 0 or t is not None:
-                    self.blocks.append((t, utt, env, shape, self.pos / (SR * HOP_S)))
+                    self.blocks.append((t, utt, envs, self.pos / (SR * HOP_S)))
                 n = min(frames - i, len(audio) - self.pos)
                 out[i:i + n] = audio[self.pos:self.pos + n]
                 i += n
@@ -207,7 +208,7 @@ class Player:
                         self._begun.discard(utt)
                         self._emit(self.finished, utt, None if t is None else t + n / SR)
             if i < frames and dac is not None:                          # silence from here: the mouth closes at the DAC
-                self.blocks.append((dac + i / SR, None, None, None, 0.0))
+                self.blocks.append((dac + i / SR, None, None, 0.0))
         outdata[:, 0] = out
 
     def _emit(self, q: queue.Queue, utt: str, dac_time: float | None) -> None:
@@ -226,15 +227,15 @@ class Player:
                 _, q, utt = self.pending.popleft()
                 q.put(utt)
 
-    def level(self) -> tuple[str | None, float, float]:
-        """(utt_id, mouth level, shape) for the sample the DAC is playing now (the fill position without a clock)."""
+    def level(self) -> tuple[str | None, float, float, float]:
+        """(utt_id, mouth level, shape, rms) for the sample the DAC is playing now (the fill position without a clock)."""
         with self.lock:
             if self.clock is None or not self.blocks or self.blocks[0][0] is None:
                 if not self.items:
-                    return None, 0.0, 0.0
-                utt, _, (env, shape), _ = self.items[0]
+                    return None, 0.0, 0.0, 0.0
+                utt, _, (env, shape, rms), _ = self.items[0]
                 i = min(int(self.pos / (SR * HOP_S)), len(env) - 1)
-                return utt, float(env[i]), float(shape[i])
+                return utt, float(env[i]), float(shape[i]), float(rms[i])
             now = self.clock()
             cur = None
             for b in reversed(self.blocks):
@@ -242,10 +243,10 @@ class Player:
                     cur = b
                     break
             if cur is None or cur[1] is None:
-                return None, 0.0, 0.0
-            t, utt, env, shape, hop = cur
+                return None, 0.0, 0.0, 0.0
+            t, utt, (env, shape, rms), hop = cur
             i = min(int(hop + (now - t) / HOP_S), len(env) - 1)
-            return utt, float(env[i]), float(shape[i])
+            return utt, float(env[i]), float(shape[i]), float(rms[i])
 
 
 # -- the voice -----------------------------------------------------------------------------------------------------
@@ -328,9 +329,9 @@ class Voice:
             utt = self.player.started.get()
             m = self.meta.get(utt, {})
             self.publish(make("speech", "core", phase="start", utt_id=utt, text=m.get("text", "")))
-        utt, level, shape = self.player.level()
+        utt, level, shape, rms = self.player.level()
         if utt is not None:
-            self.publish(make("mouth", "core", utt_id=utt, level=round(level, 3), shape=round(shape, 2)))
+            self.publish(make("mouth", "core", utt_id=utt, level=round(level, 3), shape=round(shape, 2), rms=round(rms, 5)))
         while not self.player.finished.empty():
             utt = self.player.finished.get()
             m = self.meta.pop(utt, {})

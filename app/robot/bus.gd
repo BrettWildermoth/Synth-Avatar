@@ -1,5 +1,5 @@
 ## Bus client: keeps the display snapshot in step with ws://127.0.0.1:8765 (synth bus), reconnects every 2 s.
-## Mirrors synth/events.py Snapshot.apply: `state`, `emotion` (+ttl), `mute`, `speech`, `caption`; `mouth` levels are
+## Mirrors synth/events.py Snapshot.apply: `state`, `emotion` (+ttl), `mute`, `speech`, `caption`, `listen`; `mouth` levels are
 ## held for MOUTH_HOLD s; `say` / `summary` / `caption` become captions; `shutdown` sets quit (synth up, Esc elsewhere).
 extends RefCounted
 
@@ -28,6 +28,7 @@ var dance_until := -1.0            # `dance` event: dancing while now < dance_un
 var dance_bpm := 120.0
 var dance_t0 := 0.0                # wall time of a downbeat (the clip phase runs from here)
 var scene := ""                    # `scene` event: location preset wanted (O10)
+var ears_open := true              # `listen` event: the ears are listening (D38); closed = dim ear rings
 
 
 func _init(bus_url: String) -> void:
@@ -74,6 +75,9 @@ func handle(ev: Dictionary, now: float) -> void:
 			speaking = "" if ev.get("speaking") == null else str(ev["speaking"])
 			caption = "" if ev.get("caption") == null else str(ev["caption"])
 			caption_until = -1.0 if ev.get("caption_until") == null else float(ev["caption_until"])
+			ears_open = bool(ev.get("ears_open", true))
+		"listen":
+			ears_open = bool(ev.get("open", true))
 		"state":
 			if ev.get("state", state) != state:
 				state_since = now
@@ -142,4 +146,4 @@ func current(now: float) -> Dictionary:
 	var lvl := level if (is_speaking and now - mouth_at < MOUTH_HOLD) else 0.0
 	return {"state": state, "emotion": em, "speaking": is_speaking, "level": lvl, "shape": shape,
 			"caption": cap, "caption_alpha": cap_alpha, "muted": muted, "connected": connected,
-			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0}
+			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0, "ears_open": ears_open}

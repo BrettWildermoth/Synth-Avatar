@@ -56,7 +56,9 @@ Claude directly. That keeps the PC avatar and any future display interchangeable
 - **Audio in:** mic capture, voice activity detection (e.g. Silero VAD). Start with
   **push-to-talk** (global hotkey); add always-listening after the spike. *(built, phase 4, D25: `synth ears`,
   hold Right Ctrl via pynput, 16 kHz sounddevice stream kept open; its own venv `app/ears/` because faster-whisper's
-  CUDA 12 wheels and the voice's CUDA 13 onnxruntime both ship `nvidia/cudnn`.)*
+  CUDA 12 wheels and the voice's CUDA 13 onnxruntime both ship `nvidia/cudnn`. **Always-listening built, D38:** Silero
+  VAD v6 on the open mic, 0.7 s end-of-speech, pre-roll; push-to-talk kept, a tap of the key closes / opens the ears
+  (`listen` event).)*
 - **STT:** faster-whisper on CUDA. Model chosen by the spike (latency vs accuracy). *(built: small.en int8_float16 +
   glossary prompt, 0.12–0.16 s per line; cached model loaded offline-first.)*
 - **Claude:** one **persistent** Agent SDK session per call (no per-utterance restarts),
@@ -73,8 +75,11 @@ Claude directly. That keeps the PC avatar and any future display interchangeable
   process — Kokoro on CUDA, TF32 off, `af_jessica`; `say` → sentence chunks, first sentence cut at a clause
   boundary past 100 chars; sounddevice callback is the clock; `speech start/end` + `mouth` at 30 Hz from the
   D19 envelope; `muted` drops requests; Stop-hook summaries spoken unless Claude called `speak` that turn.)*
-- **Barge-in:** if Brett starts talking while the avatar speaks, stop playback and listen.
-- **Echo:** headset first; acoustic echo cancellation only if speakers are needed.
+- **Barge-in:** if Brett starts talking while the avatar speaks, stop playback and listen. *(built, D38: a VAD onset
+  that survives the echo gate for 250 ms publishes `interrupt`; the voice flushes in ≈ 25 ms.)*
+- **Echo:** headset first; acoustic echo cancellation only if speakers are needed. *(Brett uses speakers: no AEC, an
+  envelope gate instead — the voice reports its loudness (`rms` in `mouth`), the ears learn the speaker→mic lag and
+  gain and ignore a mic envelope that tracks it; measured 26 false onsets / 30 s raw → 0 gated.)*
 - **Transcript panel:** rolling text of both sides, plus any detailed output. *(built as `synth console --transcript`
   for now: You / Synth / on-screen detail; a window later if the terminal is not enough.)*
 

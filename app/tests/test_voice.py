@@ -22,14 +22,14 @@ def tone(seconds, freq=220.0, amp=0.5):
 
 def test_envelope_follows_audio():
     a = np.concatenate([np.zeros(int(SR * 0.3), np.float32), tone(0.4), np.zeros(int(SR * 0.3), np.float32)])
-    e, s = envelope(a)
+    e, s, _ = envelope(a)
     assert len(e) == len(s) == int(len(a) / (SR * HOP_S))
     assert e[:10].max() == 0.0 and e[20:30].min() > 0.8 and e[-5:].max() < 0.3
     assert e[16] > e[15] > e[14] >= 0                                    # 40 ms attack ramps, not a step
     assert e.max() <= 1.0
     # shape: a 220 Hz tone is "oo" (negative), a 3 kHz tone is "ee" (positive); silence stays near 0
     assert s[25:30].mean() < -0.5 and abs(s[:10]).max() < 0.01
-    _, s2 = envelope(np.concatenate([np.zeros(int(SR * 0.3), np.float32), tone(0.4, 3000.0)]))
+    _, s2, _ = envelope(np.concatenate([np.zeros(int(SR * 0.3), np.float32), tone(0.4, 3000.0)]))
     assert s2[25:30].mean() > 0.5
 
 
@@ -38,7 +38,7 @@ def test_player_fill_and_events():
     a1, a2 = tone(0.05), tone(0.03, 440)
     p.enqueue("u1", a1, envelope(a1), last=False)
     p.enqueue("u1", a2, envelope(a2), last=True)
-    p.enqueue("u2", tone(0.02), (np.ones(1, np.float32), np.zeros(1, np.float32)), last=True)
+    p.enqueue("u2", tone(0.02), (np.ones(1, np.float32), np.zeros(1, np.float32), np.ones(1, np.float32)), last=True)
     frames = int(SR * 0.02)
     out = np.zeros((frames, 1), np.float32)
     played = []
@@ -50,9 +50,9 @@ def test_player_fill_and_events():
     assert np.allclose(audio[: len(expected)], expected) and np.all(audio[len(expected):] == 0)
     assert [p.started.get(), p.started.get()] == ["u1", "u2"] and p.started.empty()
     assert [p.finished.get(), p.finished.get()] == ["u1", "u2"] and p.finished.empty()
-    assert p.level() == (None, 0.0, 0.0)
-    p.enqueue("u3", tone(0.1), (np.linspace(0, 1, 5, dtype=np.float32), np.full(5, -0.5, np.float32)), last=True)
-    assert p.level() == ("u3", 0.0, -0.5)
+    assert p.level() == (None, 0.0, 0.0, 0.0)
+    p.enqueue("u3", tone(0.1), (np.linspace(0, 1, 5, dtype=np.float32), np.full(5, -0.5, np.float32), np.ones(5, np.float32)), last=True)
+    assert p.level()[:3] == ("u3", 0.0, -0.5)
     p.callback(out, frames)                                              # one hop in -> second env entry
     assert p.level()[1] == pytest.approx(0.25)
 
@@ -131,7 +131,7 @@ def test_player_reads_level_at_dac_time():
     p.clock = lambda: clock[0]
     n = SR                                                              # 1 s of audio, env ramps 0 -> 1 over the second
     env = np.linspace(0, 1, int(n / (SR * HOP_S)), dtype=np.float32)
-    p.enqueue("u1", np.zeros(n, np.float32), (env, np.zeros_like(env)), last=True)
+    p.enqueue("u1", np.zeros(n, np.float32), (env, np.zeros_like(env), env), last=True)
     frames = int(SR * HOP_S)
     out = np.zeros((frames, 1), np.float32)
     lat = 0.2
@@ -140,11 +140,11 @@ def test_player_reads_level_at_dac_time():
         p.callback(out, frames, SimpleNamespace(currentTime=t, outputBufferDacTime=t + lat))
     p.sync()
     assert p.started.empty() and p.finished.empty()                     # nothing has reached the DAC yet
-    assert p.level() == (None, 0.0, 0.0)
+    assert p.level() == (None, 0.0, 0.0, 0.0)
     clock[0] = lat + 0.5                                                # the DAC is half way through the audio
     p.sync()
     assert p.started.get_nowait() == "u1" and p.finished.empty()
-    utt, level, _ = p.level()
+    utt, level, _, _ = p.level()
     assert utt == "u1" and level == pytest.approx(0.5, abs=0.03)
     p.callback(out, frames, SimpleNamespace(currentTime=1.0, outputBufferDacTime=1.0 + lat))   # the stream runs on: silence
     clock[0] = lat + 1.0 + 0.05

@@ -22,9 +22,10 @@ def main(argv: list[str] | None = None) -> None:
     u.add_argument("--no-window", action="store_true", help="without the avatar window")
     u.add_argument("--no-transcript", action="store_true", help="without the transcript console")
     u.add_argument("--no-beat", action="store_true", help="without the music listener")
-    e = sub.add_parser("ears", help="push-to-talk + Whisper (phase 4); run from app/ears/.venv")
+    e = sub.add_parser("ears", help="always listening (VAD, barge-in) or push-to-talk + Whisper; run from app/ears/.venv")
     e.add_argument("--wav", metavar="FILE", help="transcribe a 16 kHz wav and publish it as `heard` (no mic)")
     e.add_argument("--test", action="store_true", help="print transcripts locally, do not use the bus")
+    e.add_argument("--mode", choices=("auto", "ptt"), help="auto = always listening (default), ptt = hold Right Ctrl only")
     b = sub.add_parser("beat", help="music listener: WASAPI loopback -> tempo -> `beat` events; Synth dances to it (O11)")
     b.add_argument("--file", metavar="WAV", help="track a wav file offline and print what it hears")
     b.add_argument("--device", help="loopback device name substring (default: the default output)")
@@ -52,7 +53,7 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--seconds", type=float, default=16.0)
     d.add_argument("--bpm", type=float, default=120.0)
     d.add_argument("--stop", action="store_true")
-    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking` or `synth send say \"Hi\"`")
+    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`")
     s.add_argument("type")
     s.add_argument("value", nargs="?")
     s.add_argument("--ttl", type=int, help="ttl_ms for state / emotion / caption")
@@ -81,7 +82,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "ears":
         from .ears import run as ears_run
         try:
-            ears_run(wav=a.wav, test=a.test)
+            ears_run(wav=a.wav, test=a.test, mode=a.mode)
         except KeyboardInterrupt:
             pass
     elif a.cmd == "mcp":
@@ -123,13 +124,14 @@ def main(argv: list[str] | None = None) -> None:
         from .bus import ensure_running, post
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
-               "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name"}.get(a.type)
+               "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name",
+               "listen": "open"}.get(a.type)
         if key == "seconds" and a.value is not None:
             a.value = float(a.value)
         fields = {}
         if key:
             v = a.value
-            fields[key] = (v.lower() in ("1", "true", "on")) if key == "muted" else v
+            fields[key] = (v.lower() in ("1", "true", "on")) if key in ("muted", "open") else v
         if a.type == "say":
             fields["utt_id"] = "cli"
         if a.ttl:

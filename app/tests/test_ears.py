@@ -1,8 +1,11 @@
-"""Phase 4: push-to-talk state machine (no Whisper, no mic) and the voice's interrupt."""
+"""Phase 4 + D38: push-to-talk state machine, the always-listening segmenter with its barge-in gate (no Whisper, no
+mic, a scripted VAD), and Whisper's hallucination gate."""
 import numpy as np
 
-from synth.ears import SR, PushToTalk
+from synth.ears import FRAME, SR, Listener, PushToTalk, keep_segment
 from synth.events import validate
+
+DT = FRAME / SR
 
 
 def test_ptt_press_release_publishes_heard():
@@ -40,3 +43,117 @@ def test_ptt_interrupts_on_every_press():
     ptt.release(1.0, np.zeros(SR, np.float32))
     ptt.press(5.0)
     assert [e["type"] for e in events][-2:] == ["interrupt", "state"]
+
+
+# -- always listening ----------------------------------------------------------------------------------------------
+def frame(level: float) -> np.ndarray:
+    """A 32 ms frame of noise at a linear rms level."""
+    return (np.random.default_rng(0).standard_normal(FRAME) * level).astype(np.float32)
+
+
+class ScriptedVad:
+    """Speech probability from the frame's level: loud = speech, quiet = silence."""
+
+    def __call__(self, f: np.ndarray) -> float:
+        return 0.95 if float(np.sqrt(np.mean(f ** 2))) > 0.003 else 0.05
+
+
+def run(lst: Listener, t0: float, levels: list[float]) -> tuple[float, list[str]]:
+    """Feed one frame per level from t0; return (end time, texts heard)."""
+    heard, t = [], t0
+    for lv in levels:
+        text = lst.feed(frame(lv), t)
+        if text:
+            heard.append(text)
+        t += DT
+    return t, heard
+
+
+def test_listener_segments_speech_with_pre_roll_and_hangover():
+    events, got = [], []
+    lst = Listener(events.append, lambda a: got.append(len(a)) or "hello synth", ScriptedVad())
+    t, heard = run(lst, 100.0, [0.0] * 20 + [0.05] * 30 + [0.0] * 30)   # 0.64 s silence, 0.96 s speech, 0.96 s silence
+    assert heard == ["hello synth"]
+    kinds = [(e["type"], e.get("state", e.get("text"))) for e in events]
+    assert kinds[0] == ("state", "listening") and kinds[-1] == ("heard", "hello synth")
+    assert "interrupt" not in [k for k, _ in kinds]                    # nobody was speaking: no barge-in
+    # capture = pre-roll (9 frames, ending with the 3 onset frames) + 27 more speech + 22 silence (end_silence 0.7 s)
+    assert got == [(9 + 27 + 22) * FRAME]
+    assert events[-1]["held_s"] == round(30 * DT, 2)
+
+
+def test_listener_drops_short_blips_and_quiet_captures():
+    events = []
+    lst = Listener(events.append, lambda a: "no", ScriptedVad())
+    _, heard = run(lst, 0.0, [0.0] * 5 + [0.05] * 5 + [0.0] * 30)       # 0.16 s of speech: under min_speech
+    assert heard == [] and [e["type"] for e in events] == ["state", "state"]
+    assert events[-1]["state"] == "idle"
+    events.clear()
+    lst = Listener(events.append, lambda a: "no", ScriptedVad(), {"min_dbfs": -40.0})
+    _, heard = run(lst, 0.0, [0.0] * 5 + [0.005] * 30 + [0.0] * 30)     # -46 dBFS: too quiet to be Brett
+    assert heard == [] and events[-1]["state"] == "idle"
+
+
+def test_listener_closed_or_paused_hears_nothing():
+    events = []
+    lst = Listener(events.append, lambda a: "x", ScriptedVad(), {"open": False})
+    _, heard = run(lst, 0.0, [0.05] * 40 + [0.0] * 30)
+    assert heard == [] and events == []
+    assert lst.toggle() is True and events[-1]["type"] == "listen" and events[-1]["open"] is True
+    assert validate(events[-1]) is None
+    lst.paused = True                                                 # Right Ctrl held: push-to-talk owns the mic
+    _, heard = run(lst, 10.0, [0.05] * 40 + [0.0] * 30)
+    assert heard == []
+    lst.paused = False
+    _, heard = run(lst, 20.0, [0.05] * 40 + [0.0] * 30)
+    assert heard == ["x"]
+    lst.handle({"type": "listen", "open": False}, 30.0)
+    assert lst.open is False
+
+
+def synth_talks(lst: Listener, t0: float, n: int, echo: float, extra: float = 0.0) -> float:
+    """Synth speaks for n frames from t0: her loudness goes out as `mouth` rms, the mic hears it 100 ms later at
+    `echo` x that level (+ `extra` of someone else's voice, uncorrelated)."""
+    rng = np.random.default_rng(1)
+    loud = 0.1 + 0.1 * np.abs(np.sin(np.arange(n) * 0.6)) + 0.05 * rng.random(n)     # syllable-like
+    lst.handle({"type": "speech", "phase": "start", "utt_id": "u1"}, t0)
+    t = t0
+    for i in range(n):
+        lst.handle({"type": "mouth", "utt_id": "u1", "level": 0.5, "rms": float(loud[i])}, t)
+        j = i - 3                                                     # the mic lags ~100 ms (3 frames)
+        mic = echo * loud[j] if j >= 0 else 0.0
+        lst.feed(frame(mic + extra), t)
+        t += DT
+    return t
+
+
+def test_listener_ignores_its_own_echo_while_synth_speaks():
+    events = []
+    lst = Listener(events.append, lambda a: "x", ScriptedVad())
+    t = synth_talks(lst, 50.0, 150, echo=0.1)                         # 4.8 s of Synth, -40..-30 dBFS of echo
+    assert all(e["type"] != "interrupt" for e in events) and lst.buf is None
+    assert lst.gain is not None and 0.05 < lst.gain < 0.2 and abs(lst.lag - 0.1) <= 0.03
+    lst.handle({"type": "speech", "phase": "end", "utt_id": "u1"}, t)
+    assert events == []
+
+
+def test_listener_barges_in_on_a_real_voice():
+    events = []
+    lst = Listener(events.append, lambda a: "stop", ScriptedVad())
+    t = synth_talks(lst, 50.0, 90, echo=0.1)                          # learn the echo path first
+    assert events == []
+    t = synth_talks(lst, t, 40, echo=0.1, extra=0.5)                   # Brett talks over her, 14 dB above the echo
+    kinds = [e["type"] for e in events]
+    assert kinds[:2] == ["interrupt", "state"] and events[1]["state"] == "listening"
+    assert lst.buf is not None                                        # capturing what Brett is saying
+    lst.handle({"type": "speech", "phase": "end", "utt_id": "u1"}, t)   # the voice stopped on the interrupt
+    _, heard = run(lst, t, [0.5] * 10 + [0.0] * 30)
+    assert heard == ["stop"] and events[-1]["type"] == "heard"
+
+
+def test_whisper_hallucination_gate():
+    assert keep_segment(0.05, -0.3, "flash the board")
+    assert not keep_segment(0.8, -0.3, "Thank you.")                 # silence decoded as a phrase
+    assert not keep_segment(0.4, -1.4, "Thank you.")
+    assert keep_segment(0.4, -0.5, "thanks")
+    assert not keep_segment(0.0, 0.0, "   ")

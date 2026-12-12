@@ -1,19 +1,34 @@
-"""Ears (phase 4): push-to-talk + faster-whisper, its own process in its own venv (app/ears/, CUDA 12 wheels — they
-cannot share a venv with the voice's CUDA 13 onnxruntime: both ship a `nvidia/cudnn` package).
+"""Ears (phase 4 + D38): always-listening with barge-in, push-to-talk kept; faster-whisper, its own process in its own venv
+(app/ears/, CUDA 12 wheels — they cannot share a venv with the voice's CUDA 13 onnxruntime: both ship `nvidia/cudnn`).
 
-  app\\ears\\.venv\\Scripts\\synth ears            hold Right Ctrl to talk; release -> Whisper -> `heard` on the bus
+  app\\ears\\.venv\\Scripts\\synth ears            always listening (Silero VAD) -> Whisper -> `heard` on the bus;
+                                               hold Right Ctrl to talk instead, tap it to close / open the ears
+  ... ears --mode ptt                           push-to-talk only (phase 4 behaviour)
   ... ears --wav spike\\02_whisper\\recordings\\u01.wav   transcribe a file and publish it as `heard` (no mic)
   ... ears --test                               print transcripts locally, no bus
 
-Press: `interrupt` (always: the voice and the call core ignore it when nothing is running; a flag tracked from `speech`
-events missed presses between sentences and while she was thinking) then `state listening`. Release after >= 0.3 s: Whisper small.en int8 on CUDA
-with the glossary prompt (D18) -> `heard {text, utt_id, ms}`. Short presses and empty transcripts -> `state idle`.
-Config ~/.synth/ears.json: key (ctrl_r), device (mic index/name), model (small.en), glossary, min_hold.
+Always listening (D38): Silero VAD v6 (the ONNX file faster-whisper ships, onnxruntime on the CPU, ~1 ms per 32 ms
+frame) on the open 16 kHz mic. Speech begins after `start_frames` voiced frames (300 ms of pre-roll kept), ends after
+`end_silence` s of silence, `max_speech` caps it; shorter than `min_speech` or quieter than `min_dbfs` is dropped.
+Barge-in: while Synth speaks (`speech` start/end on the bus) an onset must survive the echo gate for `barge_frames`
+frames: the mic envelope must not track the voice's own loudness (`rms` in its `mouth` events, lag and gain learned
+on the fly; correlation over 0.5 s < `echo_corr`) and must exceed `echo_k` x the predicted echo. Measured with the
+laptop speakers: the raw VAD fired 26 times in 30 s of Synth talking, the gate 0 (echo p95 -46 dBFS, Brett -34..-38).
+A gated onset publishes `interrupt` (voice flushes in ~25 ms, the call core cancels) and `state listening`.
+Whisper's `no_speech_prob` / log-probability drop the hallucinated "Thank you." an empty capture used to produce.
+
+Push-to-talk still works in auto mode: hold = capture while held (the VAD is paused), release >= min_hold -> Whisper;
+a tap (< min_hold) toggles the ears closed / open (`listen {open}` on the bus; the robot dims its ear rings).
+Config ~/.synth/ears.json: key (ctrl_r), device (mic index/name), model (small.en), glossary, min_hold, mode
+(auto | ptt), open, vad_on/vad_off, start_frames, end_silence, pre_roll, min_speech, max_speech, min_dbfs,
+barge_frames, echo_k, echo_corr.
 """
 from __future__ import annotations
 
+import collections
 import json
 import logging
+import math
 import os
 import queue
 import threading
@@ -28,10 +43,22 @@ from .events import make
 
 log = logging.getLogger("synth.ears")
 SR = 16000
+FRAME = 512                                                       # 32 ms: what Silero VAD v6 takes at 16 kHz
 CFG = Path.home() / ".synth" / "ears.json"
 GLOSSARY = ("Synth, the assistant. HAL and LL drivers, STM32 F469 discovery board, TensorRT, VRAM, USB CDC baud rate, "
             "COBS and SLIP framing, JST connectors, Kokoro, Whisper, LivePortrait, Zephyr, Claude.")
-DEFAULTS = {"key": "ctrl_r", "device": None, "model": "small.en", "glossary": GLOSSARY, "min_hold": 0.3}
+DEFAULTS = {"key": "ctrl_r", "device": None, "model": "small.en", "glossary": GLOSSARY, "min_hold": 0.3,
+            "mode": "auto", "open": True,
+            "vad_on": 0.5, "vad_off": 0.35, "start_frames": 3, "end_silence": 0.7, "pre_roll": 0.3,
+            "min_speech": 0.4, "max_speech": 30.0, "min_dbfs": -55.0,
+            "barge_frames": 8, "echo_k": 2.5, "echo_corr": 0.5}
+ECHO_LAG_MAX = 0.4                                                # s: acoustic + buffer delay searched for the gate
+ECHO_HANG = 0.5                                                   # s: the gate stays strict this long after speech end
+CORR_FRAMES = 16                                                  # 0.5 s window for the envelope correlation
+
+
+def dbfs(x: float) -> float:
+    return 20 * math.log10(max(float(x), 1e-9))
 
 
 class PushToTalk:
@@ -56,14 +83,211 @@ class PushToTalk:
         if held < self.min_hold or len(audio) < SR * self.min_hold:
             self.publish(make("state", "core", state="idle"))
             return None
-        t = time.time()
-        text = self.transcribe(audio).strip()
-        ms = (time.time() - t) * 1000
-        if not text:
+        return hear(self.publish, self.transcribe, audio, held_s=round(held, 2))
+
+
+def hear(publish: Callable[[dict], None], transcribe: Callable[[np.ndarray], str], audio: np.ndarray,
+         **extra) -> str | None:
+    """Whisper -> `heard` (or `state idle` when nothing came out)."""
+    t = time.time()
+    text = transcribe(audio).strip()
+    ms = (time.time() - t) * 1000
+    if not text:
+        publish(make("state", "core", state="idle"))
+        return None
+    publish(make("heard", "core", text=text, utt_id=f"h{uuid.uuid4().hex[:8]}", ms=round(ms), **extra))
+    return text
+
+
+class Listener:
+    """Always-listening segmenter with barge-in while Synth speaks (D38). Feed 32 ms frames; bus events via handle().
+
+    `vad(frame) -> speech probability`; `transcribe(audio) -> text`. Time comes in with every frame and event, so
+    tests can run it synthetically."""
+
+    def __init__(self, publish: Callable[[dict], None], transcribe: Callable[[np.ndarray], str],
+                 vad: Callable[[np.ndarray], float], cfg: dict | None = None):
+        self.publish, self.transcribe, self.vad = publish, transcribe, vad
+        c = dict(DEFAULTS)
+        c.update(cfg or {})
+        self.cfg = c
+        self.open: bool = bool(c["open"])
+        self.paused = False                                           # push-to-talk holds the key: the VAD waits
+        self.synth_speaking = False
+        self.speech_end_at = -1e9
+        self.ref: collections.deque = collections.deque(maxlen=120)   # (t, rms) from the voice's mouth events, 4 s
+        self.mic: collections.deque = collections.deque(maxlen=64)    # (t, rms) of the last 2 s of mic frames
+        self.lag, self.gain = 0.15, None                              # echo path: delay s, mic rms per played rms
+        self._ratios: collections.deque = collections.deque(maxlen=90)
+        self._lag_at = -1e9
+        self.pre: collections.deque = collections.deque(maxlen=max(1, int(c["pre_roll"] * SR / FRAME)))
+        self.buf: list[np.ndarray] | None = None                      # frames of the utterance being captured
+        self.run = 0                                                  # consecutive frames that passed the gate
+        self.armed = True                                             # a new onset needs the VAD to drop first
+        self.silence = 0
+        self.voiced_from = 0
+        self.last_gate: dict = {}                                     # what the last gated frame saw (log / tests)
+
+    # -- bus --------------------------------------------------------------------------------------------------------
+    def handle(self, ev: dict, now: float | None = None) -> None:
+        now = float(ev.get("ts", time.time())) if now is None else now
+        t = ev.get("type")
+        if t == "speech":
+            if ev.get("phase") == "start":
+                self.synth_speaking = True
+            else:
+                self.synth_speaking = False
+                self.speech_end_at = now
+        elif t == "mouth" and "rms" in ev:
+            self.ref.append((now, float(ev["rms"])))
+        elif t == "snapshot":
+            self.synth_speaking = bool(ev.get("speaking"))
+            if "ears_open" in ev:
+                self.open = bool(ev["ears_open"])
+        elif t == "listen":
+            self.open = bool(ev["open"])
+            if not self.open:
+                self.drop()
+
+    def toggle(self) -> bool:
+        self.open = not self.open
+        if not self.open:
+            self.drop()
+        self.publish(make("listen", "core", open=self.open))
+        return self.open
+
+    # -- echo reference -------------------------------------------------------------------------------------------
+    def _ref_at(self, t: float) -> float:
+        """The voice's loudness at wall time t (0 outside what it reported)."""
+        if not self.ref:
+            return 0.0
+        ts = [r[0] for r in self.ref]
+        if t < ts[0] - 0.1 or t > ts[-1] + 0.1:
+            return 0.0
+        return float(np.interp(t, ts, [r[1] for r in self.ref]))
+
+    def _learn(self, now: float) -> None:
+        """Once a second while Synth talks and nobody else does: the lag that lines the mic up with the played
+        loudness, and the gain of that path."""
+        first = self.gain is None
+        if now - self._lag_at < (0.1 if first else 1.0) or len(self.mic) < (16 if first else 30) or len(self.ref) < 12:
+            return
+        self._lag_at = now
+        mt = np.array([m[0] for m in self.mic])
+        mr = np.array([m[1] for m in self.mic])
+        best = (self.lag, -1.0)
+        for lag in np.arange(0.0, ECHO_LAG_MAX + 1e-6, 0.02):
+            pe = np.array([self._ref_at(t - lag) for t in mt])
+            if pe.std() < 1e-6 or mr.std() < 1e-9:
+                continue
+            r = float(np.corrcoef(mr, pe)[0, 1])
+            if r > best[1]:
+                best = (float(lag), r)
+        if best[1] > 0.3:
+            self.lag = best[0]
+        pe = np.array([self._ref_at(t - self.lag) for t in mt])
+        for m, p in zip(mr, pe):
+            if p > 0.005:
+                self._ratios.append(m / p)
+        if self._ratios:
+            self.gain = float(np.median(self._ratios))
+
+    def _gate(self, now: float, rms: float) -> tuple[bool, dict]:
+        """Echo gate while Synth speaks: True when this frame may count as Brett."""
+        if self.gain is None:                                         # the echo path is not known yet: assume echo
+            return False, {"corr": None, "lag": round(self.lag, 2)}
+        pe = self._ref_at(now - self.lag)
+        pred = self.gain * pe
+        corr = 0.0
+        if len(self.mic) >= CORR_FRAMES:
+            recent = list(self.mic)[-CORR_FRAMES:]
+            a = np.array([m[1] for m in recent])
+            b = np.array([self._ref_at(m[0] - self.lag) for m in recent])
+            if a.std() > 1e-9 and b.std() > 1e-9:
+                corr = float(np.corrcoef(a, b)[0, 1])
+        ok = corr < self.cfg["echo_corr"] and rms > self.cfg["echo_k"] * pred
+        return ok, {"corr": round(corr, 2), "pred_db": round(dbfs(pred), 1), "mic_db": round(dbfs(rms), 1),
+                    "lag": round(self.lag, 2)}
+
+    # -- frames -----------------------------------------------------------------------------------------------------
+    def feed(self, frame: np.ndarray, now: float) -> str | None:
+        """One 32 ms mic frame at wall time `now`. Returns the text when an utterance was heard."""
+        c = self.cfg
+        p = float(self.vad(frame))
+        rms = float(np.sqrt(np.mean(frame.astype(np.float32) ** 2)))
+        self.mic.append((now, rms))
+        if self.paused or not self.open:
+            self.pre.append(frame)
+            self.run, self.armed = 0, True
+            return None
+        strict = self.synth_speaking or now - self.speech_end_at < ECHO_HANG
+        if self.buf is None:
+            self.pre.append(frame)
+            if self.synth_speaking:
+                self._learn(now)
+            voiced = p > c["vad_on"]
+            if voiced and strict:
+                voiced, self.last_gate = self._gate(now, rms)
+            self.run = self.run + 1 if voiced else 0
+            if p < c["vad_off"]:
+                self.armed = True
+            need = c["barge_frames"] if strict else c["start_frames"]
+            if self.run >= need and self.armed:
+                self.armed = False
+                if strict:
+                    log.info("barge-in %s", self.last_gate)
+                    self.publish(make("interrupt", "core"))
+                self.publish(make("state", "core", state="listening"))
+                self.buf = list(self.pre)
+                self.voiced_from = len(self.buf) - self.run             # the pre-roll ends with the onset frames
+                self.silence = 0
+            return None
+        self.buf.append(frame)
+        self.silence = self.silence + 1 if p < c["vad_off"] else 0
+        secs = len(self.buf) * FRAME / SR
+        if self.silence * FRAME / SR >= c["end_silence"] or secs >= c["max_speech"]:
+            return self._finish(secs)
+        return None
+
+    def _finish(self, secs: float) -> str | None:
+        audio = np.concatenate(self.buf)
+        self.buf, self.run = None, 0
+        spoken = (len(audio) // FRAME - self.voiced_from - self.silence) * FRAME / SR
+        peak = dbfs(np.sqrt(np.mean(audio[: len(audio) // FRAME * FRAME].reshape(-1, FRAME) ** 2, axis=1)).max())
+        if spoken < self.cfg["min_speech"] or peak < self.cfg["min_dbfs"]:
+            log.info("dropped: %.2f s of speech at %.0f dBFS", spoken, peak)
             self.publish(make("state", "core", state="idle"))
             return None
-        self.publish(make("heard", "core", text=text, utt_id=f"h{uuid.uuid4().hex[:8]}", ms=round(ms), held_s=round(held, 2)))
-        return text
+        return hear(self.publish, self.transcribe, audio, held_s=round(spoken, 2))
+
+    def drop(self) -> None:
+        if self.buf is not None:
+            self.buf = None
+            self.publish(make("state", "core", state="idle"))
+        self.run = 0
+
+
+class Vad:
+    """Streaming Silero VAD v6 (the file faster-whisper ships), one 512-sample frame at a time."""
+
+    def __init__(self, path: str | None = None):
+        import onnxruntime as ort
+        if path is None:
+            from faster_whisper.utils import get_assets_path
+            path = os.path.join(get_assets_path(), "silero_vad_v6.onnx")
+        o = ort.SessionOptions()
+        o.inter_op_num_threads = o.intra_op_num_threads = 1
+        o.log_severity_level = 4
+        self.s = ort.InferenceSession(path, providers=["CPUExecutionProvider"], sess_options=o)
+        self.h = np.zeros((1, 1, 128), np.float32)
+        self.c = np.zeros((1, 1, 128), np.float32)
+        self.ctx = np.zeros(64, np.float32)
+
+    def __call__(self, frame: np.ndarray) -> float:
+        x = np.concatenate([self.ctx, frame]).astype(np.float32)[None]
+        p, self.h, self.c = self.s.run(None, {"input": x, "h": self.h, "c": self.c})
+        self.ctx = frame[-64:].astype(np.float32)
+        return float(p.reshape(-1)[0])
 
 
 class Whisper:
@@ -91,7 +315,17 @@ class Whisper:
     def transcribe(self, audio: np.ndarray) -> str:
         segs, _ = self.model.transcribe(audio.astype(np.float32), language="en", beam_size=1, vad_filter=False,
                                         condition_on_previous_text=False, initial_prompt=self.glossary)
-        return " ".join(s.text.strip() for s in segs)
+        return " ".join(s.text.strip() for s in segs if keep_segment(s.no_speech_prob, s.avg_logprob, s.text))
+
+
+def keep_segment(no_speech_prob: float, avg_logprob: float, text: str) -> bool:
+    """Whisper's hallucination gate: silence decoded as "Thank you." has a high no-speech probability and a poor
+    log-probability; real speech has neither."""
+    if not text.strip():
+        return False
+    if no_speech_prob > 0.6:
+        return False
+    return not (no_speech_prob > 0.3 and avg_logprob < -1.0)
 
 
 def _add_cuda_dlls() -> None:
@@ -104,31 +338,17 @@ def _add_cuda_dlls() -> None:
 
 
 class Mic:
-    """16 kHz mono input stream kept open; frames are collected only while armed."""
+    """16 kHz mono input stream kept open; every 32 ms frame goes to `out` as ("frame", wall time, samples)."""
 
-    def __init__(self, device=None):
+    def __init__(self, out: queue.Queue, device=None):
         import sounddevice as sd
-        self.q: queue.Queue = queue.Queue()
-        self.armed = False
-        self.stream = sd.InputStream(samplerate=SR, channels=1, dtype="float32", device=device, blocksize=SR // 50,
+        self.out = out
+        self.stream = sd.InputStream(samplerate=SR, channels=1, dtype="float32", device=device, blocksize=FRAME,
                                      callback=self._cb)
         self.stream.start()
 
     def _cb(self, indata, frames, time_info, status) -> None:
-        if self.armed:
-            self.q.put(indata[:, 0].copy())
-
-    def arm(self) -> None:
-        while not self.q.empty():
-            self.q.get_nowait()
-        self.armed = True
-
-    def take(self) -> np.ndarray:
-        self.armed = False
-        chunks = []
-        while not self.q.empty():
-            chunks.append(self.q.get_nowait())
-        return np.concatenate(chunks) if chunks else np.zeros(0, np.float32)
+        self.out.put(("frame", time.time(), indata[:, 0].copy()))
 
 
 def config() -> dict:
@@ -148,15 +368,16 @@ def _load_wav(path: str) -> np.ndarray:
     return a
 
 
-def run(wav: str | None = None, test: bool = False) -> None:
+def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     cfg = config()
+    if mode:
+        cfg["mode"] = mode
     t0 = time.time()
     w = Whisper(cfg["model"], cfg["glossary"])
     log.info("Whisper %s ready on %s in %.1f s", cfg["model"], w.device, time.time() - t0)
-    events: list[dict] = []
     if test:
-        publish = lambda ev: print(ev["type"], ev.get("text") or ev.get("state") or "")   # noqa: E731
+        publish = lambda ev: print(ev["type"], ev.get("text") or ev.get("state") or ev.get("open", ""))   # noqa: E731
     else:
         from .bus import ensure_running, post
         if not ensure_running():
@@ -169,20 +390,23 @@ def run(wav: str | None = None, test: bool = False) -> None:
         text = ptt.release(len(a) / SR, a)
         print(text)
         return
-    # live: global key, mic, a bus reader for `shutdown`
-    mic = Mic(cfg["device"])
+    # live: global key, mic frames, the VAD listener, a bus reader for speech / mouth / listen / shutdown
+    todo: queue.Queue = queue.Queue()
+    mic = Mic(todo, cfg["device"])
     ptt = PushToTalk(publish, w.transcribe, cfg["min_hold"])
+    auto = cfg["mode"] == "auto"
+    listener = Listener(publish, w.transcribe, Vad(), cfg) if auto else None
+    held: list[np.ndarray] = []
     from pynput import keyboard
     key = getattr(keyboard.Key, cfg["key"], None) or keyboard.KeyCode.from_char(cfg["key"])
-    todo: queue.Queue = queue.Queue()
 
     def on_press(k):
         if k == key and ptt.down is None:
-            todo.put(("press", time.time()))
+            todo.put(("press", time.time(), None))
 
     def on_release(k):
         if k == key:
-            todo.put(("release", time.time()))
+            todo.put(("release", time.time(), None))
 
     if not test:
         def reader():
@@ -192,28 +416,53 @@ def run(wav: str | None = None, test: bool = False) -> None:
                 try:
                     with connect(f"ws://{HOST}:{PORT}") as ws:
                         for raw in ws:
-                            if json.loads(raw).get("type") == "shutdown":
-                                todo.put(("quit", time.time()))
+                            ev = json.loads(raw)
+                            if ev.get("type") == "shutdown":
+                                todo.put(("quit", time.time(), None))
                                 return
+                            if ev.get("type") in ("speech", "mouth", "snapshot", "listen"):
+                                todo.put(("bus", time.time(), ev))
                 except Exception:                                    # noqa: BLE001
                     pass
                 time.sleep(2)
         threading.Thread(target=reader, daemon=True, name="synth-ears-bus").start()
-    listener = keyboard.Listener(on_press=on_press, on_release=on_release)
-    listener.start()
-    log.info("hold %s to talk (mic device %s)", cfg["key"], cfg["device"] or "default")
+    keys = keyboard.Listener(on_press=on_press, on_release=on_release)
+    keys.start()
+    if auto:
+        publish(make("listen", "core", open=listener.open))
+        log.info("always listening (ears %s); hold %s to talk, tap it to close / open (mic device %s)",
+                 "open" if listener.open else "closed", cfg["key"], cfg["device"] or "default")
+    else:
+        log.info("push-to-talk: hold %s to talk (mic device %s)", cfg["key"], cfg["device"] or "default")
     while True:
-        what, t = todo.get()
+        what, t, data = todo.get()
         if what == "quit":
             log.info("shutdown")
-            listener.stop()
+            keys.stop()
             mic.stream.close()
             return
-        if what == "press":
-            mic.arm()
+        if what == "frame":
+            if ptt.down is not None:
+                held.append(data)
+            elif listener is not None:
+                listener.feed(data, t)
+        elif what == "bus" and listener is not None:
+            listener.handle(data, t)
+        elif what == "press":
+            held.clear()
+            if listener is not None:
+                listener.drop()
+                listener.paused = True
             ptt.press(t)
-        else:
-            audio = mic.take()
-            text = ptt.release(t, audio)
-            if text:
-                log.info("heard (%.1f s): %s", len(audio) / SR, text)
+        elif what == "release":
+            down = ptt.down
+            audio = np.concatenate(held) if held else np.zeros(0, np.float32)
+            held.clear()
+            if listener is not None:
+                listener.paused = False
+            if listener is not None and down is not None and t - down < cfg["min_hold"]:
+                ptt.down = None                                       # a tap: not a short press, a toggle
+                log.info("ears %s", "open" if listener.toggle() else "closed")
+                publish(make("state", "core", state="idle"))
+            else:
+                ptt.release(t, audio)

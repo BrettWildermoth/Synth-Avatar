@@ -51,6 +51,7 @@ var face_vp: SubViewport
 var body: Node3D
 var parts := {}                                  # name -> MeshInstance3D
 var light_mats: Array[StandardMaterial3D] = []
+var ring_mats: Array[StandardMaterial3D] = []    # the two ear rings: dim while the ears are closed (D38)
 var antenna_mat: StandardMaterial3D
 var caption_label: Label
 var caption_panel: PanelContainer
@@ -203,6 +204,8 @@ func _body(glb: String) -> void:
 				antenna_mat = m
 			else:
 				light_mats.append(m)
+				if n.begins_with("ear_ring"):
+					ring_mats.append(m)
 	for j in GesturesT.JOINTS:
 		var n: Node3D = body.find_child(j, true, false)
 		if n:
@@ -333,9 +336,10 @@ func _process(_delta: float) -> void:
 	if snap["dance"]:                                                       # rings and lamp pump on the beat
 		var ph := fmod((now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0, 1.0)
 		pulse = 0.6 + 1.4 * maxf(0.0, 1.0 - ph * 2.5)
+	var ears := 1.0 if snap.get("ears_open", true) else 0.12
 	for m in light_mats:
 		m.emission = l["color"]
-		m.emission_energy_multiplier = Look.energy(l) * pulse
+		m.emission_energy_multiplier = Look.energy(l) * pulse * (ears if ring_mats.has(m) else 1.0)
 	if antenna_mat:
 		antenna_mat.emission = l["color"]
 		antenna_mat.emission_energy_multiplier = Look.antenna(snap, l, now)

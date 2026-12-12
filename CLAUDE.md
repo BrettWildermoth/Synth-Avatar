@@ -42,7 +42,9 @@ antenna). **R2 built (D33): `synth robot` = Godot 4.8 project `app/robot/`, star
 gesture clips as tables in `gestures.gd` + procedural life, `gesture` event, `synth robot --demo`. Dance built (D35):
 `synth dance --seconds 30 --bpm 136` / MCP `dance`, a looping clip at the live BPM. Music listener built (D36): `synth beat`
 (WASAPI loopback → tempo → `beat` + `dance` events, lock ≈ 5 s; part of `synth up`, `--no-beat`; `uv sync --group beat`).
-Locations built (D37): `scenes.gd`, seven presets, `synth send scene disco` / MCP `set_scene` / `--scene`. Next: phase 7.** Face settled with
+Locations built (D37): `scenes.gd`, seven presets, `synth send scene disco` / MCP `set_scene` / `--scene`. **Phase 7 part 1 built
+(D38): always-listening + barge-in by voice in `synth ears` (Silero VAD, echo gate against the speakers, tap Right Ctrl = ears
+off/on, `listen` event, "Thank you." gated). Next: part 2 model switching, part 3 transcript window.** Face settled with
 Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
 (`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
@@ -69,8 +71,8 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   buffer (key down → silence ≈ 25 ms) → Brett: "much better".
 - ~~Phase 5 built (2026-12-12, D27): the LivePortrait face~~ → removed the same day (D28/D31). 35 tests remain.
 - ~~Next step: Brett's live call with the face~~ → superseded by the robot redesign (START HERE above). Phase 7 items
-  (always-listening + VAD barge-in, model switching, transcript window) come after it. Small open item: Whisper says "Thank you." for a press
-  with no speech (energy gate).
+  (always-listening + VAD barge-in, model switching, transcript window) come after it. ~~Small open item: Whisper says "Thank you." for a press
+  with no speech~~ → gated (D38).
 
 ## Pick up here (2026-12-12, after D31)
 
@@ -84,8 +86,8 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   sweeps). Clip tables: `app/robot/gestures.gd` (body faces +Z; sign notes in its header). Poses are solved numerically,
   not by hand: `tools/robot/pose_check.py solve X Y Z` / `side X Y Z` / `corner nx ny nz` (numpy FK of the right arm +
   helmet distance field) and `pose_check.py check '<json>'` (Godot world boxes, overlap report) — hand-derived Euler poses failed every time.
-  Hold **Right Ctrl**, talk, release.
-  Press again while Synth speaks to cut it off. `synth say "Hello Brett" --emotion happy` works for the voice alone.
+  Just talk (always listening, D38): speech ends after 0.7 s of silence; talking over Synth cuts her off. Hold **Right
+  Ctrl** to push-to-talk instead, tap it to close / open the ears (`synth send listen off`); `--mode ptt` = hold only. `synth say "Hello Brett" --emotion happy` works for the voice alone.
 - Deps: `cd app && uv sync --group voice --group call --group beat` (stop any running `synth` first, the launcher is replaced), then
   `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Robot mesh: `cd tools/robot && uv
   sync` (bpy 4.2, ~300 MB) then `.venv\Scripts\python build_synth.py` (10 s + 8 s of Cycles stills; `--no-render`).
