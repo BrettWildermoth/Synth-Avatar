@@ -119,6 +119,9 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 - Mouth (D19/D23, lives on in the voice process): vowel-band envelope 150–1200 Hz, 40/60 ms attack/release, shape from
   the spectral centroid, read at the DAC time.
 
+**Sample stills:** `samples/` holds a JPG of every location with and without its backplate, every state, emotion and
+one-shot clip, plus a labelled sheet per group (`samples/README.md` has the commands that regenerate them).
+
 ## Pending checks
 
 - **Robot R3:** Brett to judge the clips live (`synth robot --demo`, then a call): timing of the nods and beats, the

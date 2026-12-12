@@ -177,7 +177,8 @@ How:
 
 ```
 CLAUDE.md                 this file
-docs/                     design spec, spike plan, decisions, what is built
+docs/                     design spec, spike plan, decisions, what is built; samples/ = stills of every location (with /
+                          without its backplate), state, emotion and gesture (docs/samples/README.md says how to remake them)
 assets/source/robot/      Gemini views of Synth the robot (front.jpg master, side, back, three_quarter, head_side)
 tools/diagrams/           the architecture diagram script
 tools/robot/              build_synth.py: the robot mesh from the parts sheet (bpy venv) → assets/robot/synth.glb + previews/

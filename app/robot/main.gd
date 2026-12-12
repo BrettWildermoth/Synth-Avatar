@@ -380,13 +380,13 @@ func _process(_delta: float) -> void:
 	var beat_phase := fmod((now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0, 1.0) if snap["dance"] else fmod(now * 2.0, 1.0)
 	ScenesT.tick(scene, now, beat_phase, snap["dance"])
 	# captions + status
-	if snap["caption"] != "":
+	if snap["caption"] != "" and (demo or screenshot_path == ""):              # a still never shows a live caption
 		caption_label.text = snap["caption"]
 		caption_label.modulate.a = snap["caption_alpha"]
 		caption_panel.visible = true
 	else:
 		caption_panel.visible = false
-	status_label.visible = not bus.connected and not demo
+	status_label.visible = not bus.connected and not demo and screenshot_path == ""
 	# stats every 10 s: fps, process ms
 	stats_n += 1
 	stats_ms += (Time.get_ticks_usec() - t_frame) / 1000.0
