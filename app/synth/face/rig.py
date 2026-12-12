@@ -180,23 +180,23 @@ class Rig:
         os.chdir(lp)                                                # LivePortrait configs resolve weights relatively
         from src.config.crop_config import CropConfig
         from src.config.inference_config import InferenceConfig
-        from src.live_portrait_pipeline import LivePortraitPipeline
+        from src.live_portrait_wrapper import LivePortraitWrapper
+        from src.utils.cropper import Cropper
         from src.utils.camera import get_rotation_matrix
         from src.utils.crop import _transform_img, prepare_paste_back
         from src.utils.helper import dct2device
         import cv2
-        import onnxruntime as ort
-        ort.set_default_logger_severity(4)                          # the cropper's CUDA provider is absent: CPU, once
         t0 = time.perf_counter()
         self.inf = InferenceConfig(flag_use_half_precision=fp16)
-        self.pipe = LivePortraitPipeline(self.inf, CropConfig(scale=CROP_SCALE))
-        self.w = self.pipe.live_portrait_wrapper
+        self.w = LivePortraitWrapper(inference_cfg=self.inf)       # torch models on CUDA
+        self.cropper = Cropper(crop_cfg=CropConfig(scale=CROP_SCALE), flag_force_cpu=True)   # one crop at load: CPU,
+        #                                                             no onnxruntime CUDA provider (red errors in the log)
         self.dev = self.w.device
         t1 = time.perf_counter()
         # sources under one crop
         imgs, lum = source_images([m for m in moods], SRC)
         base = imgs["base"]
-        ci = self.pipe.cropper.crop_source_image(base, self.pipe.cropper.crop_cfg)
+        ci = self.cropper.crop_source_image(base, self.cropper.crop_cfg)
         assert ci is not None, "no face found in the source"
         self.lmk = ci["lmk_crop"]
         H, W = base.shape[:2]
