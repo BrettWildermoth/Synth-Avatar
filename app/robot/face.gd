@@ -121,8 +121,8 @@ func _draw() -> void:
 		# outer end (fractions of the eye height) carries the mood
 		var drop_in := 0.0
 		var drop_out := 0.0
-		if thinking > 0.0:                                # half-lidded, level
-			drop_in += 0.22 * thinking; drop_out += 0.26 * thinking
+		if thinking > 0.0:                                # hmmm: half-lidded, the eye on the hand side squints more
+			drop_in += (0.22 + 0.14 * maxf(0.0, sx)) * thinking; drop_out += (0.26 + 0.1 * maxf(0.0, sx)) * thinking
 		if puzzled > 0.0 and sx > 0.0:                    # the narrowed eye: lid slopes down towards the nose
 			drop_in += 0.3 * puzzled; drop_out += 0.08 * puzzled
 		if concerned > 0.0:                               # outer ends droop: worried
@@ -134,16 +134,17 @@ func _draw() -> void:
 			var lid := PackedVector2Array([Vector2(x_in, top - h), Vector2(x_out, top - h),
 										   Vector2(x_out, top + drop_out * h), Vector2(x_in, top + drop_in * h)])
 			draw_colored_polygon(lid, Color.BLACK)
-	_mouth(col, happy, concerned, dim)
+	_mouth(col, happy, concerned, thinking, dim)
 
 
-func _mouth(col: Color, happy: float, concerned: float, dim: bool) -> void:
-	var span := SPAN * (1.0 + 0.22 * shape_drawn)       # oo narrows, ee widens
+func _mouth(col: Color, happy: float, concerned: float, thinking: float, dim: bool) -> void:
+	var span := SPAN * (1.0 + 0.22 * shape_drawn) * (1.0 - 0.3 * thinking)   # oo narrows, ee widens; hmmm: short
 	var lvl := level_drawn
-	var curve := 12.0 * (1.0 + 1.2 * happy) - 18.0 * concerned      # mm: positive = smile (ends lifted)
+	var curve := 12.0 * (1.0 + 1.2 * happy) * (1.0 - thinking) - 18.0 * concerned - 3.0 * thinking   # mm: + = smile
+	var shift := 16.0 * thinking                        # hmmm: the mouth pulls towards the hand side
 	for i in BARS:
 		var t := float(i) / (BARS - 1) - 0.5
-		var bx := CX + t * span
+		var bx := CX + shift + t * span
 		var by := MOUTH_Y + curve * (1.0 - 4.0 * t * t) - curve * 0.5
 		var profile := 1.0 - absf(t) * 1.4                # centre bars tallest
 		var rest := 6.0 + 10.0 * profile

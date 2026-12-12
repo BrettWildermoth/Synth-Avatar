@@ -117,6 +117,67 @@ def contact_report(q, hf):
     print("hand box corners min sdf:", round(min(helmet_sdf(c, hf) for c in a["hand_corners"]), 1))
 
 
+def torso_sdf(p):
+    """Signed distance (mm) to the torso: rounded rectangle 236 x 230, corner r 70, y 299..593 (world, upright)."""
+    q = np.abs(np.asarray(p, float)[[0, 2]]) - np.array([118 - 70, 115 - 70])
+    d_xz = np.linalg.norm(np.maximum(q, 0)) + min(q.max(), 0) - 70
+    d_y = max(299 - p[1], p[1] - 593)
+    return max(d_xz, d_y)
+
+def arm_clearance(a):
+    """Smallest torso clearance (mm) of the moving arm: elbow ball r 46, forearm r 52.5 (sampled), wrist r 34, hand."""
+    pts = [(a["elbow"], 46), (a["wrist"], 34)]
+    for k in (0.25, 0.5, 0.75):
+        pts.append((a["elbow"] + k * (a["wrist"] - a["elbow"]), 52.5))
+    pts += [(c, 0) for c in a["hand_corners"]] + [(c, 10.5) for c in a["caps"]]
+    return min(torso_sdf(p) - r for p, r in pts)
+
+
+def solve_line(tip, direction, palm, hf, w_dir=40000, elbow_max_y=560, wrist_max=50):
+    """Fingertips at `tip`, fingers along `direction`, hand local +X along `palm`, palm resting on the helmet,
+    arm clear of the torso."""
+    TIP = np.asarray(tip, float); D1 = np.asarray(direction, float) / np.linalg.norm(direction)
+    P1 = np.asarray(palm, float) / np.linalg.norm(palm)
+    rng = np.random.default_rng(2)
+    def cost(q):
+        a = arm(shoulder=q[:3], elbow=(q[3], q[4], 0), wrist=(q[5], 0, q[6]))
+        c = np.sum((a["tip"] - TIP) ** 2)
+        c += w_dir * (1 - a["up"] @ D1) + 0.25 * w_dir * (1 - (a["hand"].M @ np.array([1.0, 0, 0])) @ P1)
+        m = min([helmet_sdf(k, hf) for k in a["hand_corners"]] + [helmet_sdf(k, hf) - 10.5 for k in a["caps"]])
+        c += 60 * max(0, -m) ** 2 + 6 * (m - 1) ** 2                  # touching, never inside the helmet
+        c += 60 * max(0, 3 - arm_clearance(a)) ** 2                   # arm clear of the torso by 3 mm
+        c += 2.0 * max(0, a["elbow"][1] - elbow_max_y) ** 2
+        c += 0.02 * (q[4] ** 2 + q[5] ** 2 + q[6] ** 2)
+        c += 20 * (max(0, abs(q[5]) - wrist_max) ** 2 + max(0, abs(q[6]) - wrist_max) ** 2)   # wrist range
+        c += 20 * (max(0, q[3]) ** 2 + max(0, -150 - q[3]) ** 2)                             # elbow bends one way
+        c += 20 * (max(0, abs(q[1]) - 60) ** 2 + max(0, -20 - q[2]) ** 2 + max(0, q[2] - 70) ** 2)   # shoulder range
+        return c
+    best = None
+    for i in range(3000):
+        q = np.array([rng.uniform(-120, 20), rng.uniform(-70, 70), rng.uniform(-30, 80), rng.uniform(-150, -20), rng.uniform(-80, 80), rng.uniform(-60, 60), rng.uniform(-60, 60)])
+        c = cost(q)
+        if best is None or c < best[0]:
+            best = (c, q)
+    c, q = best; step = 8.0
+    while step > 0.05:
+        improved = False
+        for i in range(7):
+            for d in (-step, step):
+                q2 = q.copy(); q2[i] += d; c2 = cost(q2)
+                if c2 < c:
+                    c, q, improved = c2, q2, True
+        if not improved:
+            step /= 2
+    a = arm(shoulder=q[:3], elbow=(q[3], q[4], 0), wrist=(q[5], 0, q[6]))
+    np.set_printoptions(precision=2, suppress=True)
+    print("cost %.1f" % c, "q", np.round(q, 1))
+    print("elbow", np.round(a["elbow"]), "wrist", np.round(a["wrist"]), "tip", np.round(a["tip"]), "dir", a["up"], "palm", a["hand"].M @ np.array([1.0, 0, 0]))
+    print("torso clearance %.1f" % arm_clearance(a))
+    print('pose: "shoulder_R:%.0f,%.0f,%.0f;elbow_ball_R:%.0f,%.0f,0;wrist_ball_R:%.0f,0,%.0f"' % tuple(q))
+    contact_report(q, hf)
+    return q
+
+
 def solve(target, up=(-0.15, 0.97, 0.1), point="tip", hf=None, palm=None):
     """Angles (shoulder xyz, elbow xy, wrist xz) that put the middle fingertip at target with the fingers along `up`."""
     TARGET = np.asarray(target, float); UP = np.asarray(up, float); UP /= np.linalg.norm(UP)
@@ -179,6 +240,9 @@ if __name__ == "__main__":
         hf = helmet()
         q = solve([float(v) for v in sys.argv[2:5]], (0, 1, 0), point="hand", hf=hf)
         contact_report(q, hf)
+    elif sys.argv[1] == "line":                      # tip X Y Z, fingers along DX DY DZ, hand +X along PX PY PZ
+        v = [float(x) for x in sys.argv[2:11]]
+        solve_line(v[0:3], v[3:6], v[6:9], helmet())
     elif sys.argv[1] == "solve":
         solve([float(v) for v in sys.argv[2:5]])
     elif sys.argv[1] == "check":
