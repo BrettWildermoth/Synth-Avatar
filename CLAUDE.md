@@ -13,6 +13,17 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
+## Backplates built (2026-12-12, D42) — next: whatever Brett picks
+
+Brett's Gemini pictures (`assets/source/backplates/`, brief `docs/06-backplates-brief.md`) sit on an unshaded quad far
+behind the props of moon, beach, city (30 m), factory (15 m) and the office (8 m, behind a hole in the back wall);
+`_plate()` in `scenes.gd`. The office was redone on Brett's direction: Synth stands behind a desk with one big window
+behind him, the skyline through it. **P** in the robot window toggles the plates (remembered in `robot.json`
+`backplates`), `synth robot --no-backplates` makes a code-only still. Brett still to judge each location with and
+without (the moon plate is photoreal next to the stylised props). Nothing is left from the design spec.
+
+The robot redesign below (START HERE) is done (phases R1–R3, D28–D34); kept for history.
+
 ## START HERE (2026-12-12): Synth becomes a robot
 
 **Brett's decision (claude.ai planning chat, 2026-12-12):** a female, human-looking avatar is not the right fit.
@@ -49,7 +60,7 @@ MCP `set_model`, live `set_model` on the session; Haiku answers `[escalate]` and
 Part 3 built (D40): the transcript window, a second native Godot window (Tab toggles; `robot.json` `transcript`) + a daily
 `~/.synth/transcripts/<date>.md`. Brett, live: "barge-in works, transcript window is up". **Quiet hours + nap built
 (D41): the bus sleeps her 22:00–07:00 (muted, ears closed; a tap or a word wakes her) and after 20 idle minutes;
-`~/.synth/quiet.json`, `synth send quiet off`; `synth bus --restart` swaps a running bus (the services reconnect). Phase 7 complete. Next: whatever Brett picks (Gemini backplates, or new).** Face settled with
+`~/.synth/quiet.json`, `synth send quiet off`; `synth bus --restart` swaps a running bus (the services reconnect). Phase 7 complete. Backplates built (D42). Next: whatever Brett picks.** Face settled with
 Brett: no brows, eyes 40×60 mm at 98 mm, 58 mm from centre, mouth 135 mm wide at 198 mm. Next: Brett judges the clips
 (`--demo`, then a live call), then locations (O10) and phase 7. **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
@@ -83,7 +94,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
 
 - Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + robot window + voice + call + ears + beat + transcript; Esc in
   the window or the terminal, q or Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
-  `--no-window`, `--no-transcript` for the console one; **Tab** in the robot window toggles the transcript window), or separate terminals: `synth robot`, `synth voice`, `synth call`
+  `--no-window`, `--no-transcript` for the console one; **Tab** in the robot window toggles the transcript window, **P** the backplates), or separate terminals: `synth robot`, `synth voice`, `synth call`
   (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`.
   `synth robot --screenshot r.png --bench 300` checks the window headlessly; `synth robot --demo` cycles every state,
   mood and clip; posed stills: `--state thinking --gesture wave --at 0.5` (+ `--yaw=90` after `--` for a side view when
@@ -101,7 +112,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
   effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence), `~/.synth/quiet.json` (enabled, from, to, idle_minutes), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
-  `camera` {distance, aim, height, fov}, `scene`). Stop summaries are spoken by default; `synth send mute true`
+  `camera` {distance, aim, height, fov}, `scene`, `backplates`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
   clone / weights / engine and venvs under `spike/01_liveportrait/`, `spike/01b_fasterlp/`, `spike/05_mouthsync/`,

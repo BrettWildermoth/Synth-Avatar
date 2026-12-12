@@ -4,10 +4,10 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-12, D34 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2026-12-12, D42 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode) and **the robot avatar window (R1 mesh + R2 renderer + R3 life)**. The sprite window (phase 2) and the LivePortrait face
 (phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
-before that commit). Next: Brett's live call, then locations (O10).
+before that commit). Phase 7 (D38–D41) and the backplates (D42) followed.
 
 **Robot, R1 mesh (D32, in progress):** `tools/robot/build_synth.py` (Blender 4.2 as a pip module in its own venv)
 builds every part from bevelled primitives at the sheet's sizes and pivots, with booleans for the screen cavity,
@@ -59,8 +59,10 @@ remembered in robot.json); the call core appends every turn to `~/.synth/transcr
 muted, ears closed, asleep; a tap of Right Ctrl or a word wakes her for the rest of the night; `synth send quiet off`
 disables it. Outside the window 20 idle minutes send her to sleep (nothing muted) and any activity wakes her.
 Restless feet: small steps in place every 7–15 s. **Locations (D37):** `scenes.gd` builds seven presets from primitives
-(studio, moon, beach, city, office on the desk, factory, disco with beat-driven lights), switched live by the `scene` event,
-`robot.json`, MCP `set_scene` or `--scene`. No part passes through another
+(studio, moon, beach, city, office behind a desk, factory, disco with beat-driven lights), switched live by the `scene` event,
+`robot.json`, MCP `set_scene` or `--scene`. **Backplates (D42):** Brett's Gemini pictures on an unshaded quad far behind
+the props (moon / beach / city 30 m, factory 15 m, the office view 8 m behind a hole in the wall), horizon at eye
+height, fog applied; P toggles them, `--no-backplates` for a still. No part passes through another
 (checked from the side with `--yaw`). `synth robot --demo` walks every state, mood and clip for review. 0.13 ms
 script time per frame. 37 tests.
 
@@ -95,7 +97,7 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 | Layer | Sources | Core | Bus | Displays | Avatar | Voice |
 |---|---|---|---|---|---|---|
-| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
+| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 7 locations + backplates, 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
 | App · phase 4 · call (`synth call`, ears venv) | Ears (VAD + Whisper): always listening (Silero, 0.08 ms/frame), barge-in by voice behind an echo gate, hold Right Ctrl = PTT, tap = ears off; small.en int8 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen; model switching: spoken / `model` event / MCP, [escalate] → Opus for one turn (D39) | Transcript: a second native window from the robot process (Tab), You / Synth / on screen / model, + console --transcript and a daily .md file (D40) | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
 | Robot · R1 mesh + R2 renderer + R3 life | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 54 parts, 50k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Godot project app/robot: bus.gd · look.gd · face.gd · main.gd · scenes.gd (7 locations) | Screen face SubViewport + lights + antenna | gestures.gd: clip tables + procedural layers, `gesture` + `dance` events, demo mode |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
@@ -123,8 +125,9 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
   thinking pose, the bounce, the wave on connect; mouth bars on a real line; the camera framing (`robot.json`
   `camera`). Known gaps: no panel lines or screws on the mesh, plain torso, the chase on the rings is a brightness
   sweep (one material), the MCP `speak` tool cannot ask for a gesture yet (send `gesture` separately).
-- **Locations (D37):** Brett to pick the framing per location (`camera` in robot.json: a wider fov shows more of the room)
-  and say which ones want a Gemini backplate behind the code props.
+- **Locations + backplates (D37, D42):** Brett to judge each location live with and without its plate (P in the
+  robot window), whether the moon plate is too photoreal next to the stylised props, and the framing per location
+  (`camera` in robot.json: a wider fov shows more plate).
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.
 - Voice: Brett picked `am_fenrir` +5 (O8 closed); in the voice process, to be heard in a call.
@@ -148,4 +151,4 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 ## Designed, not built yet
 
-Phase 7 is complete. Gemini backplates behind the code locations (optional).
+Nothing: phase 7 and the Gemini backplates (D42) are built. Next is whatever Brett picks.

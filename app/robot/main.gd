@@ -3,8 +3,9 @@
 ## factory, disco), the screen face as a SubViewport texture on the `screen` mesh, status lights on the ear rings and
 ## chest lamp (Look), captions, the bus client, the transcript window (transcript.gd, D40; Tab toggles it). Keys as the
 ## earlier windows: Esc quits (synth up then stops the rest),
-## T always-on-top, B border, Tab transcript window, drag to move. ~/.synth/robot.json: pos, top, borderless, glb, scene, camera, transcript.
-## User args (after `--`): --glb=PATH  --bus=ws://host:port  --screenshot=PATH (write a PNG after 2 s and quit)
+## T always-on-top, B border, Tab transcript window, P backplates on/off (D42), drag to move. ~/.synth/robot.json: pos,
+## top, borderless, glb, scene, camera, transcript, backplates.
+## User args (after `--`): --glb=PATH  --backplates=DIR  --no-backplates  --bus=ws://host:port  --screenshot=PATH (write a PNG after 2 s and quit)
 ## --bench=N (print timings for N frames and quit)  --demo (cycle every state, mood and gesture, 3 s each, no bus)
 ## --state=S --emotion=E --gesture=G --at=SECONDS (fixed pose for a screenshot: the gesture is `at` s in at 2 s)
 ## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms)
@@ -130,6 +131,8 @@ func _save_cfg() -> void:
 	if _on_screen(p):
 		cfg["pos"] = [p.x, p.y]
 	cfg["top"] = DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP)
+	if not args.has("no-backplates"):                   # the P key is remembered, a command-line override is not
+		cfg["backplates"] = ScenesT.plates_on
 	cfg["borderless"] = DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 	DirAccess.make_dir_recursive_absolute(_cfg_path().get_base_dir())
 	var f := FileAccess.open(_cfg_path(), FileAccess.WRITE)
@@ -153,13 +156,17 @@ func _window() -> void:
 
 
 func _scene(preset: String) -> void:
-	_set_scene(preset)
-	cam = Camera3D.new()
 	var c: Dictionary = cfg.get("camera", {})
 	var dist: float = float(c.get("distance", 2.0))
 	var aim_y: float = float(c.get("aim", 0.6))
-	cam.fov = float(c.get("fov", 42.0))
 	var yaw := deg_to_rad(float(args.get("yaw", c.get("yaw", 0.0))))     # orbit: 90 = from the robot's left side
+	ScenesT.plates_on = not args.has("no-backplates") and bool(cfg.get("backplates", true))
+	ScenesT.plates_dir = String(args.get("backplates", ""))
+	ScenesT.eye_y = aim_y + float(c.get("height", 0.08))
+	ScenesT.cam_yaw = yaw
+	_set_scene(preset)
+	cam = Camera3D.new()
+	cam.fov = float(c.get("fov", 42.0))
 	cam.position = Vector3(dist * sin(yaw), aim_y + float(c.get("height", 0.08)), dist * cos(yaw))
 	add_child(cam)
 	cam.look_at(Vector3(0, aim_y, 0))
@@ -576,6 +583,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_TAB:
 				if transcript:
 					transcript.toggle()
+			KEY_P:
+				ScenesT.plates_on = not ScenesT.plates_on
+				var n := scene_name
+				scene_name = ""
+				_set_scene(n)
+				print("robot: backplates ", "on" if ScenesT.plates_on else "off")
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		drag_from = DisplayServer.mouse_get_position() - DisplayServer.window_get_position() if e.pressed else Vector2i(-1, -1)
 	elif e is InputEventMouseMotion and drag_from.x >= 0:

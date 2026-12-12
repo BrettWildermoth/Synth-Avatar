@@ -2,9 +2,20 @@
 ## environment, lights, floor and props for one preset and returns a dictionary of the things tick() animates each
 ## frame (disco lights on the beat, the factory beacon, the sea). The robot stands at the origin facing +Z; the camera
 ## (main.gd) is not touched. Presets: studio, moon, beach, city, office, factory, disco.
+## Backplates (D42, docs/06-backplates-brief.md): a Gemini picture on an unshaded quad far behind the props (moon, beach,
+## city at 30 m; factory at 15 m, an interior; the office view 8 m behind a hole in the back wall) with its horizon row
+## at the camera's eye height. main.gd sets `plates_on`, `plates_dir`, `eye_y`, `cam_yaw` before build(); a missing
+## file = no plate.
 extends RefCounted
 
 const NAMES := ["studio", "moon", "beach", "city", "office", "factory", "disco"]
+const PLATE_DIST := 30.0                              # m behind the robot; the view is 23 m tall there at fov 42
+const PLATE_H := 30.0                                 # m: taller than the view, so fov / yaw tweaks still fill it
+
+static var plates_on := true
+static var plates_dir := ""
+static var eye_y := 0.68                              # camera height (aim + height in robot.json)
+static var cam_yaw := 0.0                             # radians, the camera orbit (--yaw)
 
 
 static func build(name: String, root: Node3D) -> Dictionary:
@@ -151,6 +162,32 @@ static func _plane(root: Node3D, size: Vector2, mat: Material, pos := Vector3.ZE
 	return _mesh(root, p, mat, pos)
 
 
+## A backplate: an unshaded textured quad facing the camera at `dist`, `h` tall (width from the image), its horizon
+## row (fraction from the top) at the camera's eye height (+ `lift` m). Fog applies (same air as the props); no light, no shadow.
+## Returns null when plates are off or the file is missing, so a preset can keep its code-only version.
+static func _plate(root: Node3D, file: String, dist := PLATE_DIST, h := PLATE_H, horizon := 0.5, lift := 0.0) -> MeshInstance3D:
+	if not plates_on or plates_dir == "":
+		return null
+	var path := plates_dir.path_join(file)
+	var img := Image.load_from_file(path)
+	if img == null or img.is_empty():
+		print("robot: no backplate ", path)
+		return null
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	var q := QuadMesh.new()
+	q.size = Vector2(h * float(img.get_width()) / float(img.get_height()), h)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = tex
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var y := eye_y + lift - (horizon - 0.5) * h
+	var mi := _mesh(root, q, m, Vector3(-dist * sin(cam_yaw), y, -dist * cos(cam_yaw)), Vector3(0, rad_to_deg(cam_yaw), 0))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "backplate"
+	return mi
+
+
 ## A panorama sky of random stars (seeded), used by the moon and the city.
 static func _star_sky(env: Environment, n: int, seed_v: int, tint := Color(1, 1, 1)) -> void:
 	var img := Image.create(1024, 512, false, Image.FORMAT_RGB8)
@@ -205,9 +242,10 @@ static func _moon(root: Node3D) -> Dictionary:
 		var r := rng.randf_range(0.05, 0.22)
 		_sphere(root, r, _mat(Color(0.33, 0.33, 0.33), 0.9), Vector3(d * sin(a), r * 0.5, d * cos(a)),
 				Vector3(1.0, rng.randf_range(0.5, 0.8), rng.randf_range(0.8, 1.3)))
-	var earth := _mat(Color(0.25, 0.45, 0.85), 0.5, 0.0, Color(0.15, 0.3, 0.6), 0.6)
-	_sphere(root, 2.2, earth, Vector3(-9.0, 5.0, -28.0))
-	_sphere(root, 2.25, _mat(Color(1, 1, 1, 0.35), 0.6), Vector3(-9.0, 5.0, -28.0), Vector3(1.0, 1.0, 1.0)).material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if _plate(root, "moon.jpg") == null:                                                      # the plate has its own Earth
+		var earth := _mat(Color(0.25, 0.45, 0.85), 0.5, 0.0, Color(0.15, 0.3, 0.6), 0.6)
+		_sphere(root, 2.2, earth, Vector3(-9.0, 5.0, -28.0))
+		_sphere(root, 2.25, _mat(Color(1, 1, 1, 0.35), 0.6), Vector3(-9.0, 5.0, -28.0), Vector3(1.0, 1.0, 1.0)).material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return {"kind": "moon"}
 
 
@@ -243,6 +281,7 @@ void fragment() {
 	sp.subdivide_width = 60
 	sp.subdivide_depth = 40
 	_mesh(root, sp, sea, Vector3(0, -0.03, -38.0))                                                         # sea behind
+	_plate(root, "beach.jpg")
 	var trunk := _mat(Color(0.45, 0.32, 0.2), 0.9)
 	var frond := _mat(Color(0.2, 0.5, 0.2), 0.8)
 	for p in [[Vector3(-2.6, 0, -3.0), 12.0], [Vector3(3.0, 0, -4.5), -9.0]]:
@@ -277,11 +316,14 @@ static func _city(root: Node3D) -> Dictionary:
 			if y % 2 == 0 and x % 2 == 0 and rng.randf() < 0.55:
 				win.set_pixel(x, y, Color(1.0, 0.9, 0.6) * rng.randf_range(0.6, 1.0))
 	var wtex := ImageTexture.create_from_image(win)
+	var plate := _plate(root, "city.jpg")
 	for i in 26:                                                                                      # towers
 		var a := rng.randf_range(-1.1, 1.1) + (PI if rng.randf() < 0.5 else 0.0)
 		var d := rng.randf_range(5.0, 22.0)
 		var h := rng.randf_range(3.0, 14.0)
 		var w := rng.randf_range(1.2, 3.0)
+		if plate != null and (d > 9.0 or abs(a) < 0.45):                                           # the plate's skyline shows between the near framing towers
+			continue
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = wtex
 		m.emission_enabled = true
@@ -299,28 +341,60 @@ static func _city(root: Node3D) -> Dictionary:
 
 
 static func _office(root: Node3D) -> Dictionary:
+	# Synth stands behind a desk (Brett): the desk is between him and the camera with its top at his belt, and the
+	# back wall has one big window behind him with the Gemini glass picture in it (code-only: a pale emissive panel).
 	var env := _env(root, Color(0.86, 0.87, 0.9), Color(0.6, 0.75, 0.95), Color(0.9, 0.92, 0.95), Color(0.5, 0.48, 0.45), 0.8, 0.4)
 	env.background_mode = Environment.BG_COLOR
 	_sun(root, 1.5, Vector3(-35, -50, 0), Color(1.0, 0.97, 0.9))                                     # daylight from the window
-	_omni(root, Vector3(0.9, 0.55, -0.3), 0.9, Color(1.0, 0.85, 0.6), 2.5)                            # desk lamp
+	_omni(root, Vector3(0.5, 0.9, 0.72), 0.9, Color(1.0, 0.85, 0.6), 2.5)                             # desk lamp
+	_plane(root, Vector2(12, 12), _mat(Color(0.42, 0.44, 0.5), 0.95))                                  # carpet
 	var wood := _mat(Color(0.55, 0.38, 0.24), 0.45, 0.0)
-	_box(root, Vector3(2.4, 0.04, 1.3), wood, Vector3(0, -0.02, 0.1))                                  # desk top
-	_box(root, Vector3(2.5, 0.08, 1.4), _mat(Color(0.35, 0.24, 0.15), 0.6), Vector3(0, -0.08, 0.1))    # desk edge
-	_box(root, Vector3(6, 3, 0.1), _mat(Color(0.88, 0.88, 0.86), 0.9), Vector3(0, 1.2, -0.8))          # back wall
-	_box(root, Vector3(1.6, 1.1, 0.04), _mat(Color(0.75, 0.85, 1.0), 0.3, 0.0, Color(0.7, 0.82, 1.0), 1.4), Vector3(1.5, 1.45, -0.74))  # window
-	for p in [Vector3(1.5, 1.45, -0.72), Vector3(0.72, 1.45, -0.72), Vector3(2.28, 1.45, -0.72)]:
-		_box(root, Vector3(0.04, 1.14, 0.03), _mat(Color(0.95, 0.95, 0.95), 0.6), p)
-	_box(root, Vector3(1.64, 0.04, 0.03), _mat(Color(0.95, 0.95, 0.95), 0.6), Vector3(1.5, 1.45, -0.72))
+	var dark_wood := _mat(Color(0.35, 0.24, 0.15), 0.6)
+	_box(root, Vector3(1.7, 0.04, 0.7), wood, Vector3(0, 0.42, 0.85))                                  # desk top, z 0.5..1.2
+	_box(root, Vector3(1.7, 0.38, 0.03), dark_wood, Vector3(0, 0.21, 1.19))                             # modesty panel, camera side
+	for x in [-0.82, 0.82]:
+		_box(root, Vector3(0.04, 0.4, 0.66), dark_wood, Vector3(x, 0.2, 0.85))                           # desk sides
+	var win_w := 1.4                                                                                   # the window: sill 0.45, head 1.55
+	var win_h := 1.1
+	var win_y := 1.0
+	var wall := _mat(Color(0.88, 0.88, 0.86), 0.9)                                                     # back wall in four pieces around the opening
+	for x in [-1.0, 1.0]:
+		_box(root, Vector3(3.0 - win_w / 2, 3.0, 0.1), wall, Vector3(x * (1.5 + win_w / 4), 1.2, -0.8))
+	_box(root, Vector3(win_w, 1.5 - (win_y + win_h / 2 - 1.2), 0.1), wall, Vector3(0, (2.7 + win_y + win_h / 2) / 2, -0.8))
+	_box(root, Vector3(win_w, (win_y - win_h / 2) + 0.3, 0.1), wall, Vector3(0, (win_y - win_h / 2 - 0.3) / 2, -0.8))
+	if _plate(root, "office_window.jpg", 8.0, 7.0, 0.57, 0.35) == null:                                # the view, 8 m out, skyline a little above eye height
+		_box(root, Vector3(win_w, win_h, 0.04), _mat(Color(0.75, 0.85, 1.0), 0.3, 0.0, Color(0.7, 0.82, 1.0), 1.4), Vector3(0.0, win_y, -0.78))
+	var frame := _mat(Color(0.95, 0.95, 0.95), 0.6)
+	for x in [-win_w / 2 - 0.02, 0.0, win_w / 2 + 0.02]:                                              # jambs and the centre mullion
+		_box(root, Vector3(0.04, win_h + 0.08, 0.05), frame, Vector3(x, win_y, -0.72))
+	_box(root, Vector3(win_w + 0.08, 0.04, 0.05), frame, Vector3(0.0, win_y + win_h / 2 + 0.02, -0.72))   # head
+	_box(root, Vector3(win_w + 0.16, 0.05, 0.14), frame, Vector3(0.0, win_y - win_h / 2 - 0.02, -0.67))   # sill
 	var dark := _mat(Color(0.12, 0.12, 0.13), 0.5, 0.3)
-	_box(root, Vector3(0.64, 0.4, 0.03), dark, Vector3(-0.75, 0.38, -0.45), Vector3(0, 18, 0))          # monitor
-	_box(root, Vector3(0.58, 0.34, 0.01), _mat(Color(0.1, 0.12, 0.18), 0.3, 0.0, Color(0.2, 0.35, 0.6), 1.3), Vector3(-0.745, 0.38, -0.43), Vector3(0, 18, 0))
-	_cyl(root, 0.03, 0.16, dark, Vector3(-0.75, 0.08, -0.46))
-	_cyl(root, 0.11, 0.015, dark, Vector3(-0.75, 0.0, -0.46))
-	_box(root, Vector3(0.42, 0.02, 0.14), _mat(Color(0.2, 0.2, 0.22), 0.6), Vector3(-0.72, 0.01, 0.1), Vector3(0, 10, 0))   # keyboard
-	_cyl(root, 0.045, 0.1, _mat(Color(0.95, 0.95, 0.95), 0.4), Vector3(0.75, 0.05, 0.3))                # mug
-	_cyl(root, 0.012, 0.42, dark, Vector3(0.9, 0.21, -0.3), Vector3(0, 0, -12))                        # lamp stem
-	_cyl(root, 0.08, 0.1, _mat(Color(0.2, 0.5, 0.3), 0.5, 0.2, Color(1.0, 0.85, 0.6), 0.8), Vector3(0.84, 0.46, -0.3), Vector3(0, 0, -20), 0.04)   # lamp shade
-	_cyl(root, 0.07, 0.015, dark, Vector3(0.9, 0.0, -0.3))
+	_box(root, Vector3(0.6, 0.36, 0.03), dark, Vector3(-0.6, 0.78, 0.75), Vector3(0, -25, 0))           # monitor, its back to the camera
+	_box(root, Vector3(0.54, 0.3, 0.01), _mat(Color(0.1, 0.12, 0.18), 0.3, 0.0, Color(0.2, 0.35, 0.6), 1.3), Vector3(-0.61, 0.78, 0.73), Vector3(0, -25, 0))
+	_cyl(root, 0.03, 0.16, dark, Vector3(-0.6, 0.52, 0.75))
+	_cyl(root, 0.11, 0.015, dark, Vector3(-0.6, 0.45, 0.75))
+	_box(root, Vector3(0.42, 0.02, 0.14), _mat(Color(0.2, 0.2, 0.22), 0.6), Vector3(-0.22, 0.45, 1.0), Vector3(0, 8, 0))   # keyboard
+	_cyl(root, 0.045, 0.1, _mat(Color(0.95, 0.95, 0.95), 0.4), Vector3(0.3, 0.49, 1.05))                # mug
+	var sage := _mat(Color(0.72, 0.8, 0.66), 0.35, 0.6)                                                 # anglepoise lamp (Brett's model, in primitives)
+	var chrome := _mat(Color(0.8, 0.8, 0.82), 0.2, 0.9)
+	_cyl(root, 0.08, 0.015, chrome, Vector3(0.65, 0.45, 0.7))                                           # base
+	_cyl(root, 0.012, 0.3, sage, Vector3(0.7, 0.59, 0.7), Vector3(0, 0, -20))                           # lower arm, leaning out
+	_sphere(root, 0.02, dark, Vector3(0.753, 0.732, 0.7))                                               # elbow
+	_cyl(root, 0.012, 0.3, sage, Vector3(0.667, 0.855, 0.7), Vector3(0, 0, 35))                         # upper arm, back over the desk
+	_cyl(root, 0.09, 0.12, _mat(Color(0.72, 0.8, 0.66), 0.35, 0.6, Color(1.0, 0.85, 0.6), 0.6), Vector3(0.55, 0.95, 0.7), Vector3(0, 0, -50), 0.03)   # bell shade
+	_cyl(root, 0.14, 0.3, _mat(Color(0.6, 0.45, 0.35), 0.7), Vector3(1.25, 0.15, -0.45))                # a plant by the window
+	for v in [Vector3(1.25, 0.5, -0.45), Vector3(1.1, 0.62, -0.4), Vector3(1.38, 0.6, -0.52), Vector3(1.22, 0.74, -0.5)]:
+		_sphere(root, 0.16, _mat(Color(0.2, 0.45, 0.2), 0.8), v, Vector3(1.0, 1.25, 1.0))
+	_box(root, Vector3(0.8, 1.9, 0.3), dark_wood, Vector3(-1.6, 0.95, -0.6))                             # a bookcase, left
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for shelf in 4:
+		var x := -1.93
+		while x < -1.3:
+			var w := rng.randf_range(0.03, 0.06)
+			_box(root, Vector3(w, rng.randf_range(0.2, 0.3), 0.2), _mat(Color(rng.randf_range(0.2, 0.8), rng.randf_range(0.2, 0.6), rng.randf_range(0.2, 0.7), 1.0), 0.7), Vector3(x + w / 2, 0.2 + shelf * 0.45, -0.58))
+			x += w + 0.005
 	return {"kind": "office"}
 
 
@@ -333,6 +407,7 @@ static func _factory(root: Node3D) -> Dictionary:
 	_omni(root, Vector3(-1.5, 2.2, 0.5), 2.0, Color(1.0, 0.72, 0.4), 6.0)                               # sodium lamps
 	_omni(root, Vector3(2.0, 2.2, -1.5), 1.6, Color(1.0, 0.72, 0.4), 6.0)
 	_plane(root, Vector2(40, 40), _mat(Color(0.3, 0.3, 0.29), 0.85), Vector3(0, -0.01, 0))              # concrete
+	_plate(root, "factory.jpg", 15.0, 15.0, 0.51)                                                       # the far end of the hall
 	var stripe := _mat(Color(0.9, 0.75, 0.1), 0.7)
 	for i in 6:
 		_box(root, Vector3(0.5, 0.003, 0.12), stripe, Vector3(-1.9 + i * 0.75, 0.0, 1.1), Vector3(0, 45, 0))
