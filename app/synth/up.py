@@ -1,7 +1,8 @@
 """`synth up`: call mode from one terminal (phase 4 follow-up).
 
-  app\\.venv\\Scripts\\synth up                 bus (if needed) + window + voice + call + ears + transcript console
+  app\\.venv\\Scripts\\synth up                 bus (if needed) + face + voice + call + ears + transcript console
   ... up --windows                              each service in its own console window instead of one prefixed log
+  ... up --sprite                               the phase 2 sprite window instead of the LivePortrait face
   ... up --no-window --no-transcript            leave pieces out
 
 One terminal: every child's output is prefixed `[voice ]`, `[call  ]`, `[ears  ]`, `[window]`; transcript lines are
@@ -25,19 +26,24 @@ from pathlib import Path
 from typing import IO, Callable
 
 CFG = Path.home() / ".synth" / "up.json"
-SERVICES = ("window", "voice", "call", "ears", "transcript")
+SERVICES = ("face", "window", "voice", "call", "ears", "transcript")
 WIDTH = max(len(s) for s in SERVICES if s != "transcript")
 GRACE = 5.0                                      # s to wait for a clean exit after `shutdown`
-QUIT_ON = ("window",)                            # a clean exit (Esc in the window) of these stops everything
+QUIT_ON = ("face", "window")                     # a clean exit (Esc in the window) of these stops everything
+OWN_VENV = ("face", "ears")                      # services with their own venv under app/<name>/
+
+
+def venv_exe(name: str) -> Path:
+    exe = "synth.exe" if sys.platform == "win32" else "synth"
+    return Path(__file__).resolve().parents[1] / name / ".venv" / ("Scripts" if sys.platform == "win32" else "bin") / exe
 
 
 def ears_exe() -> Path:
-    name = "synth.exe" if sys.platform == "win32" else "synth"
-    return Path(__file__).resolve().parents[1] / "ears" / ".venv" / ("Scripts" if sys.platform == "win32" else "bin") / name
+    return venv_exe("ears")
 
 
 def config() -> dict:
-    cfg = {"ears": None, "skip": []}
+    cfg = {"ears": None, "face": None, "skip": []}
     try:
         cfg.update(json.loads(CFG.read_text(encoding="utf-8")))
     except (OSError, ValueError):
@@ -46,10 +52,12 @@ def config() -> dict:
 
 
 def commands(skip: tuple[str, ...] | list[str] = (), ears: str | Path | None = None,
-             exe: str = sys.executable) -> dict[str, list[str]]:
-    """name -> argv for each service not in `skip`, in start order."""
+             exe: str = sys.executable, face: str | Path | None = None) -> dict[str, list[str]]:
+    """name -> argv for each service not in `skip`, in start order. Default: the LivePortrait face; skip it and keep
+    `window` for the sprite."""
     me = [exe, "-m", "synth.cli"]
     all_ = {
+        "face": [str(face or venv_exe("face")), "face"],
         "window": me + ["window"],
         "voice": me + ["voice"],
         "call": me + ["call"],
@@ -102,7 +110,8 @@ def run(cmds: dict[str, list[str]], windows: bool = False, restarts: int = 1, ou
     def start(name: str) -> None:
         argv = cmds[name]
         if not Path(argv[0]).exists() and not any(Path(p, argv[0]).exists() for p in os.environ.get("PATH", "").split(os.pathsep)):
-            out.write(f"[{name}] not found: {argv[0]}  (ears: cd app/ears && uv sync)\n")
+            hint = f"  ({name}: cd app/{name} && uv sync)" if name in OWN_VENV else ""
+            out.write(f"[{name}] not found: {argv[0]}{hint}\n")
             out.flush()
             return
         if windows:
@@ -164,6 +173,9 @@ def main(windows: bool = False, skip: tuple[str, ...] = ()) -> None:
     cfg = config()
     if not ensure_running():
         raise SystemExit("bus not running and could not be started")
-    cmds = commands(tuple(skip) + tuple(cfg["skip"]), cfg["ears"])
+    skip = tuple(skip) + tuple(cfg["skip"])
+    if "face" not in skip and "window" not in skip:
+        skip += ("window",)
+    cmds = commands(skip, cfg["ears"], face=cfg["face"])
     print("synth up:", ", ".join(cmds), "— Esc / q / Ctrl-C stops all", flush=True)
     run(cmds, windows=windows)

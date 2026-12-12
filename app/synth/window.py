@@ -82,27 +82,30 @@ class Renderer:
                     surf.blit(oo, self.rect[:2])
         surf.blit(self.glow_surface(f), (0, 0), special_flags=self.pg.BLEND_RGB_ADD)
         if f.caption:
-            self._caption(surf, f.caption, f.caption_alpha)
+            draw_caption(self.pg, surf, self.font, f.caption, f.caption_alpha)
 
-    def _caption(self, surf, text: str, alpha: float) -> None:
-        words, lines, cur = text.split(), [], ""
-        for w in words:
-            t = (cur + " " + w).strip()
-            if self.font.size(t)[0] > self.size[0] - 40 and cur:
-                lines.append(cur)
-                cur = w
-            else:
-                cur = t
-        lines.append(cur)
-        lines = lines[-3:]
-        h = len(lines) * 26 + 16
-        box = self.pg.Surface((self.size[0] - 20, h), self.pg.SRCALPHA)
-        box.fill((0, 0, 0, int(150 * alpha)))
-        for i, l in enumerate(lines):
-            img = self.font.render(l, True, (240, 244, 255))
-            img.set_alpha(int(255 * alpha))
-            box.blit(img, ((box.get_width() - img.get_width()) // 2, 8 + i * 26))
-        surf.blit(box, (10, self.size[1] - h - 14))
+
+def draw_caption(pg, surf, font, text: str, alpha: float) -> None:
+    """Up to three wrapped lines in a translucent box at the bottom of `surf` (shared with the face window)."""
+    W, H = surf.get_size()
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if font.size(t)[0] > W - 40 and cur:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = t
+    lines.append(cur)
+    lines = lines[-3:]
+    h = len(lines) * 26 + 16
+    box = pg.Surface((W - 20, h), pg.SRCALPHA)
+    box.fill((0, 0, 0, int(150 * alpha)))
+    for i, l in enumerate(lines):
+        img = font.render(l, True, (240, 244, 255))
+        img.set_alpha(int(255 * alpha))
+        box.blit(img, ((box.get_width() - img.get_width()) // 2, 8 + i * 26))
+    surf.blit(box, (10, H - h - 14))
 
 
 class BusClient(threading.Thread):

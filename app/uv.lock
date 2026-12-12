@@ -875,8 +875,8 @@ voice = [
 [package.metadata]
 requires-dist = [
     { name = "mcp", specifier = ">=2,<3" },
-    { name = "numpy", specifier = ">=2" },
-    { name = "pillow", specifier = ">=11" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "pillow", specifier = ">=10.2" },
     { name = "pygame-ce", specifier = ">=2.5" },
     { name = "scipy", specifier = ">=1.14" },
     { name = "websockets", specifier = ">=15" },

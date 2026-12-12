@@ -30,21 +30,34 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   every service closes itself (< 1 s). 41 tests. Measured over the bus: heard → speech start 1.9–2.0 s. Live calls
   (2026-12-09): latency fine; interrupt was slow → every press now interrupts and the voice flushes its 200 ms output
   buffer (key down → silence ≈ 25 ms) → Brett: "much better".
-- **Next step: phase 5 (LivePortrait renderer) or phase 7 items (always-listening, model switching)** — plan first,
-  agree with Brett, then build. Small open item: Whisper says "Thank you." for a press with no speech (energy gate).
+- **Phase 5 built (2026-12-12, D27): the LivePortrait face** — `synth face` in its own venv `app/face/` (torch 2.3 cu121 +
+  TensorRT 11.5); spike render loop as a library, moods as exp deltas (gain ×2, upper face) with the Gemini happy
+  variant swapped in as the source while idle, neutral idle loop cached (2 ms/frame), `synth up` starts it by default
+  (`--sprite` for the old window). Measured: load ~4 s, live frame 35 ms, 24–25 fps shown. 48 tests. Brett has not yet
+  judged it live.
+- **Next step: Brett's live call with the face, then phase 7 items (always-listening + VAD barge-in, model switching,
+  transcript window)** — plan first, agree with Brett, then build. Small open item: Whisper says "Thank you." for a press
+  with no speech (energy gate).
 
-## Pick up here (2026-12-09, phase 4 done)
+## Pick up here (2026-12-12, phase 5 done)
 
-- Call mode: `app\.venv\Scripts\synth up` (one terminal; Esc / q / Ctrl-C stops all cleanly, the bus stays; `--windows`
-  for a console each; `--no-window`, `--no-transcript`),
-  or four terminals: `synth window`, `synth voice`, `synth call` (all `app\.venv\Scripts\synth`) and
-  `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`. Hold **Right Ctrl**, talk, release.
-  Press again while she speaks to cut her off. `synth say "Hello Brett" --emotion happy` still works for the voice alone.
+- Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + face + voice + call + ears + transcript; Esc / q /
+  Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each; `--sprite` for the phase 2 window;
+  `--no-window`, `--no-transcript`), or separate terminals: `app\face\.venv\Scripts\synth face`, `synth voice`,
+  `synth call` (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally
+  `synth console --transcript`. Hold **Right Ctrl**, talk, release. Press again while she speaks to cut her off.
+  `synth say "Hello Brett" --emotion happy` still works for the voice alone. `synth face --bench 120 --out f.png` times
+  the states headless and writes a strip of stills.
 - Deps: `cd app && uv sync --group voice --group call` (stop any running `synth` first, the launcher is replaced), then
-  `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; cannot share the app venv). Kokoro models in
-  `app/models/kokoro/` (gitignored); Whisper small.en comes from the Hugging Face cache (loaded offline-first).
+  `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels) and `cd face && uv sync` for the LivePortrait venv (torch
+  2.3 cu121, TensorRT 11.5, numpy 1.26; `UV_SYSTEM_CERTS=1`). Kokoro models in `app/models/kokoro/` (gitignored); Whisper
+  small.en from the Hugging Face cache; the face reads the LivePortrait repo + weights from `spike/01_liveportrait/` and
+  the TRT engine from `spike/01b_fasterlp/checkpoints/` (override in `~/.synth/face.json`: `lp_repo`, `engine`).
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
-  effort, warmup). Stop summaries are spoken by default; `synth send mute true` silences everything.
+  effort, warmup), `~/.synth/face.json` (window position, model paths, `moods` gains / `source`). Stop summaries are
+  spoken by default; `synth send mute true` silences everything.
+- Face judgement pending: the D2 mouth with the live envelope, the happy source swap, blink schedule, 25 fps; the
+  thinking / puzzled / concerned deltas (gain 1) are placeholders. Spike 7 strips: `spike/07_expressions/results/`.
 - `SessionStart` hook not yet seen: start the console *before* opening a new chat and check.
 - The hooks in `.claude/settings.json` post to the bus on every tool call; silent when the bus is down.
 - Build-phase notes carried over from the spike: idle loop while listening (GPU contention), envelope off the
@@ -109,6 +122,7 @@ assets/source/gemini/     base + expression variants (848×1264 JPG, pixel-align
 assets/previews/          blend test, piping recolour test, framing options
 tools/asset_test/         scripts that produced the previews (Python, numpy/scipy/Pillow)
 spike/                    benchmark spike (done; RESULTS.md)
-app/                      the app: package `synth` (bus, hooks, MCP server, console; phase 1), tests, README
+app/                      the app: package `synth` (bus, hooks, MCP, console, window, voice, ears, call, face), tests, README
+                          own venvs: app/ears/ (Whisper, CUDA 12), app/face/ (LivePortrait, torch 2.3 + TensorRT 11.5)
 .claude/settings.json     Claude Code http hooks → bus      .mcp.json   `synth` MCP server (project scope)
 ```

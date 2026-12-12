@@ -1,4 +1,4 @@
-"""`synth` command: bus | console | mcp | status | assets | window | voice | say | render | send | call | ears."""
+"""`synth` command: bus | console | mcp | status | assets | window | face | voice | say | render | send | call | ears | up."""
 from __future__ import annotations
 
 import argparse
@@ -17,8 +17,9 @@ def main(argv: list[str] | None = None) -> None:
     cl = sub.add_parser("call", help="call mode core: Agent SDK session, speaks replies to `heard` (phase 4)")
     cl.add_argument("--model", default=None, help="chat model (default from ~/.synth/call.json, haiku)")
     cl.add_argument("--text", metavar="LINE", help="one typed turn instead of the bus, print the reply, exit")
-    u = sub.add_parser("up", help="call mode from one terminal: bus + window + voice + call + ears + transcript")
+    u = sub.add_parser("up", help="call mode from one terminal: bus + face + voice + call + ears + transcript")
     u.add_argument("--windows", action="store_true", help="each service in its own console window")
+    u.add_argument("--sprite", action="store_true", help="the phase 2 sprite window instead of the LivePortrait face")
     u.add_argument("--no-window", action="store_true", help="without the avatar window")
     u.add_argument("--no-transcript", action="store_true", help="without the transcript console")
     e = sub.add_parser("ears", help="push-to-talk + Whisper (phase 4); run from app/ears/.venv")
@@ -27,6 +28,12 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
     sub.add_parser("assets", help="build the sprite assets (assets/build/) from the Gemini sources")
+    fa = sub.add_parser("face", help="LivePortrait avatar window (phase 5); run from app/face/.venv")
+    fa.add_argument("--top", dest="top", action="store_true", default=None, help="always on top (remembered)")
+    fa.add_argument("--no-top", dest="top", action="store_false")
+    fa.add_argument("--windowed", action="store_true", help="with a title bar (remembered)")
+    fa.add_argument("--bench", type=int, metavar="N", help="headless: time N frames per state, no window, no bus")
+    fa.add_argument("--out", metavar="PNG", help="with --bench: write a strip of stills")
     w = sub.add_parser("window", help="sprite avatar window (phase 2)")
     w.add_argument("--top", dest="top", action="store_true", default=None, help="always on top (remembered)")
     w.add_argument("--no-top", dest="top", action="store_false")
@@ -66,7 +73,8 @@ def main(argv: list[str] | None = None) -> None:
             pass
     elif a.cmd == "up":
         from .up import main as up_main
-        skip = tuple(s for s, off in (("window", a.no_window), ("transcript", a.no_transcript)) if off)
+        skip = tuple(s for s, off in (("face", a.no_window or a.sprite), ("window", a.no_window or not a.sprite),
+                                      ("transcript", a.no_transcript)) if off)
         up_main(windows=a.windows, skip=skip)
     elif a.cmd == "ears":
         from .ears import run as ears_run
@@ -86,6 +94,12 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "window":
         from .window import run
         run(top=a.top, borderless=None if not a.windowed else False)
+    elif a.cmd == "face":
+        from .face.app import bench, run as face_run
+        if a.bench:
+            print(json.dumps(bench(a.bench, a.out), indent=1))
+        else:
+            face_run(top=a.top, borderless=None if not a.windowed else False)
     elif a.cmd == "voice":
         from .voice import run as voice_run
         voice_run(a.test)

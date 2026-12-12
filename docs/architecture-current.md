@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-09, D25 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, sprite window, voice, call mode)
+**As of:** 2026-12-12, D27 — spike complete, **phases 1–5 built** (event bus, hooks, MCP server, console, sprite window, voice, call mode, LivePortrait face)
 
 **What exists:** LivePortrait animating the Gemini base image (framing B, 480×800; wide face crop + headroom)
 plus a procedural body layer (chest breathing, sway) — variant **V9**, chosen by Brett 2026-12-08 — and an audio-driven mouth (D19), on an RTX 4070 Laptop GPU (8 GB), Windows. Test 6 ran all of it together: STT, TTS and the avatar loop as three worker
@@ -44,6 +44,23 @@ sentence was 140 chars) → `speech start` 1.9–2.0 s, + 0.2 s output buffer. `
 `shutdown` event → every service closes itself in < 1 s, the bus stays; a dead child restarts once; `--windows` for a
 console each); all services up in ~5–6.5 s. 41 tests.
 
+**App, phase 5 (D27), the LivePortrait face:** `synth face` in its own venv `app/face/` (torch 2.3 cu121 + TensorRT 11.5
++ numpy 1.26, the spike's stack; the LivePortrait repo, weights and the fp16 engine are read from the spike folders,
+`~/.synth/face.json` can point elsewhere). The spike render loop as a library (`synth/face/rig.py`): one face crop of the
+padded piping-off source shared by every source (the Gemini variants are pixel-aligned), source features per source,
+mood exp deltas measured from the variants under that crop, the D2 template mouth, the 'talking' head-pose loop at 0.6×
+(198-frame ping-pong, indexed by wall time), the TRT warp + SPADE engine, GPU paste-back, the piping glow tinted by the
+state and added before the V9 body layer. A pure driver (`driver.py`, tested) maps the bus snapshot, the voice's
+`mouth` events (level 40 ms, shape 60 ms, 0.3 s hold, 1.5° nod) and time to the per-frame parameters. Moods (spike 7,
+2026-12-12): the exp-only delta needs gain ×2 to match the happy variant; the full keypoint delta squints; Brett: the
+Gemini happy art itself reads best, the ×2 upper-only delta is good while talking, full-face deltas look mischievous.
+So idle + happy renders the happy variant as the source (150 ms cross-fade, two renders per frame for 4 frames),
+speaking happy renders the base with the ×2 upper-face delta (300 ms ramp), the other moods use their delta at gain 1.
+Neutral idle frames are cached per loop index (≈230 MB RAM, filled during the first idle loop) and replayed at 2 ms, so
+the GPU is free while listening and thinking (the spike's contention item). `synth up` starts the face by default
+(`--sprite` for the phase 2 window); Esc in the face window stops everything. Measured: load 3.8–4.2 s, live frame
+35 ms (28 fps, shown at 25), cached idle frame 2 ms, 24–25 fps on screen, bus shutdown → closed, exit 0. 48 tests.
+
 ## Pipeline (swimlanes: layer × stage)
 
 | Layer | Build once (offline) | Source prep (once, 1.1 s) | Drive (per frame) | Render (per frame) | Compose (per frame) | Output |
@@ -79,7 +96,11 @@ console each); all services up in ~5–6.5 s. 41 tests.
 - Shoulder lifts removed from the idle loop (Brett: too much on a fixed schedule); to be driven by speech
   (sentence starts / energy) in the app, and re-judged then.
 - GPU contention: STT 0.15 → 0.42 s and TTS 0.20 → 0.43 s beside the 30 fps render loop; render p90 up to 62 ms while a
-  sentence is synthesised. App: pre-rendered idle loop while listening/thinking; envelope computed off the render thread.
+  sentence is synthesised. App: the idle loop is cached and replayed while listening/thinking (phase 5); the envelope is
+  computed in the voice process. Re-measure STT/TTS beside `synth face` in a live call.
+- Face (phase 5): Brett to judge the live look (mouth on the D2 shapes with the voice's envelope, happy source swap,
+  blink schedule, 25 fps) in a call; thinking / puzzled / concerned deltas at gain 1 are placeholders (Brett: only happy
+  and neutral read in the sprite test). The happy source cross-fade renders twice for 4 frames (~70 ms each).
 - `SessionStart` hook events were not seen in the headless runs (the other six hook types were); check in VS Code
   with the console started before the session.
 - Voice: Brett to judge the summary-speaking default in real sessions. Mouth timing judged and fixed (four recordings).
@@ -91,4 +112,4 @@ console each); all services up in ~5–6.5 s. 41 tests.
 
 ## Designed, not built yet
 
-LivePortrait window (phase 5) · always-listening + VAD, barge-in by voice, model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).
+Always-listening + VAD, barge-in by voice, model switching (Opus on request), quiet hours, a transcript window (phase 7 polish).

@@ -6,13 +6,16 @@ from synth.up import commands, prefix, run
 
 
 def test_commands_cover_call_mode_and_skip():
-    cmds = commands(exe="py")
-    assert list(cmds) == ["window", "voice", "call", "ears", "transcript"]
+    cmds = commands(skip=("window",), exe="py")
+    assert list(cmds) == ["face", "voice", "call", "ears", "transcript"]
     assert cmds["voice"] == ["py", "-m", "synth.cli", "voice"]
     assert cmds["transcript"] == ["py", "-m", "synth.cli", "console", "--transcript"]
     assert cmds["ears"][-1] == "ears" and cmds["ears"][0].replace("\\", "/").endswith("ears/.venv/Scripts/synth.exe")
+    assert cmds["face"][-1] == "face" and cmds["face"][0].replace("\\", "/").endswith("face/.venv/Scripts/synth.exe")
     assert commands(skip=("window", "transcript"), ears="E:/x/synth.exe", exe="py")["ears"] == ["E:/x/synth.exe", "ears"]
-    assert "window" not in commands(skip=("window",), exe="py")
+    assert commands(skip=("window",), face="F:/x/synth.exe", exe="py")["face"] == ["F:/x/synth.exe", "face"]
+    sprite = commands(skip=("face",), exe="py")                      # `synth up --sprite`
+    assert "face" not in sprite and sprite["window"] == ["py", "-m", "synth.cli", "window"]
 
 
 def test_prefix_leaves_transcript_bare():
@@ -51,4 +54,7 @@ def test_window_closing_stops_the_rest_cleanly(tmp_path):
 def test_run_reports_missing_executable():
     out = io.StringIO()
     run({"ears": ["Z:/nowhere/synth.exe", "ears"]}, out=out, stop=lambda: None)
-    assert "not found" in out.getvalue() and "uv sync" in out.getvalue()
+    assert "not found" in out.getvalue() and "cd app/ears && uv sync" in out.getvalue()
+    out = io.StringIO()
+    run({"face": ["Z:/nowhere/synth.exe", "face"]}, out=out, stop=lambda: None)
+    assert "cd app/face && uv sync" in out.getvalue()
