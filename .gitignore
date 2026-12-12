@@ -17,3 +17,4 @@ spike/**/*.log
 app/models/
 app/face/
 test recordings/
+tools/godot/

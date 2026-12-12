@@ -31,14 +31,13 @@ Agreed in the planning chat (details in `docs/05-synth-robot-brief.md`):
 - **Voice:** `af_jessica` reads female → a less gendered voice and/or a subtle retro machine effect; A/B with Brett.
 - Unchanged: bus, hooks, MCP, voice process, ears, call mode, interrupt, transcript, `synth up`.
 
-**Open for Brett (propose, don't decide):** mesh source (the brief suggests a scripted `bpy` build in its own venv
-first; alternatives: Brett models it in Blender/SolidWorks, or AI image-to-3D as reference only), renderer (Godot 4 vs
-three.js in a borderless webview), voice option, gesture list and phase order.
+**Decided (D32, 2026-12-12):** Godot 4.8 renderer (`tools/godot/`, gitignored), scripted `bpy` mesh (`tools/robot/`
+venv), a male Kokoro voice pitched up towards the middle (Brett picks voice + semitones from
+`spike/03_kokoro/samples/_robot_all.wav`), core five gestures first, order voice samples → R1 mesh → R2 renderer → R3 life.
 
 **Done 2026-12-12:** D28–D30 + O6–O9 in `03-decisions.md`; design spec §3.3 / §3.4 / §5 / §6 / §7 rewritten for the
-robot; brief, sheet, robot views and the diagram committed. **Robot plan proposed to Brett (R1 mesh → R2 renderer +
-screen face → R3 life → R4 voice; Godot 4 + scripted `bpy` mesh recommended) — waiting for his approval / picks on
-O6–O9.** **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
+robot; brief, sheet, robot views and the diagram committed. Plan approved with D32; voice samples generated;
+**next: Brett's voice pick, then R1 (mesh build script in `tools/robot/`, stills for Brett).** **D31 (same day, Brett):** everything built on the Gemini woman is gone from the repo — her images, the
 preview scripts, spikes 01 / 01b / 05 / 06 / 07, the sprite assets / Look / window, the LivePortrait face and venv,
 pygame / Pillow / scipy. There is **no avatar window** until the robot renderer exists; `synth up` runs voice + call +
 ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history before the D31 commit has the code.
