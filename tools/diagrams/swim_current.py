@@ -185,7 +185,7 @@ ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · interrupt ≈ 25 ms · voice 
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(next: Brett judges the clips (synth robot --demo) → live call; then locations (O10) and phase 7 polish)",
+ax.text(17.5, 10.9, "(next: Brett judges the clips (synth robot --demo) → live call in the locations; then phase 7: always-listening, model switching, transcript window)",
         fontsize=10, color=MUTED, va="center")
 todo = [("Gemini backplates (optional)", "a picture behind the code props of a location"), ("Always-listening + VAD", "phase 7 · barge-in by voice"),
         ("Model switching", "phase 7 · Opus on request"), ("Transcript window", "phase 7 · if the terminal is not enough")]
