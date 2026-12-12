@@ -29,6 +29,7 @@ var dance_bpm := 120.0
 var dance_t0 := 0.0                # wall time of a downbeat (the clip phase runs from here)
 var scene := ""                    # `scene` event: location preset wanted (O10)
 var ears_open := true              # `listen` event: the ears are listening (D38); closed = dim ear rings
+var lines: Array[Dictionary] = []  # heard / transcript / model / interrupt / error events for the transcript window (D40)
 
 
 func _init(bus_url: String) -> void:
@@ -63,6 +64,8 @@ func poll(now: float) -> void:
 
 func handle(ev: Dictionary, now: float) -> void:
 	var t: String = ev.get("type", "")
+	if t == "heard" or t == "transcript" or t == "model" or t == "interrupt" or (t == "state" and ev.get("state") == "error"):
+		lines.append(ev)
 	match t:
 		"shutdown":
 			quit = true

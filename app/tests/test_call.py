@@ -1,5 +1,6 @@
 """Phase 4 + D39: the call core — sentence splitter, mood tag, screen detail, turn event order, interrupt, model switching."""
 import asyncio
+import time
 
 import pytest
 
@@ -171,6 +172,20 @@ async def test_model_event_from_the_bus_switches_the_session():
     await core.handle({"type": "model", "name": "sonnet", "source": "core"})   # its own announcement: ignored
     assert chat.models == ["sonnet"]
     assert validate({"v": 0, "type": "model", "ts": 0, "source": "cli", "name": "gpt"}) is not None
+
+
+async def test_transcript_log_file(tmp_path):
+    events = []
+    core = Core(events.append, FakeChat("Done.\n---\nfps 60"), log_dir=tmp_path)
+    await core.handle({"type": "heard", "text": "status?", "utt_id": "h11"})
+    await core.task
+    files = list(tmp_path.glob("*.md"))
+    assert len(files) == 1 and files[0].name == time.strftime("%Y-%m-%d.md")
+    body = files[0].read_text(encoding="utf-8")
+    assert body.startswith("# Synth call transcript") and "**You:** status?" in body and "**Synth:** Done." in body
+    assert "```\nfps 60\n```" in body
+    core = Core(events.append, FakeChat("x."), cfg={"log": False})
+    assert core.log.folder is None                                    # log: false -> nothing written
 
 
 def test_model_transcript_line():

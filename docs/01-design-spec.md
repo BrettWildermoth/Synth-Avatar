@@ -83,7 +83,8 @@ Claude directly. That keeps the PC avatar and any future display interchangeable
   envelope gate instead — the voice reports its loudness (`rms` in `mouth`), the ears learn the speaker→mic lag and
   gain and ignore a mic envelope that tracks it; measured 26 false onsets / 30 s raw → 0 gated.)*
 - **Transcript panel:** rolling text of both sides, plus any detailed output. *(built as `synth console --transcript`
-  for now: You / Synth / on-screen detail; a window later if the terminal is not enough.)*
+  first: You / Synth / on-screen detail; **the transcript window, D40:** a second native window from the robot
+  process, Tab toggles it, plus a daily markdown file under `~/.synth/transcripts/`.)*
 
 ### 3.3 Avatar renderer (PC window)
 

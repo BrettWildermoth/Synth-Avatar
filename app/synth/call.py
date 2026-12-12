@@ -14,8 +14,9 @@ session, the conversation is kept; the core announces every change as `model` {n
 Escalation: the system prompt lets the fast model answer with only [escalate] when a question needs real reasoning;
 the core then says "Let me think harder about that", re-asks the same text on `escalate_to` and drops back after the
 turn unless `sticky`. "What model are you on?" is answered locally too.
+Every turn is also appended to ~/.synth/transcripts/YYYY-MM-DD.md (D40; `log: false` turns it off).
 Config ~/.synth/call.json: model (haiku), effort (low), warmup (true), cwd, escalate (true), escalate_to (opus),
-sticky (false).
+sticky (false), log (true).
 """
 from __future__ import annotations
 
@@ -34,7 +35,8 @@ from .events import EMOTIONS, make
 log = logging.getLogger("synth.call")
 CFG = Path.home() / ".synth" / "call.json"
 DEFAULTS = {"model": "haiku", "effort": "low", "warmup": True, "cwd": str(Path(__file__).resolve().parents[2]),
-            "escalate": True, "escalate_to": "opus", "sticky": False}
+            "escalate": True, "escalate_to": "opus", "sticky": False, "log": True}
+LOG_DIR = Path.home() / ".synth" / "transcripts"
 MODELS = ("haiku", "sonnet", "opus")
 MODEL_WORDS = {"haiku": "haiku", "sonnet": "sonnet", "opus": "opus", "fast": "haiku", "small": "haiku", "quick": "haiku",
                "big": "opus", "strong": "opus", "smart": "opus", "best": "opus", "large": "opus", "middle": "sonnet",
@@ -161,17 +163,48 @@ class SdkChat:
             await self.client.disconnect()
 
 
+class TranscriptLog:
+    """One markdown file per day under ~/.synth/transcripts: `HH:MM  You: ...` / `Synth: ...` / fenced screen detail."""
+
+    def __init__(self, folder: Path | None = LOG_DIR):
+        self.folder = folder
+
+    def write(self, role: str, text: str, ts: float | None = None) -> None:
+        if self.folder is None or not text:
+            return
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            t = time.localtime(ts or time.time())
+            path = self.folder / (time.strftime("%Y-%m-%d", t) + ".md")
+            new = not path.exists()
+            with path.open("a", encoding="utf-8") as f:
+                if new:
+                    f.write(time.strftime("# Synth call transcript %Y-%m-%d", t) + "\n\n")
+                stamp = time.strftime("%H:%M", t)
+                if role == "screen":
+                    f.write(f"{stamp}  on screen:\n\n```\n{text.rstrip()}\n```\n\n")
+                elif role == "user":
+                    f.write(f"{stamp}  **You:** {text}\n\n")
+                elif role == "synth":
+                    f.write(f"{stamp}  **Synth:** {text}\n\n")
+                else:
+                    f.write(f"{stamp}  _{text}_\n\n")
+        except OSError as e:
+            log.warning("transcript log failed: %s", e)
+
+
 class Core:
     """Bus-facing turn logic. `chat` has ask(text) -> async iterator of text deltas and interrupt()."""
 
     def __init__(self, publish: Callable[[dict], None], chat, now: Callable[[], float] = time.time,
-                 cfg: dict | None = None):
+                 cfg: dict | None = None, log_dir: Path | None = None):
         self.publish, self.chat, self.now = publish, chat, now
         self.cfg = {**DEFAULTS, **(cfg or {})}
         self.task: asyncio.Task | None = None
         self.last_utt: str | None = None                             # idle again once this utterance has been spoken
         self.stopping = False                                        # `shutdown` from the bus: run() closes the SDK
         self.home = getattr(chat, "model", self.cfg["model"])        # the model to drop back to after an escalation
+        self.log = TranscriptLog(log_dir if log_dir is not None else (LOG_DIR if self.cfg["log"] else None))
 
     async def handle(self, ev: dict) -> None:
         t = ev.get("type")
@@ -196,6 +229,7 @@ class Core:
             await self.chat.set_model(name)
             log.info("model -> %s (%s)", name, reason)
         self.publish(make("model", "core", name=name, reason=reason))
+        self.log.write("note", f"model: {name} ({reason})")
 
     def spoken_command(self, text: str) -> str | None:
         """A model request said aloud: "use Opus", "switch to the fast model", "what model are you on?"."""
@@ -218,7 +252,7 @@ class Core:
 
     async def turn(self, text: str, heard_id: str) -> dict:
         t0 = self.now()
-        self.publish(make("transcript", "core", role="user", text=text))
+        self._transcript(role="user", text=text)
         cmd = self.spoken_command(text)
         if cmd:                                                      # answered here, never sent to the model
             if cmd == "?":
@@ -228,7 +262,7 @@ class Core:
                 self.home = cmd
                 line = f"Switching to {cmd.capitalize()}."
             self._say(line, heard_id, 0, None, [])
-            self.publish(make("transcript", "core", role="synth", text=line))
+            self._transcript(role="synth", text=line)
             return {"spoken": [line], "screen": None, "emotion": None, "n": 1, "model": self.chat.model,
                     "first_sentence_s": 0.0, "total_s": self.now() - t0}
         self.publish(make("state", "core", state="thinking"))
@@ -256,16 +290,16 @@ class Core:
                 t_first = t_first or self.now()
         except asyncio.CancelledError:
             if spoken:
-                self.publish(make("transcript", "core", role="synth", text=" ".join(spoken) + " …"))
+                self._transcript(role="synth", text=" ".join(spoken) + " …")
             raise
         except Exception as e:                                       # noqa: BLE001
             log.exception("turn failed")
             self.publish(make("state", "core", state="error", detail=str(e)[:120], ttl_ms=4000))
             return {"error": str(e)}
         if spoken:
-            self.publish(make("transcript", "core", role="synth", text=" ".join(spoken)))
+            self._transcript(role="synth", text=" ".join(spoken))
         if sp.screen_text():
-            self.publish(make("transcript", "core", role="screen", text=sp.screen_text()))
+            self._transcript(role="screen", text=sp.screen_text())
         if n == 0:
             self.publish(make("state", "core", state="idle"))
         if escalated and not self.cfg["sticky"]:
@@ -273,6 +307,10 @@ class Core:
         return {"spoken": spoken, "screen": sp.screen_text(), "emotion": sp.emotion, "n": n, "model": self.chat.model,
                 "escalated": escalated, "first_sentence_s": None if t_first is None else t_first - t0,
                 "total_s": self.now() - t0}
+
+    def _transcript(self, role: str, text: str) -> None:
+        self.publish(make("transcript", "core", role=role, text=text))
+        self.log.write(role, text)
 
     def _say(self, sentence: str, heard_id: str, n: int, emotion: str | None, spoken: list[str]) -> int:
         utt = f"{heard_id}-{n + 1}"

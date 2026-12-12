@@ -18,6 +18,7 @@ window/size/resizable=false
 window/size/borderless=true
 window/size/always_on_top=true
 window/vsync/vsync_mode=1
+window/subwindows/embed_subwindows=false
 
 [rendering]
 

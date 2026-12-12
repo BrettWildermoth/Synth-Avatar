@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> None:
     ro.add_argument("--gesture", help="one-shot clip for a screenshot (wave, nod, shrug, point, bounce)")
     ro.add_argument("--at", type=float, default=0.5, help="seconds into the gesture at the screenshot (default 0.5)")
     ro.add_argument("--scene", help="location: studio moon beach city office factory disco (default from robot.json)")
+    ro.add_argument("--transcript", dest="transcript", action="store_true", default=None, help="show the transcript window (Tab toggles it)")
+    ro.add_argument("--no-transcript", dest="transcript", action="store_false", help="start with the transcript window hidden")
     v = sub.add_parser("voice", help="voice process: Kokoro on GPU, speaks `say` requests from the bus (phase 3)")
     v.add_argument("--test", metavar="LINE", help="speak one line locally without the bus and exit")
     sy = sub.add_parser("say", help="publish a say request for the voice process, e.g. `synth say \"Hello Brett\"`")
@@ -94,7 +96,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "robot":
         from .robot import run as robot_run
         sys.exit(robot_run(screenshot=a.screenshot, bench=a.bench, windowed=a.windowed, top=a.top, demo=a.demo,
-                           state=a.state, emotion=a.emotion, gesture=a.gesture, at=a.at, scene=a.scene))
+                           state=a.state, emotion=a.emotion, gesture=a.gesture, at=a.at, scene=a.scene, transcript=a.transcript))
     elif a.cmd == "voice":
         from .voice import run as voice_run
         voice_run(a.test)

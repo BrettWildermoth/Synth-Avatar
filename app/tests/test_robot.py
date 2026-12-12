@@ -25,3 +25,4 @@ def test_argv_passes_user_args_after_double_dash(tmp_path):
     assert "--demo" in b and "--state=thinking" in b and "--gesture=wave" in b and "--at=0.4" in b
     assert "--at=0.5" not in argv("g.exe", at=0.5)                   # `at` only matters with a gesture
     assert "--scene=moon" in argv("g.exe", scene="moon")
+    assert "--transcript=0" in argv("g.exe", transcript=False) and "--transcript" not in " ".join(argv("g.exe"))

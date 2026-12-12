@@ -1,8 +1,9 @@
 ## Synth the robot: the avatar window (R2, D32). Builds the scene in code: the glb body (loaded at runtime with
 ## GLTFDocument, no editor import), a studio environment ("scene" preset, more to come: beach, moon, city, office,
 ## factory, disco), the screen face as a SubViewport texture on the `screen` mesh, status lights on the ear rings and
-## chest lamp (Look), captions, the bus client. Keys as the earlier windows: Esc quits (synth up then stops the rest),
-## T always-on-top, B border, drag to move. ~/.synth/robot.json: pos, top, borderless, glb, scene, camera.
+## chest lamp (Look), captions, the bus client, the transcript window (transcript.gd, D40; Tab toggles it). Keys as the
+## earlier windows: Esc quits (synth up then stops the rest),
+## T always-on-top, B border, Tab transcript window, drag to move. ~/.synth/robot.json: pos, top, borderless, glb, scene, camera, transcript.
 ## User args (after `--`): --glb=PATH  --bus=ws://host:port  --screenshot=PATH (write a PNG after 2 s and quit)
 ## --bench=N (print timings for N frames and quit)  --demo (cycle every state, mood and gesture, 3 s each, no bus)
 ## --state=S --emotion=E --gesture=G --at=SECONDS (fixed pose for a screenshot: the gesture is `at` s in at 2 s)
@@ -17,6 +18,7 @@ const BusT = preload("res://bus.gd")
 const FaceT = preload("res://face.gd")
 const GesturesT = preload("res://gestures.gd")
 const ScenesT = preload("res://scenes.gd")
+const TranscriptT = preload("res://transcript.gd")
 
 const FACE_PX := Vector2i(660, 546)
 const STATS_EVERY := 10.0
@@ -68,6 +70,7 @@ var args := {}
 var scene_root: Node3D
 var scene := {}
 var scene_name := ""
+var transcript: Window                            # the transcript window (D40); null in headless runs
 var pose_override := {}                           # --pose=joint:x,y,z;joint:x,y,z (degrees, added to the pose)
 
 
@@ -88,6 +91,7 @@ func _ready() -> void:
 	_body(args.get("glb", cfg.get("glb", "")))
 	_face()
 	_ui()
+	_transcript()
 	gestures = GesturesT.new()
 	bus = BusT.new(args.get("bus", cfg.get("bus", "ws://127.0.0.1:8765")))
 	t0 = Time.get_unix_time_from_system()
@@ -118,9 +122,10 @@ func _load_cfg() -> Dictionary:
 ## Remember where Brett put the window and how; never from a headless / test run (screenshot, bench, demo, posed) and
 ## never a position off the screen (the title-bar offset used to accumulate run after run until it was off-screen).
 func _save_cfg() -> void:
-	var headless := screenshot_path != "" or bench_n > 0 or demo or args.has("state") or args.has("gesture")
-	if headless or args.has("windowed") or args.has("no-top"):
+	if _headless() or args.has("windowed") or args.has("no-top"):
 		return
+	if transcript:
+		cfg["transcript"] = transcript.state()
 	var p := DisplayServer.window_get_position()
 	if _on_screen(p):
 		cfg["pos"] = [p.x, p.y]
@@ -276,6 +281,25 @@ func _face() -> void:
 		print("robot: face texture %s rid %s" % [tex.get_size(), tex.get_rid().is_valid()])
 
 
+## The transcript window (D40): a native second window, remembered in robot.json `transcript`; `--transcript=0|1`
+## overrides shown / hidden; never in a headless run.
+func _transcript() -> void:
+	if _headless() or args.has("windowed"):
+		return
+	transcript = TranscriptT.new()
+	var c: Dictionary = cfg.get("transcript", {})
+	if args.has("transcript"):
+		c = c.duplicate()
+		c["show"] = args["transcript"] != "0"
+	add_child(transcript)
+	transcript.setup(c)
+	print("robot: transcript window %s at %s, %s" % ["shown" if transcript.shown else "hidden", transcript.position, "embedded" if transcript.is_embedded() else "native"])
+
+
+func _headless() -> bool:
+	return screenshot_path != "" or bench_n > 0 or demo or args.has("state") or args.has("gesture")
+
+
 func _ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -410,6 +434,10 @@ func _motion(snap: Dictionary, now: float) -> void:
 	if not waved and bus.connected and t > 0.6:   # hello when the window comes up on a live bus
 		waved = true
 		gestures.play("wave", now)
+	if transcript:
+		for ev in bus.lines:
+			transcript.add(ev)
+	bus.lines.clear()
 	for g in bus.gestures:                        # `gesture` events (synth send gesture wave) + session start
 		gestures.play(g, now)
 	bus.gestures.clear()
@@ -545,6 +573,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_B:
 				var f := not DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 				DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, f)
+			KEY_TAB:
+				if transcript:
+					transcript.toggle()
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		drag_from = DisplayServer.mouse_get_position() - DisplayServer.window_get_position() if e.pressed else Vector2i(-1, -1)
 	elif e is InputEventMouseMotion and drag_from.x >= 0:
