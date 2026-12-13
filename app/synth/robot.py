@@ -4,6 +4,8 @@
   synth robot --screenshot out.png  write a PNG after 2 s and quit (no window interaction needed)
   synth robot --bench 300           print timings for 300 frames and quit
   synth robot --windowed --no-top   with a title bar, not always on top
+  synth robot --fullscreen          start fullscreen (F toggles it; remembered in robot.json)
+  synth robot --screenshot w.png --size 1920x1080 --scene moon   a still at the fullscreen framing
 
 Godot loads the body (`assets/robot/synth.glb`) at runtime with GLTFDocument, so there is no editor import step: the
 project folder needs only its scripts. Everything the window reads from the bus is handled in app/robot/bus.gd
@@ -58,8 +60,13 @@ def argv(exe: Path | str, glb: Path | str = GLB, project: Path = PROJECT, screen
          bench: int | None = None, windowed: bool = False, top: bool | None = None, bus: str | None = None,
          demo: bool = False, state: str | None = None, emotion: str | None = None, gesture: str | None = None,
          at: float | None = None, scene: str | None = None, transcript: bool | None = None,
-         backplates: bool | None = None, plates_dir: Path | str = BACKPLATES) -> list[str]:
+         backplates: bool | None = None, plates_dir: Path | str = BACKPLATES, fullscreen: bool = False,
+         size: str | None = None) -> list[str]:
     a = [str(exe), "--path", str(project), "--", f"--glb={glb}", f"--backplates={plates_dir}"]
+    if fullscreen:
+        a.append("--fullscreen")
+    if size:
+        a.append(f"--size={size}")
     if backplates is False:
         a.append("--no-backplates")
     if transcript is not None:
@@ -85,7 +92,7 @@ def argv(exe: Path | str, glb: Path | str = GLB, project: Path = PROJECT, screen
 def run(screenshot: str | None = None, bench: int | None = None, windowed: bool = False, top: bool | None = None,
         demo: bool = False, state: str | None = None, emotion: str | None = None, gesture: str | None = None,
         at: float | None = None, scene: str | None = None, transcript: bool | None = None,
-        backplates: bool | None = None) -> int:
+        backplates: bool | None = None, fullscreen: bool = False, size: str | None = None) -> int:
     cfg = load_cfg()
     exe = godot_exe(cfg)
     if exe is None or not Path(exe).exists():
@@ -95,5 +102,6 @@ def run(screenshot: str | None = None, bench: int | None = None, windowed: bool 
     if not glb.exists():
         sys.exit(f"{glb} missing: cd tools/robot && .venv\\Scripts\\python build_synth.py --no-render")
     a = argv(exe, glb, screenshot=screenshot, bench=bench, windowed=windowed, top=top, bus=cfg.get("bus"), demo=demo,
-             state=state, emotion=emotion, gesture=gesture, at=at, scene=scene, transcript=transcript, backplates=backplates)
+             state=state, emotion=emotion, gesture=gesture, at=at, scene=scene, transcript=transcript, backplates=backplates,
+             fullscreen=fullscreen, size=size)
     return subprocess.call(a)

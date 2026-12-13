@@ -28,3 +28,5 @@ def test_argv_passes_user_args_after_double_dash(tmp_path):
     assert "--transcript=0" in argv("g.exe", transcript=False) and "--transcript" not in " ".join(argv("g.exe"))
     assert "--no-backplates" in argv("g.exe", backplates=False) and "--no-backplates" not in argv("g.exe")
     assert any(x.startswith("--backplates=") and x.endswith("backplates") for x in argv("g.exe"))
+    assert "--fullscreen" in argv("g.exe", fullscreen=True) and "--fullscreen" not in argv("g.exe")
+    assert "--size=1920x1080" in argv("g.exe", size="1920x1080") and not any(x.startswith("--size") for x in argv("g.exe"))

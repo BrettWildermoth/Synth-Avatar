@@ -1,0 +1,93 @@
+# Changelog
+
+All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
+`app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
+
+## [0.5.0] - 2026-12-13
+
+### Added
+- Fullscreen mode for the robot window: **F** toggles it, `synth robot --fullscreen`, remembered in `robot.json`
+  `fullscreen`. The camera keeps its vertical fov, so Synth stays the same size and the sides of the location come
+  into view (D43).
+- 16:9 Gemini backplates (`assets/source/backplates/*_wide.jpg`: moon, beach, city, factory) picked automatically on a
+  landscape window, each with its own horizon row. `synth robot --screenshot x.png --size 1920x1080` renders the
+  fullscreen framing headlessly.
+- Sample stills at the fullscreen framing in `docs/samples/fullscreen/`.
+- This changelog, version tags, and the root `README.md` (requirements, installation, running, configuration).
+
+### Changed
+- Backplates are zoomed so their content fills the background (×1.6 after Brett's mock; moon 1.3, city 2.0 windowed /
+  1.0 fullscreen, office view 0.86) instead of a thin strip at eye height.
+- The city keeps none of its code towers when its plate is present (they masked it); the office window is bigger and
+  lower (1.8 × 1.25 m) with the view raised so the skyline clears Synth's head; the studio's stage disc widens on a wide
+  window.
+- Version 0.5.0 in `app/pyproject.toml` and `app/ears/pyproject.toml` (both were 0.1.0 since phase 1).
+
+### Fixed
+- A `--no-backplates` still no longer saves its flag into `robot.json`, which had switched every plate off (found while
+  building D42; the same rule applies to `--fullscreen`).
+
+## [0.4.0] - 2026-12-12
+
+### Added
+- Gemini backplates behind the code locations (D42): an unshaded quad far behind the props with the picture's horizon
+  at eye height, fog applied; moon / beach / city at 30 m, the factory at 15 m, the office view 8 m behind a hole in the
+  back wall. **P** toggles them, `synth robot --no-backplates` for a code-only still.
+- The office redone: Synth stands behind a desk with one big window behind him (monitor, keyboard, mug, anglepoise lamp,
+  plant, bookcase).
+- `docs/samples/`: a still of every location with and without its plate, every state, emotion and gesture, with
+  labelled sheets and a README of the commands.
+
+### Fixed
+- Screenshot runs ignore live bus captions and the "bus not connected" notice.
+
+## [0.3.0] - 2026-12-12
+
+Phase 7: the call feels like a call.
+
+### Added
+- Always listening with barge-in by voice (D38): Silero VAD on the open mic, an echo gate against the speakers so Synth's
+  own voice does not interrupt her; push-to-talk kept (hold Right Ctrl), a tap closes / opens the ears (`listen` event).
+  Whisper's "Thank you." hallucination on silence is gated.
+- Model switching (D39): say "use Opus" / "back to Haiku", `synth send model opus`, MCP `set_model`; the live Agent SDK
+  session switches with its history kept. Haiku may answer `[escalate]` and the core re-asks on Opus for that turn.
+- Transcript window (D40): a second native window from the robot process (Tab toggles) with You / Synth / on-screen
+  detail / model switches / interruptions; the call core also writes `~/.synth/transcripts/<date>.md`.
+- Quiet hours and nap (D41): the bus sleeps her 22:00–07:00 (muted, ears closed; a tap or a word wakes her) and after
+  20 idle minutes; `~/.synth/quiet.json`, `synth send quiet off`; `synth bus --restart` swaps a running bus.
+
+## [0.2.0] - 2026-12-12
+
+Synth becomes a genderless retro robot (D28–D37); the Gemini woman, the sprite window and the LivePortrait face are
+removed from the repo (D31), the STM32 desk companion is dropped (D26).
+
+### Added
+- Robot mesh built by script (`tools/robot/build_synth.py`, Blender as a pip module) from the parts sheet → `assets/robot/synth.glb` (R1).
+- Godot 4.8 avatar window `synth robot` (R2, D33): body loaded at runtime, code-drawn face on the screen, ear rings and
+  chest lamp as status lights, antenna.
+- Life (R3, D34): gesture clips as keyframe tables (wave, nod, shrug, point, bounce, thinking, listening lean, sleeping,
+  concerned) plus procedural breath, weight shift, look-at and micro-motion; `gesture` event; `synth robot --demo`.
+- Dance (D35): a looping clip at the live BPM; `synth dance`, MCP `dance`.
+- Music listener (D36): `synth beat` hears the PC's output over WASAPI loopback, locks a tempo in about 5 s and dances.
+- Locations (D37): seven presets from primitives (studio, moon, beach, city, office, factory, disco); `scene` event, MCP
+  `set_scene`, `synth robot --scene`.
+- Voice `am_fenrir` pitched up 5 semitones (D32).
+
+## [0.1.0] - 2026-12-09
+
+The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phases 1–4 are built.
+
+### Added
+- Event bus (own process, WebSocket + HTTP, snapshot, TTL revert), Claude Code http hooks, MCP server (`speak`,
+  `set_state`, `show_caption`, `set_mute`, `get_status`), console display (D21, D22).
+- Voice out: Kokoro on CUDA, `say` → sentence chunks → audio, `mouth` events for the face (D24).
+- Call mode (D25): push-to-talk ears (faster-whisper small.en in its own venv), the Agent SDK call core (one persistent
+  session, sentence-by-sentence speech, transcript events, interrupt), `synth up` to run everything from one terminal,
+  Esc / q / Ctrl-C for a clean shutdown.
+- Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
+
+[0.5.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/BrettWildermoth/Synth-Avatar/releases/tag/v0.1.0

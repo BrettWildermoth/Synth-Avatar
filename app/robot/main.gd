@@ -3,9 +3,10 @@
 ## factory, disco), the screen face as a SubViewport texture on the `screen` mesh, status lights on the ear rings and
 ## chest lamp (Look), captions, the bus client, the transcript window (transcript.gd, D40; Tab toggles it). Keys as the
 ## earlier windows: Esc quits (synth up then stops the rest),
-## T always-on-top, B border, Tab transcript window, P backplates on/off (D42), drag to move. ~/.synth/robot.json: pos,
-## top, borderless, glb, scene, camera, transcript, backplates.
+## T always-on-top, B border, Tab transcript window, P backplates on/off (D42), F fullscreen (D43), drag to move.
+## ~/.synth/robot.json: pos, top, borderless, fullscreen, glb, scene, camera, transcript, backplates.
 ## User args (after `--`): --glb=PATH  --backplates=DIR  --no-backplates  --bus=ws://host:port  --screenshot=PATH (write a PNG after 2 s and quit)
+## --fullscreen (start fullscreen; F toggles)  --size=WxH (window size for a still, e.g. 1920x1080 to check the fullscreen framing)
 ## --bench=N (print timings for N frames and quit)  --demo (cycle every state, mood and gesture, 3 s each, no bus)
 ## --state=S --emotion=E --gesture=G --at=SECONDS (fixed pose for a screenshot: the gesture is `at` s in at 2 s)
 ## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms)
@@ -62,6 +63,7 @@ var status_label: Label
 var cam: Camera3D
 var t0 := 0.0
 var drag_from := Vector2i(-1, -1)
+var win_pos := Vector2i(-1, -1)                  # the windowed position while fullscreen
 var stats_t := 0.0
 var stats_n := 0
 var stats_ms := 0.0
@@ -127,9 +129,11 @@ func _save_cfg() -> void:
 		return
 	if transcript:
 		cfg["transcript"] = transcript.state()
-	var p := DisplayServer.window_get_position()
+	var p := win_pos if _fullscreen() else DisplayServer.window_get_position()
 	if _on_screen(p):
 		cfg["pos"] = [p.x, p.y]
+	if not args.has("fullscreen"):                       # F is remembered, a command-line override is not
+		cfg["fullscreen"] = _fullscreen()
 	cfg["top"] = DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP)
 	if not args.has("no-backplates"):                   # the P key is remembered, a command-line override is not
 		cfg["backplates"] = ScenesT.plates_on
@@ -153,6 +157,53 @@ func _window() -> void:
 		DisplayServer.window_set_position(Vector2i(int(cfg["pos"][0]), int(cfg["pos"][1])))
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, bool(cfg.get("top", true)) and not args.has("no-top"))
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, bool(cfg.get("borderless", true)) and not args.has("windowed"))
+	if args.has("size"):                                                 # a still at another size (1920x1080 = the fullscreen framing)
+		var wh: PackedStringArray = String(args["size"]).to_lower().split("x")
+		if wh.size() == 2:
+			DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
+	elif args.has("fullscreen") or (bool(cfg.get("fullscreen", false)) and not _headless() and not args.has("windowed")):
+		_set_fullscreen(true)
+
+
+func _fullscreen() -> bool:
+	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+
+
+## Fullscreen on the window's monitor (D43): the camera keeps its vertical fov, so Synth stays the same height and the
+## sides of the location come into view; the location is rebuilt for the new aspect (wide backplates).
+func _set_fullscreen(on: bool) -> void:
+	if on == _fullscreen():
+		return
+	if on:
+		win_pos = DisplayServer.window_get_position()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_size(Vector2i(480, 800))
+		if win_pos.x >= 0:
+			DisplayServer.window_set_position(win_pos)
+	print("robot: fullscreen ", "on" if on else "off", " ", DisplayServer.window_get_size())
+
+
+## The location again for the current window aspect / plate switch (P, F).
+func _rebuild_scene() -> void:
+	var n := scene_name
+	scene_name = ""
+	_scene_statics()
+	_set_scene(n)
+	_layout()
+
+
+func _scene_statics() -> void:
+	var c: Dictionary = cfg.get("camera", {})
+	var ws := DisplayServer.window_get_size()
+	ScenesT.plates_on = not args.has("no-backplates") and bool(cfg.get("backplates", true))
+	ScenesT.plates_dir = String(args.get("backplates", ""))
+	ScenesT.eye_y = float(c.get("aim", 0.6)) + float(c.get("height", 0.08))
+	ScenesT.cam_yaw = deg_to_rad(float(args.get("yaw", c.get("yaw", 0.0))))
+	ScenesT.cam_dist = float(c.get("distance", 2.0))
+	ScenesT.aspect = float(ws.x) / float(maxi(ws.y, 1))
+	ScenesT.vfov = float(c.get("fov", 42.0))
 
 
 func _scene(preset: String) -> void:
@@ -160,10 +211,7 @@ func _scene(preset: String) -> void:
 	var dist: float = float(c.get("distance", 2.0))
 	var aim_y: float = float(c.get("aim", 0.6))
 	var yaw := deg_to_rad(float(args.get("yaw", c.get("yaw", 0.0))))     # orbit: 90 = from the robot's left side
-	ScenesT.plates_on = not args.has("no-backplates") and bool(cfg.get("backplates", true))
-	ScenesT.plates_dir = String(args.get("backplates", ""))
-	ScenesT.eye_y = aim_y + float(c.get("height", 0.08))
-	ScenesT.cam_yaw = yaw
+	_scene_statics()
 	_set_scene(preset)
 	cam = Camera3D.new()
 	cam.fov = float(c.get("fov", 42.0))
@@ -303,6 +351,15 @@ func _transcript() -> void:
 	print("robot: transcript window %s at %s, %s" % ["shown" if transcript.shown else "hidden", transcript.position, "embedded" if transcript.is_embedded() else "native"])
 
 
+## Caption width for the window: the full width of the 480 px window, at most 900 px centred when fullscreen.
+func _layout() -> void:
+	if caption_panel == null:
+		return
+	var half := minf(0.47, 450.0 / float(maxi(DisplayServer.window_get_size().x, 1)))
+	caption_panel.anchor_left = 0.5 - half
+	caption_panel.anchor_right = 0.5 + half
+
+
 func _headless() -> bool:
 	return screenshot_path != "" or bench_n > 0 or demo or args.has("state") or args.has("gesture")
 
@@ -317,7 +374,7 @@ func _ui() -> void:
 	sb.content_margin_left = 12; sb.content_margin_right = 12
 	sb.content_margin_top = 8; sb.content_margin_bottom = 8
 	caption_panel.add_theme_stylebox_override("panel", sb)
-	caption_panel.anchor_left = 0.03; caption_panel.anchor_right = 0.97
+	caption_panel.anchor_left = 0.03; caption_panel.anchor_right = 0.97            # _layout() narrows it on a wide window
 	caption_panel.anchor_top = 1.0; caption_panel.anchor_bottom = 1.0
 	caption_panel.offset_top = -120; caption_panel.offset_bottom = -16
 	caption_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -328,6 +385,7 @@ func _ui() -> void:
 	caption_panel.add_child(caption_label)
 	caption_panel.visible = false
 	layer.add_child(caption_panel)
+	_layout()
 	status_label = Label.new()
 	status_label.position = Vector2(12, 10)
 	status_label.add_theme_font_size_override("font_size", 16)
@@ -584,12 +642,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				if transcript:
 					transcript.toggle()
 			KEY_P:
-				ScenesT.plates_on = not ScenesT.plates_on
-				var n := scene_name
-				scene_name = ""
-				_set_scene(n)
+				cfg["backplates"] = not ScenesT.plates_on
+				_rebuild_scene()
 				print("robot: backplates ", "on" if ScenesT.plates_on else "off")
-	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			KEY_F:
+				_set_fullscreen(not _fullscreen())
+				await get_tree().process_frame                                     # the new size is in before the rebuild
+				_rebuild_scene()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not _fullscreen():
 		drag_from = DisplayServer.mouse_get_position() - DisplayServer.window_get_position() if e.pressed else Vector2i(-1, -1)
 	elif e is InputEventMouseMotion and drag_from.x >= 0:
 		DisplayServer.window_set_position(DisplayServer.mouse_get_position() - drag_from)

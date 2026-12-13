@@ -108,7 +108,7 @@ box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\nam_fenrir +5 se
 box("A", 3, "Parts sheet", "robot-reference-sheet.png\n1000 mm · pivots · materials")
 box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n54 parts · 50k faces · 10 s · antenna")
 box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.4 MB · Cycles stills")
-box("D", 3, "Godot project (R2)", "main.gd · bus.gd · scenes.gd\n7 locations + Gemini backplates (D42)")
+box("D", 3, "Godot project (R2)", "main.gd · bus.gd · scenes.gd\n7 locations · backplates · fullscreen (D43)")
 box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna")
 box("F", 3, "Life (R3): gestures.gd", "clip tables + procedural layers\nnod · think · wave · steps · dance", dot=True)
 arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))
@@ -166,9 +166,9 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 built  ·  robot R1–R3 · dance · music · locations + backplates (D42)", fontsize=14, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 · robot · dance · music · locations · plates · fullscreen (D43)", fontsize=12.5, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Always listening (VAD) → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-12", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-13", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
 bx, by, bw, bh = 61, BY0 + 2.7, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Call turn: key release → Synth speaking (measured over the bus)", fontsize=10.5, color="#dfe6f5", va="center")
@@ -185,17 +185,17 @@ ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · VAD 0.08 ms/frame · interrup
 
 # Not built yet strip
 ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(next: Brett lives with phase 7 and the backplates, then whatever he picks)",
+ax.text(17.5, 10.9, "(next: Brett lives with phase 7, the backplates and fullscreen, then whatever he picks)",
         fontsize=10, color=MUTED, va="center")
 ax.add_patch(FancyBboxPatch((2.0, 3.6), 96.0, 5.2, boxstyle="round,pad=0,rounding_size=0.6",
                             fc="white", ec=MUTED, lw=1.1, ls="--"))
 ax.text(50, 7.0, "Nothing left from the design spec", ha="center", va="center", fontsize=10.5, weight="bold", color=MUTED)
-ax.text(50, 5.1, "phase 7 (D38–D41) and the Gemini backplates (D42) are built; the pending checks above are what remains",
+ax.text(50, 5.1, "phase 7 (D38–D41), the Gemini backplates (D42) and fullscreen (D43) are built; the pending checks above are what remains",
         ha="center", va="center", fontsize=9, color=MUTED)
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: Brett lives with always-listening (false triggers, barge-in, 0.7 s pause) · [escalate] judgement · backplates with/without (P), moon photoreal? · clips live · am_fenrir +5 in a call · SessionStart hook", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: always-listening live (false triggers, barge-in, 0.7 s pause) · [escalate] · plates with/without (P), fullscreen (F), moon photoreal? · clips live · am_fenrir +5 in a call · SessionStart hook", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))

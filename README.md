@@ -1,0 +1,199 @@
+# Project Synth
+
+**Synth** is a robot avatar for Claude on a Windows PC: a face and a voice, so talking to Claude feels like a video
+call instead of a chat window. Synth listens through the microphone, thinks, answers aloud and reacts on screen, and
+mirrors what Claude Code is doing while you work. Everything runs locally except the Claude conversation itself.
+
+![Synth in the seven locations](docs/samples/scenes.jpg)
+
+![States: idle, listening, thinking, working, speaking, happy, puzzled, concerned, error, sleeping](docs/samples/states.jpg)
+
+## What it does
+
+- **Call mode.** Always listening: speech is detected by a VAD, transcribed by Whisper, answered by Claude through the
+  Agent SDK and spoken by Kokoro, sentence by sentence. Heard to speaking in about 2 s. Talk over Synth and she stops
+  (an echo gate keeps her own voice from interrupting her).
+- **A robot that reacts.** A chibi retro robot rendered in Godot 4.8 at 60 fps: a code-drawn face on the helmet screen,
+  glowing mouth bars driven by the voice, ear rings and a chest lamp as status lights, gesture clips (wave, nod, shrug,
+  point, bounce, thinking, listening lean) and procedural idle life. Ten states, three moods, a dance.
+- **Claude Code integration.** Hooks post every tool call to a local event bus, so Synth is thinking, working or
+  idle as Claude Code is; an MCP server gives Claude `speak`, `set_state`, `show_caption`, `set_mute`, `set_scene`,
+  `set_model`, `dance` and `get_status`.
+- **Seven locations** built from primitives with Gemini-painted backplates behind them (studio, moon, beach, city,
+  office, factory, disco), switched live by voice, event or key. A windowed 480 × 800 mode and a fullscreen mode.
+- **Model switching** by voice ("use Opus"), escalation of hard questions from Haiku to Opus, a transcript window
+  and a daily transcript file, quiet hours and an idle nap, and a music listener that makes Synth dance to whatever
+  the PC is playing.
+
+![The robot mesh](assets/robot/previews/strip.png)
+
+## How it works
+
+```
+mic ──► ears (Silero VAD → faster-whisper) ──► heard ──┐
+                                                       ▼
+Claude Code hooks ──► event bus (ws 8765 / http 8766) ◄──► call core (Claude Agent SDK) ──► say
+MCP server ─────────►        │                                                               │
+                             ▼                                                               ▼
+                    robot window (Godot 4.8)  ◄── mouth / speech events ── voice (Kokoro on CUDA) ──► speakers
+                    transcript window · console
+```
+
+Every process is a `synth` sub-command talking to the bus over WebSocket; `synth up` starts them all from one
+terminal. The full picture, with measured numbers, is in
+[docs/architecture-current.md](docs/architecture-current.md) and the diagram below.
+
+![Architecture](docs/diagrams/avatar-architecture-current.png)
+
+| Measured on the development laptop | |
+|---|---|
+| Heard → Synth speaking | 1.9–2.0 s (Haiku; the first sentence is spoken while the rest streams) |
+| Speech to text | 0.12–0.16 s (faster-whisper small.en int8, 2 % WER on the glossary test) |
+| Text to speech, first audio | 0.20 s (Kokoro on the GPU) |
+| Interrupt | key down → silence ≈ 25 ms |
+| Robot window | 60 fps, 0.13 ms of script per frame |
+| GPU memory | about 1.2 GB for voice + ears + call, on top of the desktop |
+
+## Hardware requirements
+
+| | Minimum that works | Developed and measured on |
+|---|---|---|
+| PC | Windows 10/11 x64 | Windows 11 laptop |
+| GPU | Any; without CUDA the voice falls back to Kokoro on the CPU (0.6–0.7 s to first audio) and Whisper runs on the CPU (slower) | NVIDIA RTX 4070 Laptop GPU, 8 GB |
+| Memory | 16 GB RAM | 32 GB |
+| Disk | about 5 GB: two Python environments with CUDA wheels (≈ 3 GB), Kokoro models (≈ 330 MB), Whisper small.en (≈ 480 MB), Godot (≈ 150 MB) | |
+| Audio | A microphone and speakers or a headset. The echo gate was tuned on laptop speakers; a headset makes barge-in trivial | Laptop mic and speakers |
+| Display | Any monitor. The window is 480 × 800 portrait; fullscreen uses 16:9 backplates | 1920 × 1080 |
+
+The music listener (`synth beat`) needs a WASAPI output device (any Windows sound card).
+
+## Software requirements
+
+- **Windows** (the launcher, loopback capture and the push-to-talk key are Windows-specific).
+- **[uv](https://docs.astral.sh/uv/)**, which installs **Python 3.11** and both virtual environments.
+- **Claude Code** (CLI or VS Code extension) signed in to a Claude subscription. The call core uses the
+  [Claude Agent SDK](https://docs.anthropic.com/en/docs/agent-sdk), which draws on the same subscription; the hooks and
+  the MCP server in this repo are picked up by Claude Code when the folder is opened.
+- **Godot 4.8** (the `_console.exe` build) in `tools/godot/`, from the
+  [Godot releases](https://github.com/godotengine/godot/releases). Nothing is installed; the exe is run with the project
+  in `app/robot/`.
+- **NVIDIA driver** current enough for CUDA 12 (the ears) and CUDA 13 (the voice's onnxruntime); the CUDA runtimes
+  themselves come as pip wheels, no toolkit install.
+- **Kokoro model files** `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the
+  [kokoro-onnx releases](https://github.com/thewh1teagle/kokoro-onnx/releases), placed in `app/models/kokoro/`.
+- Whisper `small.en` downloads itself from Hugging Face on the first run of the ears.
+- Optional: Blender 4.2 as a pip module (`tools/robot/`, ≈ 300 MB) only to rebuild the robot mesh; matplotlib only to
+  regenerate the architecture diagram.
+
+## Installation
+
+Commands are for `cmd` or PowerShell in the repo root. If a TLS-inspecting antivirus re-signs HTTPS (AVG does), keep
+the `UV_SYSTEM_CERTS=1` flag; otherwise it is harmless.
+
+```
+git clone https://github.com/BrettWildermoth/Synth-Avatar.git
+cd Synth-Avatar
+
+:: 1. the app environment: bus, hooks, MCP, console, voice, call core, launcher, music listener
+cd app
+set UV_SYSTEM_CERTS=1
+uv sync --group voice --group call --group beat
+
+:: 2. the ears environment (faster-whisper with CUDA 12 wheels; kept apart from the voice's CUDA 13 onnxruntime)
+cd ears
+uv sync
+cd ..\..
+
+:: 3. Godot 4.8: put Godot_v4.8-stable_win64_console.exe in tools\godot\  (or set SYNTH_GODOT, or `godot` in robot.json)
+
+:: 4. Kokoro: put kokoro-v1.0.onnx and voices-v1.0.bin in app\models\kokoro\
+
+:: 5. check
+app\.venv\Scripts\python -m pytest -q app\tests        # 61 tests, no GPU needed
+app\.venv\Scripts\synth voice --test "Hello"            # speaks one line (GPU or CPU)
+app\.venv\Scripts\synth robot --screenshot r.png        # renders the window to a PNG and quits
+```
+
+Claude Code integration needs no install: `.claude/settings.json` holds the http hooks (silent while the bus is down)
+and `.mcp.json` the `synth` MCP server; approve the server once when Claude Code asks.
+
+## Running
+
+```
+app\.venv\Scripts\synth up            # bus + robot window + voice + call core + ears + music listener + transcript
+```
+
+Then just talk. Speech ends after 0.7 s of silence; talking over Synth cuts her off. `synth up --windows` gives each
+service its own console; Esc in the robot window, or `q` / Ctrl-C in the terminal, stops everything cleanly (the bus
+stays up for Claude Code).
+
+| Key (robot window) | |
+|---|---|
+| **Right Ctrl** hold | push-to-talk instead of open mic; a **tap** closes / opens the ears |
+| **F** | fullscreen on / off (remembered) |
+| **P** | backplates on / off |
+| **Tab** | transcript window |
+| **T** / **B** | always on top / window border; drag to move |
+| **Esc** | stop everything |
+
+| Spoken | |
+|---|---|
+| "use Opus", "switch to the fast model", "what model are you on?" | model switching, answered locally |
+| "take me to the beach" | a location, via the MCP `set_scene` tool |
+
+Useful one-liners:
+
+```
+app\.venv\Scripts\synth say "Hello" --emotion happy     # the voice alone
+app\.venv\Scripts\synth send scene disco                 # studio moon beach city office factory disco
+app\.venv\Scripts\synth send model opus                  # haiku / sonnet / opus
+app\.venv\Scripts\synth dance --seconds 30 --bpm 136
+app\.venv\Scripts\synth send mute true                   # silence; `synth send quiet off` lifts quiet hours
+app\.venv\Scripts\synth robot --demo                     # every state, mood and gesture, 3 s each
+app\.venv\Scripts\synth robot --fullscreen --scene city
+app\.venv\Scripts\synth status                           # the bus snapshot
+```
+
+The complete command reference is in [app/README.md](app/README.md).
+
+## Configuration
+
+Everything lives in `~/.synth/` as JSON and is created with defaults on first use.
+
+| File | Keys |
+|---|---|
+| `voice.json` | voice, `pitch` (semitones), device |
+| `ears.json` | push-to-talk key, mic device, Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs |
+| `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log` |
+| `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe |
+| `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20) |
+| `beat.json` | `auto`, loopback device, `min_confidence` |
+| `up.json` | ears exe, services to skip |
+
+## Repository layout
+
+```
+app/              the `synth` package (bus, hooks, MCP, console, robot launcher, voice, call, ears, up, beat, quiet), tests
+app/robot/        the Godot 4.8 project: main.gd, face.gd, gestures.gd, scenes.gd, transcript.gd, bus.gd
+app/ears/         the Whisper environment (own pyproject, CUDA 12 wheels)
+assets/robot/     synth.glb (the mesh) and Cycles preview stills
+assets/source/    the Gemini reference views of the robot and the backplate pictures
+docs/             design spec, spike plan and results, decisions (D1–D43), architecture (current), briefs, samples/
+tools/robot/      build_synth.py (the mesh from the parts sheet) and pose_check.py (numeric pose solver)
+tools/diagrams/   the architecture diagram script
+spike/            the benchmark spike that chose the stack (Whisper, Kokoro, Agent SDK) with its results
+```
+
+## Documentation
+
+- [docs/01-design-spec.md](docs/01-design-spec.md): architecture, events, MCP tools, hooks, phases.
+- [docs/03-decisions.md](docs/03-decisions.md): every decision with its reasons, D1 to D43.
+- [docs/architecture-current.md](docs/architecture-current.md): what is built, with the measured numbers.
+- [docs/05-synth-robot-brief.md](docs/05-synth-robot-brief.md) and the reference sheet: the robot's design.
+- [docs/06-backplates-brief.md](docs/06-backplates-brief.md): the backplates, windowed and fullscreen.
+- [docs/samples/](docs/samples/): stills of every location, state, emotion and gesture.
+- [CHANGELOG.md](CHANGELOG.md): versions.
+
+## Status
+
+A personal project, built in the open with Claude Code. Private repository; no licence granted yet.

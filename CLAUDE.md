@@ -13,6 +13,21 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
+## Fullscreen built (2026-12-13, D43) — next: whatever Brett picks
+
+**F** in the robot window toggles fullscreen (remembered in `robot.json` `fullscreen`; `synth robot --fullscreen`). The
+camera keeps its vertical fov, so Synth stays the same height and the sides of the location appear; on a landscape
+window `_plate()` uses Brett's 16:9 `<name>_wide.jpg` plates (moon, beach, city, factory; horizons in
+`docs/06-backplates-brief.md`) and every plate is zoomed (×1.6, Brett's mock) so its content fills the background.
+`synth robot --screenshot x.png --size 1920x1080` renders that framing headlessly. Brett still to judge the plates
+windowed and fullscreen (zoom per plate, soft wide plates → 2× upscale).
+
+**Versioning (2026-12-13):** semver tags `vX.Y.Z` on main, the version in `app/pyproject.toml` (+ `app/ears/`), and
+`CHANGELOG.md` at the repo root (Keep a Changelog style, newest first, D-numbers in the entries). Bump the minor
+version and add a changelog entry when a feature lands; tag the commit. The root `README.md` is the public face of
+the GitHub repo (what it is, images, requirements, install, run): keep it current when commands or requirements
+change. Remote: `origin` = github.com/BrettWildermoth/Synth-Avatar (private); git uses `http.sslBackend schannel`.
+
 ## Backplates built (2026-12-12, D42) — next: whatever Brett picks
 
 Brett's Gemini pictures (`assets/source/backplates/`, brief `docs/06-backplates-brief.md`) sit on an unshaded quad far
@@ -94,7 +109,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
 
 - Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + robot window + voice + call + ears + beat + transcript; Esc in
   the window or the terminal, q or Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
-  `--no-window`, `--no-transcript` for the console one; **Tab** in the robot window toggles the transcript window, **P** the backplates), or separate terminals: `synth robot`, `synth voice`, `synth call`
+  `--no-window`, `--no-transcript` for the console one; **Tab** in the robot window toggles the transcript window, **P** the backplates, **F** fullscreen), or separate terminals: `synth robot`, `synth voice`, `synth call`
   (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`.
   `synth robot --screenshot r.png --bench 300` checks the window headlessly; `synth robot --demo` cycles every state,
   mood and clip; posed stills: `--state thinking --gesture wave --at 0.5` (+ `--yaw=90` after `--` for a side view when
@@ -112,7 +127,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
   effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence), `~/.synth/quiet.json` (enabled, from, to, idle_minutes), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
-  `camera` {distance, aim, height, fov}, `scene`, `backplates`). Stop summaries are spoken by default; `synth send mute true`
+  `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
   clone / weights / engine and venvs under `spike/01_liveportrait/`, `spike/01b_fasterlp/`, `spike/05_mouthsync/`,
@@ -176,7 +191,7 @@ How:
 ## Layout
 
 ```
-CLAUDE.md                 this file
+CLAUDE.md                 this file          README.md  the GitHub front page (requirements, install, run)   CHANGELOG.md  versions
 docs/                     design spec, spike plan, decisions, what is built; samples/ = stills of every location (with /
                           without its backplate), state, emotion and gesture (docs/samples/README.md says how to remake them)
 assets/source/robot/      Gemini views of Synth the robot (front.jpg master, side, back, three_quarter, head_side)

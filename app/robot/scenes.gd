@@ -4,18 +4,22 @@
 ## (main.gd) is not touched. Presets: studio, moon, beach, city, office, factory, disco.
 ## Backplates (D42, docs/06-backplates-brief.md): a Gemini picture on an unshaded quad far behind the props (moon, beach,
 ## city at 30 m; factory at 15 m, an interior; the office view 8 m behind a hole in the back wall) with its horizon row
-## at the camera's eye height. main.gd sets `plates_on`, `plates_dir`, `eye_y`, `cam_yaw` before build(); a missing
-## file = no plate.
+## at the camera's eye height. main.gd sets `plates_on`, `plates_dir`, `eye_y`, `cam_yaw`, `aspect`, `vfov` before
+## build(); a missing file = no plate. Fullscreen (D43): on a landscape window `<name>_wide.jpg` (16:9) is preferred
+## and the quad is grown to cover the view, so a portrait plate still fills a wide window (cropped, soft).
 extends RefCounted
 
 const NAMES := ["studio", "moon", "beach", "city", "office", "factory", "disco"]
-const PLATE_DIST := 30.0                              # m behind the robot; the view is 23 m tall there at fov 42
-const PLATE_H := 30.0                                 # m: taller than the view, so fov / yaw tweaks still fill it
+const PLATE_DIST := 30.0                              # m behind the robot; the view is 25 m tall there at fov 42
+const PLATE_ZOOM := 1.6                               # the plate is this much taller than the view (Brett's mock): big content, cropped
 
 static var plates_on := true
 static var plates_dir := ""
 static var eye_y := 0.68                              # camera height (aim + height in robot.json)
 static var cam_yaw := 0.0                             # radians, the camera orbit (--yaw)
+static var cam_dist := 2.0                            # camera distance from the origin (robot.json camera.distance)
+static var aspect := 0.6                              # window width / height (480 x 800 = 0.6; fullscreen 16:9 = 1.78)
+static var vfov := 42.0                               # vertical fov, degrees (the camera keeps it in every aspect)
 
 
 static func build(name: String, root: Node3D) -> Dictionary:
@@ -162,21 +166,38 @@ static func _plane(root: Node3D, size: Vector2, mat: Material, pos := Vector3.ZE
 	return _mesh(root, p, mat, pos)
 
 
-## A backplate: an unshaded textured quad facing the camera at `dist`, `h` tall (width from the image), its horizon
-## row (fraction from the top) at the camera's eye height (+ `lift` m). Fog applies (same air as the props); no light, no shadow.
-## Returns null when plates are off or the file is missing, so a preset can keep its code-only version.
-static func _plate(root: Node3D, file: String, dist := PLATE_DIST, h := PLATE_H, horizon := 0.5, lift := 0.0) -> MeshInstance3D:
+## A backplate: an unshaded textured quad facing the camera at `dist`, sized to cover the view in both axes (5 % margin)
+## times `zoom` (1.6 = the mock: the content fills the background, the plate's top and bottom are cropped), its horizon
+## row (fraction from the top) at the camera's eye height (+ `lift` m). On a landscape window `<name>_wide.jpg` is used
+## when it exists, with `horizon_wide` and `zoom_wide` (default: the same). Fog applies (same air as the props); no
+## light, no shadow. Returns null when plates are off or the file is missing, so a preset can keep its code-only version.
+static func _plate(root: Node3D, file: String, dist := PLATE_DIST, zoom := PLATE_ZOOM, horizon := 0.5, lift := 0.0, horizon_wide := -1.0, zoom_wide := -1.0) -> MeshInstance3D:
 	if not plates_on or plates_dir == "":
 		return null
 	var path := plates_dir.path_join(file)
-	var img := Image.load_from_file(path)
+	var img: Image = null
+	if aspect > 1.0:
+		var wide := plates_dir.path_join(file.get_basename() + "_wide." + file.get_extension())
+		if FileAccess.file_exists(wide):
+			img = Image.load_from_file(wide)
+			if img != null and not img.is_empty():
+				path = wide
+				if horizon_wide >= 0.0:
+					horizon = horizon_wide
+				if zoom_wide > 0.0:
+					zoom = zoom_wide
+	if img == null or img.is_empty():
+		img = Image.load_from_file(path)
 	if img == null or img.is_empty():
 		print("robot: no backplate ", path)
 		return null
 	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
 	var q := QuadMesh.new()
-	q.size = Vector2(h * float(img.get_width()) / float(img.get_height()), h)
+	var img_aspect := float(img.get_width()) / float(img.get_height())
+	var view_h := 2.0 * (dist + cam_dist) * tan(deg_to_rad(vfov / 2.0)) * 1.05            # the frame at the plate
+	var h := maxf(view_h, view_h * aspect / img_aspect) * zoom
+	q.size = Vector2(h * img_aspect, h)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = tex
@@ -214,7 +235,7 @@ static func _studio(root: Node3D) -> Dictionary:
 	_sun(root, 1.6, Vector3(-38, 35, 0))
 	_omni(root, Vector3(-1.2, 0.9, 1.4), 1.2)
 	_omni(root, Vector3(0.8, 1.4, -1.2), 1.0, Color(0.7, 0.9, 1.0))
-	_cyl(root, 1.2, 0.02, _mat(Color(0.09, 0.1, 0.14), 0.35, 0.2), Vector3(0, -0.01, 0))
+	_cyl(root, 1.2 if aspect <= 1.0 else 2.4, 0.02, _mat(Color(0.09, 0.1, 0.14), 0.35, 0.2), Vector3(0, -0.01, 0))   # the stage disc, wider on a wide window
 	return {"kind": "studio"}
 
 
@@ -242,7 +263,7 @@ static func _moon(root: Node3D) -> Dictionary:
 		var r := rng.randf_range(0.05, 0.22)
 		_sphere(root, r, _mat(Color(0.33, 0.33, 0.33), 0.9), Vector3(d * sin(a), r * 0.5, d * cos(a)),
 				Vector3(1.0, rng.randf_range(0.5, 0.8), rng.randf_range(0.8, 1.3)))
-	if _plate(root, "moon.jpg") == null:                                                      # the plate has its own Earth
+	if _plate(root, "moon.jpg", PLATE_DIST, 1.3) == null:                                  # less zoom: the whole Earth stays in                                                      # the plate has its own Earth
 		var earth := _mat(Color(0.25, 0.45, 0.85), 0.5, 0.0, Color(0.15, 0.3, 0.6), 0.6)
 		_sphere(root, 2.2, earth, Vector3(-9.0, 5.0, -28.0))
 		_sphere(root, 2.25, _mat(Color(1, 1, 1, 0.35), 0.6), Vector3(-9.0, 5.0, -28.0), Vector3(1.0, 1.0, 1.0)).material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -316,14 +337,14 @@ static func _city(root: Node3D) -> Dictionary:
 			if y % 2 == 0 and x % 2 == 0 and rng.randf() < 0.55:
 				win.set_pixel(x, y, Color(1.0, 0.9, 0.6) * rng.randf_range(0.6, 1.0))
 	var wtex := ImageTexture.create_from_image(win)
-	var plate := _plate(root, "city.jpg")
+	var plate := _plate(root, "city.jpg", PLATE_DIST, 2.0, 0.5, 0.0, 0.655, 1.0)  # portrait: zoomed on the skyline; wide: whole, its towers frame the edges
 	for i in 26:                                                                                      # towers
 		var a := rng.randf_range(-1.1, 1.1) + (PI if rng.randf() < 0.5 else 0.0)
 		var d := rng.randf_range(5.0, 22.0)
 		var h := rng.randf_range(3.0, 14.0)
 		var w := rng.randf_range(1.2, 3.0)
-		if plate != null and (d > 9.0 or abs(a) < 0.45):                                           # the plate's skyline shows between the near framing towers
-			continue
+		if plate != null:                                                                          # the plate's towers are the city (Brett: the code ones masked it)
+			break
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = wtex
 		m.emission_enabled = true
@@ -354,15 +375,15 @@ static func _office(root: Node3D) -> Dictionary:
 	_box(root, Vector3(1.7, 0.38, 0.03), dark_wood, Vector3(0, 0.21, 1.19))                             # modesty panel, camera side
 	for x in [-0.82, 0.82]:
 		_box(root, Vector3(0.04, 0.4, 0.66), dark_wood, Vector3(x, 0.2, 0.85))                           # desk sides
-	var win_w := 1.4                                                                                   # the window: sill 0.45, head 1.55
-	var win_h := 1.1
-	var win_y := 1.0
+	var win_w := 1.8                                                                                   # the window: sill 0.3, head 1.55 (Brett: lower, the view higher)
+	var win_h := 1.25
+	var win_y := 0.925
 	var wall := _mat(Color(0.88, 0.88, 0.86), 0.9)                                                     # back wall in four pieces around the opening
 	for x in [-1.0, 1.0]:
 		_box(root, Vector3(3.0 - win_w / 2, 3.0, 0.1), wall, Vector3(x * (1.5 + win_w / 4), 1.2, -0.8))
 	_box(root, Vector3(win_w, 1.5 - (win_y + win_h / 2 - 1.2), 0.1), wall, Vector3(0, (2.7 + win_y + win_h / 2) / 2, -0.8))
 	_box(root, Vector3(win_w, (win_y - win_h / 2) + 0.3, 0.1), wall, Vector3(0, (win_y - win_h / 2 - 0.3) / 2, -0.8))
-	if _plate(root, "office_window.jpg", 8.0, 7.0, 0.57, 0.35) == null:                                # the view, 8 m out, skyline a little above eye height
+	if _plate(root, "office_window.jpg", 8.0, 0.86, 0.57, 1.9) == null:                                # the view, 8 m out (7 m tall), skyline above Synth's head
 		_box(root, Vector3(win_w, win_h, 0.04), _mat(Color(0.75, 0.85, 1.0), 0.3, 0.0, Color(0.7, 0.82, 1.0), 1.4), Vector3(0.0, win_y, -0.78))
 	var frame := _mat(Color(0.95, 0.95, 0.95), 0.6)
 	for x in [-win_w / 2 - 0.02, 0.0, win_w / 2 + 0.02]:                                              # jambs and the centre mullion
@@ -407,7 +428,7 @@ static func _factory(root: Node3D) -> Dictionary:
 	_omni(root, Vector3(-1.5, 2.2, 0.5), 2.0, Color(1.0, 0.72, 0.4), 6.0)                               # sodium lamps
 	_omni(root, Vector3(2.0, 2.2, -1.5), 1.6, Color(1.0, 0.72, 0.4), 6.0)
 	_plane(root, Vector2(40, 40), _mat(Color(0.3, 0.3, 0.29), 0.85), Vector3(0, -0.01, 0))              # concrete
-	_plate(root, "factory.jpg", 15.0, 15.0, 0.51)                                                       # the far end of the hall
+	_plate(root, "factory.jpg", 15.0, PLATE_ZOOM, 0.51, 0.0, 0.5)                                       # the far end of the hall
 	var stripe := _mat(Color(0.9, 0.75, 0.1), 0.7)
 	for i in 6:
 		_box(root, Vector3(0.5, 0.003, 0.12), stripe, Vector3(-1.9 + i * 0.75, 0.0, 1.1), Vector3(0, 45, 0))
