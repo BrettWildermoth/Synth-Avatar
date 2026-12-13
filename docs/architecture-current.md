@@ -131,9 +131,8 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   thinking pose, the bounce, the wave on connect; mouth bars on a real line; the camera framing (`robot.json`
   `camera`). Known gaps: no panel lines or screws on the mesh, plain torso, the chase on the rings is a brightness
   sweep (one material), the MCP `speak` tool cannot ask for a gesture yet (send `gesture` separately).
-- **Locations + backplates (D37, D42, D43):** fullscreen confirmed live by Brett (2026-12-13). Still to judge: each
-  location with and without its plate (P), windowed and fullscreen (F): the zoom per plate, whether the wide plates look soft at 1920 px (a 2× upscale is
-  the fix), the moon plate's photoreal look next to the stylised props.
+- **Locations + backplates (D37, D42, D43):** confirmed live by Brett (2026-12-13): fullscreen works, "all looks good".
+  Open only if it shows later: a 2× upscale of the wide plates if they look soft at 1920 px.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.
 - Voice: Brett picked `am_fenrir` +5 (O8 closed); in the voice process, to be heard in a call.

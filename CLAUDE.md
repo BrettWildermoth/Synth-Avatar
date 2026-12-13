@@ -19,8 +19,8 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
 camera keeps its vertical fov, so Synth stays the same height and the sides of the location appear; on a landscape
 window `_plate()` uses Brett's 16:9 `<name>_wide.jpg` plates (moon, beach, city, factory; horizons in
 `docs/06-backplates-brief.md`) and every plate is zoomed (×1.6, Brett's mock) so its content fills the background.
-`synth robot --screenshot x.png --size 1920x1080` renders that framing headlessly. Brett, live: "fullscreen works". Still to judge the plates
-windowed and fullscreen (zoom per plate, soft wide plates → 2× upscale).
+`synth robot --screenshot x.png --size 1920x1080` renders that framing headlessly. Brett, live: "fullscreen works", "all looks good" (plates
+signed off; a 2× upscale of the wide plates only if they ever look soft).
 
 **Versioning (2026-12-13):** semver tags `vX.Y.Z` on main, the version in `app/pyproject.toml` (+ `app/ears/`), and
 `CHANGELOG.md` at the repo root (Keep a Changelog style, newest first, D-numbers in the entries). Bump the minor

@@ -195,7 +195,7 @@ ax.text(50, 5.1, "phase 7 (D38–D41), the Gemini backplates (D42) and fullscree
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: always-listening live (false triggers, barge-in, 0.7 s pause) · [escalate] · plates with/without (P), fullscreen (F), moon photoreal? · clips live · am_fenrir +5 in a call · SessionStart hook", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: always-listening live (false triggers, barge-in, 0.7 s pause) · [escalate] · clips live · am_fenrir +5 in a call · SessionStart hook", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
