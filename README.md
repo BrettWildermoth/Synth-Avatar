@@ -117,6 +117,31 @@ app\.venv\Scripts\synth robot --screenshot r.png        # renders the window to 
 Claude Code integration needs no install: `.claude/settings.json` holds the http hooks (silent while the bus is down)
 and `.mcp.json` the `synth` MCP server; approve the server once when Claude Code asks.
 
+### Installing on another machine (no admin rights needed)
+
+Everything installs per user. Nothing writes to Program Files, registers a service or opens a firewall port (the bus
+binds 127.0.0.1 only). On a managed laptop the prerequisites, all user-level:
+
+```
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"   :: uv (or: winget install astral-sh.uv)
+```
+
+- **Git for Windows**: the installer offers "Only for me" when run without elevation.
+- **Claude Code**: the native installer (`irm https://claude.ai/install.ps1 | iex`) is per user; sign in to the account
+  whose subscription should pay for the calls.
+- **Godot** and the **Kokoro** files are plain downloads (steps 3 and 4 above). Windows may ask to unblock the Godot exe
+  the first time (right-click, Properties, Unblock, or `Unblock-File`); that is not an admin prompt.
+- **No NVIDIA GPU**: install the same groups. The CUDA wheels sit unused (about 2.5 GB) and both the voice and the ears
+  fall back to the CPU by themselves (Kokoro 0.6–0.7 s to first audio; Whisper small.en int8 a few hundred ms more).
+- **Behind a proxy or TLS inspection**: keep `UV_SYSTEM_CERTS=1`; set `HTTPS_PROXY` for the first run of the ears, or
+  copy `%USERPROFILE%\.cache\huggingface\hub\models--Systran--faster-whisper-small.en` from a machine that has it.
+- **Microphone**: Windows Settings, Privacy, Microphone, "Let desktop apps access your microphone" must be on; a
+  managed device can have it locked by policy, in which case the ears cannot open the mic.
+- **At a desk among people**: set `"mode": "ptt"` in `%USERPROFILE%\.synth\ears.json` so Synth listens only while Right
+  Ctrl is held (the global key listener needs no admin). Transcripts are plain text under `%USERPROFILE%\.synth\transcripts\`.
+
+The only step that can need admin is an NVIDIA driver older than CUDA 12 on a machine that has a GPU.
+
 ## Running
 
 ```
