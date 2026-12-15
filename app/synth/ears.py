@@ -298,13 +298,14 @@ class Whisper:
         from faster_whisper import WhisperModel
         self.glossary = glossary
         self.model, self.device = None, "cuda"
-        for offline in ("1", "0"):                                   # cached model first: the hub check took 40 s (AVG TLS)
-            os.environ["HF_HUB_OFFLINE"] = offline
+        # Cached model first: the hub check took 40 s (AVG TLS). `local_files_only` per call, not HF_HUB_OFFLINE:
+        # huggingface_hub reads that variable once at import, so setting it back to 0 never re-enabled the download.
+        for local in (True, False):
             try:
-                self.model = WhisperModel(model, device="cuda", compute_type="int8_float16")
+                self.model = WhisperModel(model, device="cuda", compute_type="int8_float16", local_files_only=local)
                 break
             except Exception as e:                                   # noqa: BLE001
-                if offline == "1":
+                if local:
                     log.info("model %s not in the local cache (%s); downloading", model, e.__class__.__name__)
                     continue
                 log.warning("CUDA Whisper failed (%s); using CPU int8", e)

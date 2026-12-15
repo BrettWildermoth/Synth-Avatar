@@ -3,6 +3,14 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.5.1] - 2026-12-15
+
+### Fixed
+- `synth ears` on a machine without Whisper in the Hugging Face cache failed with "outgoing traffic has been disabled"
+  instead of downloading the model: the cached-first retry set `HF_HUB_OFFLINE` back to 0, but huggingface_hub reads
+  that variable once at import. The loop now passes `local_files_only` to `WhisperModel` (cached first, then online).
+  Found setting up a second laptop (RTX PRO 2000 Blackwell); a clean cache downloads and is ready on CUDA in 60 s.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
@@ -86,6 +94,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.5.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.2.0...v0.3.0
