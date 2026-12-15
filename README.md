@@ -109,7 +109,7 @@ cd ..\..
 :: 4. Kokoro: put kokoro-v1.0.onnx and voices-v1.0.bin in app\models\kokoro\
 
 :: 5. check
-app\.venv\Scripts\python -m pytest -q app\tests        # 61 tests, no GPU needed
+app\.venv\Scripts\python -m pytest -q app\tests        # 68 tests, no GPU needed
 app\.venv\Scripts\synth voice --test "Hello"            # speaks one line (GPU or CPU)
 app\.venv\Scripts\synth robot --screenshot r.png        # renders the window to a PNG and quits
 ```
@@ -187,8 +187,8 @@ Everything lives in `~/.synth/` as JSON and is created with defaults on first us
 
 | File | Keys |
 |---|---|
-| `voice.json` | voice, `pitch` (semitones), device |
-| `ears.json` | push-to-talk key, mic device, Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs |
+| `voice.json` | voice, `pitch` (semitones), `device` (unset = the Windows default output, followed when it changes) |
+| `ears.json` | push-to-talk key, mic `device` (unset = the Windows default mic, followed when it changes), Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs |
 | `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log` |
 | `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe |
 | `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20) |

@@ -200,7 +200,7 @@ ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  61 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  68 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")

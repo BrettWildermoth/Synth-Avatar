@@ -79,7 +79,10 @@ Stop → one-sentence summary.
 `say` events: sentence chunks (first clause early), sounddevice playback whose callback is the clock, `speech start/end`
 and `mouth` levels at 30 Hz (level = 150–1200 Hz vowel-band envelope, 40/60 ms; shape = spectral centroid; read at the
 DAC time, the 200 ms MME buffer compensated), emotion published for the duration, mute honoured, Stop summaries
-spoken unless Claude spoke (D24). These `mouth` events are what the robot's screen mouth will consume (D29).
+spoken unless Claude spoke (D24). With no `device` pinned the output follows the Windows default (headphones plugged
+in mid-session): `audiodev.py` asks the MMDevice API once a second (1.5 ms), and the player reopens its stream when
+idle, or after 3 s when a sentence is not draining (118 ms; PortAudio is re-initialised, its device list is a start-up
+snapshot). The ears do the same for the default mic (164 ms). These `mouth` events are what the robot's screen mouth will consume (D29).
 
 **App, phase 4 (D25), call mode:** `synth ears` (own venv `app/ears/` with the CUDA 12 wheels faster-whisper needs; the
 voice's onnxruntime is CUDA 13 and both ship `nvidia/cudnn`) — hold Right Ctrl (pynput), 16 kHz mic stream, release →

@@ -14,7 +14,8 @@ speech duration plus about 2 s, then re-publishes it at `speech end` with EMOTIO
 voice stops whatever the pace was. `muted` drops requests; `interrupt` aborts the output
 stream (flushes the buffered 200 ms), drops the queue and ends every open utterance. Stop-hook `summary` events are
 spoken when `speak_summaries` is on and Claude did not `speak` itself this turn (O5).
-Config ~/.synth/voice.json: voice, speed, pitch (semitones), device, speak_summaries, model_dir. Synth the robot (D32):
+Config ~/.synth/voice.json: voice, speed, pitch (semitones), device (unset = the Windows default output, followed
+when it changes), speak_summaries, model_dir. Synth the robot (D32):
 `am_fenrir` pitched up 5 semitones (Kokoro runs at speed / 2^(5/12), the audio is resampled by the same factor: pitch
 and formants rise, the duration stays, no vocoder; Brett picked it from spike/03_kokoro/samples_robot.py).
 """
@@ -147,10 +148,16 @@ class Player:
 
     The callback fills the output buffer one latency ahead of the loudspeaker (~200 ms on MME), so each filled block is
     logged with the DAC time PortAudio gives for it, and `level()` / `sync()` look up what the DAC is playing *now*
-    (`clock`, the stream time). Without a stream (tests) everything is immediate, as before."""
+    (`clock`, the stream time). Without a stream (tests) everything is immediate, as before.
 
-    def __init__(self, device=None, stream=True):
+    With no `device` pinned the stream follows the Windows default output (`follow()`, audiodev.Follower): PortAudio
+    binds a stream to one device at open, so headphones plugged in mid-session were ignored."""
+
+    def __init__(self, device=None, stream=True, follower=None):
         self.lock = threading.Lock()
+        self.io = threading.RLock()                    # the stream object: stop() (bus reader) vs follow() (tick loop)
+        self.device = device
+        self._failed: str | None = None                # endpoint whose reopen failed (warn once, keep retrying)
         self.items: list[tuple[str, np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray], bool]] = []
         self.pos = 0
         self.started: queue.Queue = queue.Queue()      # utt_ids whose first chunk began playing (at the DAC)
@@ -160,12 +167,65 @@ class Player:
         self.pending: collections.deque = collections.deque()            # (dac_time, queue, utt) not yet released
         self.clock = None                              # () -> stream time, same base as the callback's DAC times
         self.stream = None
+        self.follower = follower
         if stream:
-            import sounddevice as sd
-            self.stream = sd.OutputStream(samplerate=SR, channels=1, dtype="float32", device=device,
-                                          blocksize=int(SR * 0.02), callback=self.callback)
-            self.stream.start()
-            self.clock = lambda: self.stream.time
+            self._open()
+            if follower is None:
+                from .audiodev import Follower
+                self.follower = Follower("render", enabled=device is None)
+
+    def _open(self) -> None:
+        import sounddevice as sd
+        self.stream = sd.OutputStream(samplerate=SR, channels=1, dtype="float32", device=self.device,
+                                      blocksize=int(SR * 0.02), callback=self.callback)
+        self.stream.start()
+        self.clock = lambda: self.stream.time
+
+    def _close(self) -> None:
+        """Close the stream and let PortAudio re-read the devices (its list and default are a start-up snapshot)."""
+        from .audiodev import refresh_portaudio
+        st, self.stream, self.clock = self.stream, None, None
+        try:
+            if st is not None:
+                st.close()
+        except Exception as e:                                       # noqa: BLE001  (the device may be gone)
+            log.debug("closing the old output failed: %s", e)
+        refresh_portaudio()
+
+    def _name(self) -> str:
+        from .audiodev import device_name
+        return device_name("output")
+
+    def follow(self, now: float) -> str | None:
+        """Move to the new Windows default output when it changed: at once when nothing is playing, after the
+        follower's `busy_s` otherwise (an unplugged device never drains). Returns the new device name on a switch.
+        What is queued keeps playing on the new device; events waiting on the old stream's clock are released."""
+        if self.follower is None:
+            return None
+        with self.lock:
+            busy = bool(self.items or self.pending)
+        new = self.follower.due(now, busy, self.stream is not None)
+        if new is None:
+            return None
+        with self.io:
+            try:
+                self._close()
+                with self.lock:
+                    for _, q, utt in self.pending:
+                        q.put(utt)
+                    self.pending.clear()
+                    self.blocks.clear()
+                self._open()
+            except Exception as e:                                   # noqa: BLE001
+                if self._failed != new:
+                    self._failed = new
+                    log.warning("could not open the new default output (%s); retrying", e)
+                return None
+        self._failed = None
+        self.follower.done(new)
+        name = self._name()
+        log.info("output -> %s", name)
+        return name
 
     def enqueue(self, utt_id: str, audio: np.ndarray, env: tuple[np.ndarray, np.ndarray, np.ndarray], last: bool) -> None:
         with self.lock:
@@ -174,15 +234,16 @@ class Player:
     def stop(self) -> None:
         """Drop the queue *and* the ~200 ms PortAudio has already buffered (abort, 5 ms), then run again.
         abort() waits for the callback, which takes the lock, so it must come before the lock."""
-        if self.stream is not None:
-            self.stream.abort()
-        with self.lock:
-            self.items.clear()
-            self.pos = 0
-            self.blocks.clear()
-            self.pending.clear()
-        if self.stream is not None:
-            self.stream.start()
+        with self.io:
+            if self.stream is not None:
+                self.stream.abort()
+            with self.lock:
+                self.items.clear()
+                self.pos = 0
+                self.blocks.clear()
+                self.pending.clear()
+            if self.stream is not None:
+                self.stream.start()
 
     def callback(self, outdata, frames, time_info=None, status=None) -> None:
         out = np.zeros(frames, np.float32)
@@ -372,10 +433,12 @@ def run(test_line: str | None = None) -> None:
                 th.start()
                 while th.is_alive() and not v.stopping:
                     v.tick(time.time())
+                    player.follow(time.time())                       # headphones plugged in / default changed
                     time.sleep(1 / MOUTH_HZ)
                 if v.stopping:
                     log.info("shutdown")
-                    player.stream.close()
+                    if player.stream is not None:
+                        player.stream.close()
                     return
         except Exception as e:                                       # noqa: BLE001
             log.warning("bus connection lost (%s); retrying", e.__class__.__name__)

@@ -3,6 +3,18 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.5.2] - 2026-12-15
+
+### Fixed
+- Synth kept talking through the laptop speakers after the Windows default output was switched to headphones
+  (Brett, live). The voice opened its stream once on the default of that moment and PortAudio never looks again. With
+  no `device` pinned in `voice.json` the player now follows the default: `synth/audiodev.py` asks the MMDevice API for
+  the default endpoint once a second (ctypes, 1.5 ms, no new package) and the stream is reopened when nothing is
+  playing, or after 3 s when a sentence is not draining (the old device was unplugged); what is queued carries on on
+  the new device. Reopen measured 118 ms.
+- The ears follow the default microphone the same way (a headset's mic; not while an utterance is being captured;
+  164 ms), unless `device` is set in `ears.json`.
+
 ## [0.5.1] - 2026-12-15
 
 ### Fixed
@@ -94,6 +106,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.5.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.3.0...v0.4.0

@@ -19,6 +19,7 @@ Whisper's `no_speech_prob` / log-probability drop the hallucinated "Thank you." 
 
 Push-to-talk still works in auto mode: hold = capture while held (the VAD is paused), release >= min_hold -> Whisper;
 a tap (< min_hold) toggles the ears closed / open (`listen {open}` on the bus; the robot dims its ear rings).
+The mic is the Windows default input and follows it when it changes (a headset plugged in), unless `device` is set.
 Config ~/.synth/ears.json: key (ctrl_r), device (mic index/name), model (small.en), glossary, min_hold, mode
 (auto | ptt), open, vad_on/vad_off, start_frames, end_silence, pre_roll, min_speech, max_speech, min_dbfs,
 barge_frames, echo_k, echo_corr.
@@ -339,14 +340,63 @@ def _add_cuda_dlls() -> None:
 
 
 class Mic:
-    """16 kHz mono input stream kept open; every 32 ms frame goes to `out` as ("frame", wall time, samples)."""
+    """16 kHz mono input stream kept open; every 32 ms frame goes to `out` as ("frame", wall time, samples).
 
-    def __init__(self, out: queue.Queue, device=None):
+    With no `device` pinned it follows the Windows default microphone (`follow()`, audiodev.Follower): a headset
+    plugged in mid-session used to be ignored, PortAudio binds a stream to one device at open."""
+
+    def __init__(self, out: queue.Queue, device=None, stream: bool = True, follower=None):
+        self.out, self.device = out, device
+        self.stream = None
+        self.follower = follower
+        self._failed: str | None = None
+        if stream:
+            self._open()
+            if follower is None:
+                from .audiodev import Follower
+                self.follower = Follower("capture", enabled=device is None)
+
+    def _open(self) -> None:
         import sounddevice as sd
-        self.out = out
-        self.stream = sd.InputStream(samplerate=SR, channels=1, dtype="float32", device=device, blocksize=FRAME,
+        self.stream = sd.InputStream(samplerate=SR, channels=1, dtype="float32", device=self.device, blocksize=FRAME,
                                      callback=self._cb)
         self.stream.start()
+
+    def _close(self) -> None:
+        from .audiodev import refresh_portaudio
+        st, self.stream = self.stream, None
+        try:
+            if st is not None:
+                st.close()
+        except Exception as e:                                       # noqa: BLE001  (the device may be gone)
+            log.debug("closing the old mic failed: %s", e)
+        refresh_portaudio()
+
+    def _name(self) -> str:
+        from .audiodev import device_name
+        return device_name("input")
+
+    def follow(self, now: float, busy: bool = False) -> str | None:
+        """Move to the new Windows default mic when it changed: at once when no utterance is being captured, after
+        the follower's `busy_s` otherwise (an unplugged mic sends no more frames). Returns the new name on a switch."""
+        if self.follower is None:
+            return None
+        new = self.follower.due(now, busy, self.stream is not None)
+        if new is None:
+            return None
+        try:
+            self._close()
+            self._open()
+        except Exception as e:                                       # noqa: BLE001
+            if self._failed != new:
+                self._failed = new
+                log.warning("could not open the new default mic (%s); retrying", e)
+            return None
+        self._failed = None
+        self.follower.done(new)
+        name = self._name()
+        log.info("mic -> %s", name)
+        return name
 
     def _cb(self, indata, frames, time_info, status) -> None:
         self.out.put(("frame", time.time(), indata[:, 0].copy()))
@@ -436,11 +486,17 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
     else:
         log.info("push-to-talk: hold %s to talk (mic device %s)", cfg["key"], cfg["device"] or "default")
     while True:
-        what, t, data = todo.get()
+        try:
+            what, t, data = todo.get(timeout=1.0)
+        except queue.Empty:                                           # no frames: the mic may have been unplugged
+            what, t, data = "tick", time.time(), None
+        capturing = ptt.down is not None or (listener is not None and listener.buf is not None)
+        mic.follow(time.time(), capturing)                            # headset plugged in / default mic changed
         if what == "quit":
             log.info("shutdown")
             keys.stop()
-            mic.stream.close()
+            if mic.stream is not None:
+                mic.stream.close()
             return
         if what == "frame":
             if ptt.down is not None:
