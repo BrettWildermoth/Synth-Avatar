@@ -25,6 +25,11 @@ const TranscriptT = preload("res://transcript.gd")
 const FACE_PX := Vector2i(660, 546)
 const STATS_EVERY := 10.0
 const DEMO_STEP := 3.0
+const PHRASE_S := 4.0                            # 8 beats of a dance clip (authored at 0.5 s a beat)
+const IDLE_FIRST := [40.0, 80.0]                 # idle moves (D44): the first one this long after start-up,
+const IDLE_AFTER := 30.0                         # never sooner than this after Synth last did something,
+const IDLE_GAP := [45.0, 120.0]                  # and this long apart
+const TALK_CHANCE := 0.2                         # share of speech gestures that are a mocap "talk" clip
 # the demo script: [state, emotion, gesture or ""]
 const DEMO := [["idle", "neutral", ""], ["idle", "neutral", "wave"], ["listening", "neutral", ""],
 			   ["thinking", "neutral", ""], ["working", "neutral", ""], ["speaking", "neutral", "nod"],
@@ -36,6 +41,13 @@ var cfg := {}
 var bus
 var face
 var gestures
+var dance_clip := "dance"                        # the looping clip the dance state plays (D44: the `style` of the dance)
+var style_fixed := false                         # --style / --loop: ignore the bus's style
+var phrase := 0                                  # 8-beat phrase of the running dance clip (styles switch on its edge)
+var idle_moves := true                           # random idle one-shots (robot.json idle_moves)
+var next_idle := 0.0
+var was_dancing := false
+var last_idle := ""
 var joints := {}                                 # name -> Node3D
 var joint_base := {}                             # name -> [rotation, position] at rest
 var last_state := "idle"
@@ -101,6 +113,17 @@ func _ready() -> void:
 	stats_t = t0
 	demo_t0 = t0
 	waved = args.has("gesture") or args.has("state") or args.has("emotion")   # posed screenshots: no hello wave
+	if args.has("style") and gestures.has(args["style"]):     # which looping clip is "the dance", whatever the bus says
+		dance_clip = args["style"]
+		style_fixed = true
+	if args.has("loop") and gestures.has(args["loop"]):       # live preview: dance this clip at --bpm, no bus needed
+		dance_clip = args["loop"]
+		style_fixed = true
+	idle_moves = bool(cfg.get("idle_moves", true)) and not args.has("no-idle")
+	for k in ["screenshot", "bench", "demo", "loop", "dance", "gesture", "state", "emotion", "pose"]:
+		if args.has(k):
+			idle_moves = false                                 # stills, previews and timing runs stay repeatable
+	next_idle = t0 + randf_range(IDLE_FIRST[0], IDLE_FIRST[1])
 	if args.has("gesture"):                       # screenshot of a pose: start it so it is `at` s in at the 2 s shot
 		gestures.play(args["gesture"], t0 + 2.0 - float(args.get("at", "0.5")))
 	print("robot: ready (%d parts, %s)" % [parts.size(), DisplayServer.window_get_size()])
@@ -410,6 +433,10 @@ func _process(_delta: float) -> void:
 		snap["state"] = args.get("state", "idle")
 		snap["emotion"] = args.get("emotion", "neutral")
 		snap["speaking"] = snap["state"] == "speaking"
+	if args.has("loop"):                                                    # preview: dance until the window closes
+		snap["dance"] = true
+		snap["bpm"] = float(args.get("bpm", "120"))
+		snap["dance_t0"] = t0
 	if args.has("dance"):                                                   # posed shot T s into the dance
 		snap["dance"] = true
 		snap["bpm"] = 120.0
@@ -488,6 +515,10 @@ func _motion(snap: Dictionary, now: float) -> void:
 			gestures.play("nod", now)                 # heard you
 		if st == "listening" or st == "sleeping":
 			gestures.cancel(now)
+		elif gestures.busy(now) and gestures.meta(gestures.shot, "kind", "") == "idle":
+			gestures.cancel(now)                      # something to do: the idle move stops
+		if last_state == "sleeping" and st == "idle" and idle_moves and gestures.has("stretch"):
+			gestures.play("stretch", now)             # waking up
 		last_state = st
 	if em != last_emotion:
 		if em == "happy":
@@ -495,6 +526,8 @@ func _motion(snap: Dictionary, now: float) -> void:
 		last_emotion = em
 	if speaking and not was_speaking:
 		gestures.play("nod_small", now)
+	if was_speaking and not speaking and gestures.busy(now) and gestures.meta(gestures.shot, "kind", "") == "talk":
+		gestures.cancel(now)
 	was_speaking = speaking
 	if not waved and bus.connected and t > 0.6:   # hello when the window comes up on a live bus
 		waved = true
@@ -515,7 +548,18 @@ func _motion(snap: Dictionary, now: float) -> void:
 			gestures.play("nod_small", now)
 	if speaking and lvl > 0.45 and now - last_beat > 1.5 and not gestures.busy(now):
 		last_beat = now
-		gestures.play("beat", now)
+		var talk: Array = gestures.of_kind("talk")     # now and then a longer hand gesture instead of the beat
+		gestures.play(talk.pick_random() if (idle_moves and not talk.is_empty() and randf() < TALK_CHANCE) else "beat", now)
+	if st != "idle" or speaking or dancing or em != "neutral":
+		next_idle = maxf(next_idle, now + IDLE_AFTER)  # idle moves only once Synth has been idle for a while
+	elif idle_moves and now >= next_idle and not gestures.busy(now):
+		var moves: Array = gestures.of_kind("idle")
+		moves.erase(last_idle)
+		if not moves.is_empty():
+			last_idle = moves.pick_random()
+			gestures.play(last_idle, now)
+			next_idle = now + float(gestures.meta(last_idle, "len", 4.0)) + randf_range(IDLE_GAP[0], IDLE_GAP[1])
+			print("robot: idle move ", last_idle)
 	if now >= next_step:                          # restless feet: a small step in place every 7-15 s
 		next_step = now + randf_range(7.0, 15.0)
 		if (st == "idle" or st == "listening" or st == "thinking") and not gestures.busy(now) and not dancing:
@@ -528,14 +572,29 @@ func _motion(snap: Dictionary, now: float) -> void:
 	if em == "concerned" and clip == "idle":
 		clip = "concerned"
 	if dancing:                                   # the dance is the state clip, run at the live tempo from the downbeat
-		clip = "dance"
-		gestures.state_rate = float(snap["bpm"]) / 120.0
-		if gestures.state_clip != "dance":
+		var want: String = snap.get("style", "")
+		if style_fixed:
+			want = dance_clip
+		elif not gestures.has(want) or gestures.meta(want, "kind", "dance") != "dance":
+			want = "dance"                         # no style given (or an unknown one): the hand-made dance
+		if gestures.state_clip != dance_clip or not was_dancing:     # the dance starts
+			dance_clip = want
 			gestures.cancel(now)
-			gestures.set_state_clip("dance", now)
+			gestures.set_state_clip(dance_clip, now)
 			gestures.state_t0 = float(snap["dance_t0"])
+			print("robot: dance ", dance_clip)
+		elif want != dance_clip:                   # another style: change on the edge of an 8-beat phrase
+			var edge := int(floor((now - gestures.state_t0) * gestures.state_rate / PHRASE_S))
+			if edge != phrase:
+				dance_clip = want
+				gestures.set_state_clip(dance_clip, now)
+				print("robot: dance ", dance_clip)
+		clip = dance_clip
+		gestures.state_rate = float(snap["bpm"]) / 120.0 * gestures.mult(dance_clip, float(snap["bpm"]))
+		phrase = int(floor((now - gestures.state_t0) * gestures.state_rate / PHRASE_S))
 	else:
 		gestures.state_rate = 1.0
+	was_dancing = dancing
 	gestures.set_state_clip(clip, now)
 	var pose: Dictionary = gestures.pose(now)
 	if dancing:                                   # groove: knees dip on every beat, head bobs

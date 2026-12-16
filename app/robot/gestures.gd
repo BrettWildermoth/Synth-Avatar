@@ -150,8 +150,58 @@ static func names() -> Array:
 	return clips().keys()
 
 
+## Clips retargeted from motion capture by tools/robot/retarget.py (D44): same format, read from a JSON file so
+## the generated tables stay out of this script. Missing file = no mocap clips. Each carries `kind` (dance | idle |
+## talk); a dance also `bpm` (the tempo it was captured at), `energy` and `auto` (false = only on request).
+const MOCAP_CLIPS := "res://mocap_clips.json"
+
+
+static func mocap_clips() -> Dictionary:
+	if not FileAccess.file_exists(MOCAP_CLIPS):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(MOCAP_CLIPS))
+	return d if d is Dictionary else {}
+
+
 # -- evaluation --------------------------------------------------------------------------------------------------------
 var _clips := clips()
+
+
+func _init() -> void:
+	_clips.merge(mocap_clips())
+
+
+func has(name: String) -> bool:
+	return _clips.has(name)
+
+
+func meta(name: String, key: String, default = null):
+	return _clips[name].get(key, default) if _clips.has(name) else default
+
+
+## Clip names of one kind ("idle", "talk", "dance").
+func of_kind(kind: String) -> Array:
+	var out := []
+	for n in _clips:
+		if _clips[n].get("kind", "") == kind:
+			out.append(n)
+	return out
+
+
+## Half, normal or double time: whichever plays a dance closest to the tempo it was captured at (styles.py `mult`).
+func mult(name: String, bpm: float) -> float:
+	var native := float(meta(name, "bpm", 0.0))
+	if native <= 0.0:
+		return 1.0
+	var best := 1.0
+	var err := 1e9
+	for m in [1.0, 0.5, 2.0]:
+		var e: float = snappedf(absf(log(bpm * m / native)), 1e-6)
+		if e < err:
+			err = e
+			best = m
+	return best
+
 var state_clip := "idle"
 var state_t0 := 0.0
 var state_rate := 1.0                 # clip seconds per wall second (the dance runs at the live BPM / 120)

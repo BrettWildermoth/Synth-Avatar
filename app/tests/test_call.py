@@ -192,3 +192,15 @@ def test_model_transcript_line():
     assert transcript_line({"type": "model", "name": "opus", "reason": "escalated", "source": "core", "ts": 0}).endswith(
         "(model: opus, escalated)")
     assert transcript_line({"type": "model", "name": "opus", "source": "cli", "ts": 0}) is None
+
+
+def test_spoken_dance_requests():
+    from synth.call import DANCE, DANCE_STOP, DANCE_WORDS
+    said = {"Do the twist.": "twist", "Synth, can you do the chicken dance?": "chicken", "dance the Charleston": "charleston",
+            "Do some jumping jacks": "jacks", "Show me the robot dance please.": "dance", "do the Cabbage Patch": "groove"}
+    for text, style in said.items():
+        m = DANCE.match(text)
+        assert m and DANCE_WORDS[m.group(1).lower()] == style, text
+    assert DANCE_STOP.match("Stop dancing.") and not DANCE_STOP.match("Why did you stop dancing?")
+    for text in ("Do the twist and shout lyrics have a meaning?", "What is the Charleston?", "Do the dishes."):
+        assert not DANCE.match(text), text

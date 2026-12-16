@@ -22,9 +22,9 @@ copy ..\spike\03_kokoro\models\kokoro-v1.0.onnx models\kokoro\   # + voices-v1.0
 .venv\Scripts\synth robot --screenshot r.png --bench 300   # PNG after 2 s, timings for 300 frames, quit
 .venv\Scripts\synth robot --demo                          # every state, mood and gesture, 3 s each, no bus needed
 .venv\Scripts\synth robot --screenshot t.png --state thinking --gesture wave --at 0.5   # a posed still (--yaw=90, --aabb, --pose=joint:x,y,z after `--` on the Godot exe)
-.venv\Scripts\synth send gesture wave               # one-shot clips: wave nod shrug point bounce beat nod_small
-.venv\Scripts\synth dance --seconds 30 --bpm 136        # the dance (D35); --stop ends it; MCP tool `dance` does the same
-.venv\Scripts\synth beat                                 # music listener (D36): dances to whatever the PC plays; --file x.wav offline
+.venv\Scripts\synth send gesture wave               # one-shot clips: wave nod shrug point bounce beat nod_small + mocap (D44): explain stretch wait fidget laugh bow peekaboo teapot happy
+.venv\Scripts\synth dance --seconds 30 --bpm 136        # the dance (D35); --style twist / --list (D44); --stop ends it; MCP tool `dance` does the same
+.venv\Scripts\synth beat                                 # music listener (D36): dances to whatever the PC plays, picks the style (D44); --file x.wav offline
 .venv\Scripts\synth send scene disco                     # locations (D37): studio moon beach city office factory disco; MCP set_scene
 .venv\Scripts\synth voice                 # voice process: Kokoro on GPU, speaks say requests, mouth events
 .venv\Scripts\synth voice --test "Hi"    # speak one line locally, no bus

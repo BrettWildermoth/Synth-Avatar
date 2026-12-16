@@ -14,6 +14,7 @@ from mcp.server.mcpserver import MCPServer
 
 from . import bus
 from .events import EMOTIONS, MODELS, SCENES, STATES, make
+from .styles import dances
 
 log = logging.getLogger("synth.mcp")
 server = MCPServer(
@@ -63,12 +64,16 @@ async def show_caption(text: str, duration_ms: int = 5000) -> str:
 
 
 @server.tool()
-async def dance(seconds: float = 16.0, bpm: float = 120.0) -> str:
+async def dance(seconds: float = 16.0, bpm: float = 120.0, style: str = "") -> str:
     """Make the avatar dance for `seconds` (0 stops) at `bpm` beats per minute (40..240). Use it when Brett asks
-    Synth to dance or celebrate."""
+    Synth to dance or celebrate. `style` picks the dance: dance (the robot dance), twist, groove, jacks, sidestep,
+    sway, charleston, chicken, macarena; leave it empty and the music listener picks one that suits what is playing."""
     if not 40 <= bpm <= 240:
         return "bpm must be 40..240"
-    return await _publish(make("dance", "mcp", seconds=max(0.0, float(seconds)), bpm=float(bpm)))
+    if style and style not in dances():
+        return f"unknown style {style!r}: one of {', '.join(dances())}"
+    extra = {"style": style} if style else {}
+    return await _publish(make("dance", "mcp", seconds=max(0.0, float(seconds)), bpm=float(bpm), **extra))
 
 
 @server.tool()

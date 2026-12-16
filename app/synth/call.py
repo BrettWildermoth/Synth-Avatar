@@ -45,6 +45,14 @@ SWITCH = re.compile((r"^\W*(?:synth\W+)?(?:please\W+)?(?:can you\W+|could you\W+
                      r"(?:use|switch to|switch over to|go to|change to|go back to|swap to)\s+(?:the\s+)?(%s)\b\s*"
                      r"(?:model|one)?\W*(?:for (?:this|that)\W*(?:one|question)?)?\W*(?:please)?\W*$") % "|".join(MODEL_WORDS), re.I)
 WHICH = re.compile(r"^\W*(?:synth\W+)?(?:which|what)\s+model\b", re.I)
+# A dance asked for aloud (D44): "do the twist", "dance the Charleston", "can you do the chicken dance", "stop dancing".
+DANCE_WORDS = {"twist": "twist", "groove": "groove", "cabbage patch": "groove", "jumping jacks": "jacks", "jacks": "jacks",
+               "side step": "sidestep", "sidestep": "sidestep", "lambada": "sidestep", "sway": "sway",
+               "charleston": "charleston", "chicken": "chicken", "macarena": "macarena", "robot": "dance"}
+DANCE = re.compile((r"^\W*(?:synth\W+)?(?:please\W+)?(?:can you\W+|could you\W+)?(?:do|dance|show me)\s+(?:the\s+|a\s+|some\s+)?"
+                    r"(%s)(?:\s+dance)?\W*(?:for me)?\W*(?:please)?\W*$") % "|".join(sorted(DANCE_WORDS, key=len, reverse=True)), re.I)
+DANCE_STOP = re.compile(r"^\W*(?:synth\W+)?(?:please\W+)?stop\s+dancing\W*(?:please)?\W*$", re.I)
+DANCE_S = 30.0
 
 SYSTEM = (
     "You are Synth, Claude speaking aloud through an animated avatar on Brett's monitor, like a video call. "
@@ -240,6 +248,13 @@ class Core:
             return "?"
         return None
 
+    def spoken_dance(self, text: str) -> str | None:
+        """A dance asked for aloud: the style name, "" for "stop dancing", None for anything else."""
+        m = DANCE.match(text)
+        if m:
+            return DANCE_WORDS[re.sub(r"\s+", " ", m.group(1).lower())]
+        return "" if DANCE_STOP.match(text) else None
+
     async def cancel(self) -> None:
         if self.task and not self.task.done():
             self.task.cancel()
@@ -253,6 +268,14 @@ class Core:
     async def turn(self, text: str, heard_id: str) -> dict:
         t0 = self.now()
         self._transcript(role="user", text=text)
+        style = self.spoken_dance(text)
+        if style is not None:                                        # a dance: done here, never sent to the model
+            line = "Okay." if style == "" else ("The robot." if style == "dance" else f"The {style}.")
+            self._say(line, heard_id, 0, None, [])
+            self._transcript(role="synth", text=line)
+            self.publish(make("dance", "core", seconds=DANCE_S, style=style) if style else make("dance", "core", seconds=0.0))
+            return {"spoken": [line], "screen": None, "emotion": None, "n": 1, "model": self.chat.model,
+                    "first_sentence_s": 0.0, "total_s": self.now() - t0}
         cmd = self.spoken_command(text)
         if cmd:                                                      # answered here, never sent to the model
             if cmd == "?":

@@ -3,6 +3,35 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.6.0] - 2026-12-15
+
+### Added
+- **Dance styles from motion capture (D44).** Eight looping dances retargeted offline from the CMU motion-capture
+  library onto Synth's 15 joints: twist, groove (the Cabbage Patch), jacks, sidestep, sway, charleston, and on request
+  only chicken and macarena; the hand-made robot dance stays as `dance`. `tools/robot/retarget.py` (numpy, no Blender)
+  reads the BVH takes, maps the human pose joint by joint, snaps it to key poses on the half-beats (held, then a quick
+  move: it stays a robot), keeps Synth facing the camera and pushes every key pose out of the helmet, ears and chest
+  (6 mm clearance). The clips are a generated table, `app/robot/mocap_clips.json`; the takes themselves are not in
+  the repo.
+- **The music picks the style.** `synth beat` now also measures how busy the music is (onsets per second, whatever
+  the volume) and when it changes section; `synth/styles.py` scores each dance on tempo fit (a clip may run in half or
+  double time to stay near the tempo it was captured at) and energy, holds a style for 32 beats, rotates among the
+  ones that fit about as well, and changes sooner on a new section. The style rides on the `dance` event; the robot
+  switches on the edge of an 8-beat phrase. `"styles": false` in `beat.json` keeps the hand-made dance.
+- **A style on request:** `synth dance --style twist` (`synth dance --list`), the MCP `dance` tool's `style`, or said
+  aloud in a call ("do the twist", "do the chicken dance", "stop dancing"). An asked style holds until the dance ends.
+  `synth robot --loop twist --bpm 130` previews one style with no bus.
+- **Idle moves.** After 30 s with nothing to do Synth now and then plays a mocap one-shot (stretch, wait, fidget,
+  laugh, bow, peekaboo, teapot, happy; 45–120 s apart, never the same twice running), stretches when it wakes from a
+  nap, and sometimes swaps the speech beat for a longer "explain" gesture. Any work, speech or listening stops the
+  move. `"idle_moves": false` in `robot.json` turns it off; all of them are `gesture` names (`synth send gesture bow`).
+
+### Notes
+- Checked from the window's log with the screen locked (styles switch over the bus on the phrase edge, idle moves
+  fire, 0.3 ms of script a frame); 78 tests. Brett, live (2026-12-16): the Charleston at 150 BPM at the disco "worked well". The other dances and the
+  idle moves are not yet judged on screen, and the chooser has only heard synthetic click tracks, not real music.
+- Motion data: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), created with funding from NSF EIA-0196217.
+
 ## [0.5.2] - 2026-12-15
 
 ### Fixed
@@ -106,6 +135,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.6.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.4.0...v0.5.0

@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-13, D43 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2026-12-15, D44 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode) and **the robot avatar window (R1 mesh + R2 renderer + R3 life)**. The sprite window (phase 2) and the LivePortrait face
 (phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
 before that commit). Phase 7 (D38–D41) and the backplates (D42) followed.
@@ -44,6 +44,14 @@ started by the `dance` event (`synth dance`, MCP `dance`), re-timed by `beat` ev
 **Music listener (D36):** `synth beat` hears the PC's output (WASAPI loopback), tracks tempo and beat phase, publishes
 `beat` {bpm, t0} once a second while locked and keeps a `dance` alive, so Synth dances to whatever is playing (lock in
 about 5 s, 136–138 BPM on Brett's sample).
+**Dance styles + idle moves (D44):** `tools/robot/retarget.py` turns CMU motion-capture takes (BVH) into clips in the
+same table format, offline: `app/robot/mocap_clips.json`, 8 dances + 9 one-shots, key poses on the half-beats held
+then snapped (robotic), facing locked to the camera, every key pose solved clear of the helmet (6 mm). The music
+listener measures onsets per second and section changes; `synth/styles.py` picks the dance by tempo fit (half / normal
+/ double time) and energy, holds it 32 beats and rotates; the pick rides on `dance` as `style`, an asked style
+(`synth dance --style`, MCP, "do the twist") wins until the dance ends; the window switches on an 8-beat phrase edge.
+Idle: a random mocap one-shot after 30 s idle, 45–120 s apart; a stretch on waking; `idle_moves` in `robot.json`.
+0.3 ms script per frame with a mocap dance. 78 tests.
 **Always-listening (D38, phase 7):** `synth ears` runs Silero VAD on the open mic, segments speech (0.7 s
 end-of-speech, 300 ms pre-roll) and Whispers it; while Synth speaks an onset must beat an echo gate (the voice's own
 loudness, lag and gain learned live) for 250 ms before it interrupts her — 26 false onsets per 30 s raw, 0 gated, on
@@ -136,6 +144,10 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   sweep (one material), the MCP `speak` tool cannot ask for a gesture yet (send `gesture` separately).
 - **Locations + backplates (D37, D42, D43):** confirmed live by Brett (2026-12-13): fullscreen works, "all looks good".
   Open only if it shows later: a 2× upscale of the wide plates if they look soft at 1920 px.
+- **Dance styles + idle moves (D44):** Brett, live (2026-12-16): the Charleston at 150 BPM "worked well". Still to
+  judge on screen: each other dance (`synth robot --loop NAME --bpm N`), the
+  snap-and-hold feel, how often the idle moves come, and the chooser with real music (only click tracks so far).
+  Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.
 - Voice: Brett picked `am_fenrir` +5 (O8 closed); in the voice process, to be heard in a call.
@@ -159,4 +171,5 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
 
 ## Designed, not built yet
 
-Nothing: phase 7, the Gemini backplates (D42) and fullscreen (D43) are built. Next is whatever Brett picks.
+Nothing: phase 7, the Gemini backplates (D42), fullscreen (D43) and the mocap dances (D44) are built. Next is
+whatever Brett picks.

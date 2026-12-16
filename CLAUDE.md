@@ -13,6 +13,17 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
+## Mocap dances + idle moves built (2026-12-15, D44; v0.6.0) — next: whatever Brett picks
+
+Eight dance styles and nine one-shots retargeted offline from CMU motion capture (no account; Mixamo needs an Adobe
+sign-in): `tools/robot/retarget.py` (`fetch`, `scan`, `build`; the `CLIPS` table at the top sets take, start, beat
+period) → `app/robot/mocap_clips.json`; `tools/robot/mocap_sheet.py NAME...` renders contact sheets to
+`tools/robot/mocap_sheets/`. Brett: "keep it robotic" (key poses held then snapped). `synth beat` picks the style from
+tempo + energy (`app/synth/styles.py`), `synth dance --style twist` / MCP / "do the twist" asks for one, `synth robot
+--loop NAME --bpm N` previews. Idle moves play after 30 s idle (`robot.json` `idle_moves`). Brett, live
+(2026-12-16, the Charleston at 150 BPM at the disco): "worked well". Still unseen: the other dances, the idle moves,
+the chooser on real music (click tracks only) and "do the twist" said in a call.
+
 ## Fullscreen built (2026-12-13, D43) — next: whatever Brett picks
 
 **F** in the robot window toggles fullscreen (remembered in `robot.json` `fullscreen`; `synth robot --fullscreen`). The
@@ -126,8 +137,8 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
-  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence), `~/.synth/quiet.json` (enabled, from, to, idle_minutes), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
-  `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`). Stop summaries are spoken by default; `synth send mute true`
+  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
+  `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
   clone / weights / engine and venvs under `spike/01_liveportrait/`, `spike/01b_fasterlp/`, `spike/05_mouthsync/`,
@@ -197,6 +208,7 @@ docs/                     design spec, spike plan, decisions, what is built; sam
 assets/source/robot/      Gemini views of Synth the robot (front.jpg master, side, back, three_quarter, head_side)
 tools/diagrams/           the architecture diagram script
 tools/robot/              build_synth.py: the robot mesh from the parts sheet (bpy venv) → assets/robot/synth.glb + previews/
+                          retarget.py: CMU mocap (BVH, fetched to mocap/, gitignored) → app/robot/mocap_clips.json; mocap_sheet.py
 tools/godot/              Godot 4.8 exe (gitignored; download from godotengine releases)
 assets/robot/             synth.glb (built) + previews/ (Cycles stills)
 spike/                    benchmark spike (done; RESULTS.md; 02 Whisper, 03 Kokoro, 04 Agent SDK, common)

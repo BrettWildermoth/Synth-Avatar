@@ -15,7 +15,8 @@ mirrors what Claude Code is doing while you work. Everything runs locally except
   (an echo gate keeps her own voice from interrupting her).
 - **A robot that reacts.** A chibi retro robot rendered in Godot 4.8 at 60 fps: a code-drawn face on the helmet screen,
   glowing mouth bars driven by the voice, ear rings and a chest lamp as status lights, gesture clips (wave, nod, shrug,
-  point, bounce, thinking, listening lean) and procedural idle life. Ten states, three moods, a dance.
+  point, bounce, thinking, listening lean), procedural idle life and idle moves (a stretch, a bow, a laugh) when there
+  is nothing to do. Ten states, three moods, nine dance styles (eight retargeted from motion capture).
 - **Claude Code integration.** Hooks post every tool call to a local event bus, so Synth is thinking, working or
   idle as Claude Code is; an MCP server gives Claude `speak`, `set_state`, `show_caption`, `set_mute`, `set_scene`,
   `set_model`, `dance` and `get_status`.
@@ -23,7 +24,7 @@ mirrors what Claude Code is doing while you work. Everything runs locally except
   office, factory, disco), switched live by voice, event or key. A windowed 480 × 800 mode and a fullscreen mode.
 - **Model switching** by voice ("use Opus"), escalation of hard questions from Haiku to Opus, a transcript window
   and a daily transcript file, quiet hours and an idle nap, and a music listener that makes Synth dance to whatever
-  the PC is playing.
+  the PC is playing, in a style picked from its tempo and energy.
 
 ![The robot mesh](assets/robot/previews/strip.png)
 
@@ -109,7 +110,7 @@ cd ..\..
 :: 4. Kokoro: put kokoro-v1.0.onnx and voices-v1.0.bin in app\models\kokoro\
 
 :: 5. check
-app\.venv\Scripts\python -m pytest -q app\tests        # 68 tests, no GPU needed
+app\.venv\Scripts\python -m pytest -q app\tests        # 78 tests, no GPU needed
 app\.venv\Scripts\synth voice --test "Hello"            # speaks one line (GPU or CPU)
 app\.venv\Scripts\synth robot --screenshot r.png        # renders the window to a PNG and quits
 ```
@@ -172,7 +173,10 @@ Useful one-liners:
 app\.venv\Scripts\synth say "Hello" --emotion happy     # the voice alone
 app\.venv\Scripts\synth send scene disco                 # studio moon beach city office factory disco
 app\.venv\Scripts\synth send model opus                  # haiku / sonnet / opus
-app\.venv\Scripts\synth dance --seconds 30 --bpm 136
+app\.venv\Scripts\synth dance --seconds 30 --bpm 136     # the music listener's pick, else the robot dance
+app\.venv\Scripts\synth dance --style twist --seconds 30  # `synth dance --list` shows the styles
+app\.venv\Scripts\synth robot --loop charleston --bpm 150 # preview one style, no bus needed
+app\.venv\Scripts\synth send gesture bow                  # any one-shot clip, the idle moves included
 app\.venv\Scripts\synth send mute true                   # silence; `synth send quiet off` lifts quiet hours
 app\.venv\Scripts\synth robot --demo                     # every state, mood and gesture, 3 s each
 app\.venv\Scripts\synth robot --fullscreen --scene city
@@ -190,9 +194,9 @@ Everything lives in `~/.synth/` as JSON and is created with defaults on first us
 | `voice.json` | voice, `pitch` (semitones), `device` (unset = the Windows default output, followed when it changes) |
 | `ears.json` | push-to-talk key, mic `device` (unset = the Windows default mic, followed when it changes), Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs |
 | `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log` |
-| `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe |
+| `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe, `idle_moves` (default true) |
 | `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20) |
-| `beat.json` | `auto`, loopback device, `min_confidence` |
+| `beat.json` | `auto`, loopback device, `min_confidence`, `styles` (default true: the music picks the dance) |
 | `up.json` | ears exe, services to skip |
 
 ## Repository layout
@@ -203,8 +207,9 @@ app/robot/        the Godot 4.8 project: main.gd, face.gd, gestures.gd, scenes.g
 app/ears/         the Whisper environment (own pyproject, CUDA 12 wheels)
 assets/robot/     synth.glb (the mesh) and Cycles preview stills
 assets/source/    the Gemini reference views of the robot and the backplate pictures
-docs/             design spec, spike plan and results, decisions (D1–D43), architecture (current), briefs, samples/
-tools/robot/      build_synth.py (the mesh from the parts sheet) and pose_check.py (numeric pose solver)
+docs/             design spec, spike plan and results, decisions (D1–D44), architecture (current), briefs, samples/
+tools/robot/      build_synth.py (the mesh from the parts sheet), pose_check.py (numeric pose solver), retarget.py
+                  (motion capture → app/robot/mocap_clips.json) and mocap_sheet.py (contact sheets of the clips)
 tools/diagrams/   the architecture diagram script
 spike/            the benchmark spike that chose the stack (Whisper, Kokoro, Agent SDK) with its results
 ```

@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> None:
     ro.add_argument("--state", help="fixed state for a screenshot (idle, listening, thinking, ...)")
     ro.add_argument("--emotion", help="fixed emotion for a screenshot")
     ro.add_argument("--gesture", help="one-shot clip for a screenshot (wave, nod, shrug, point, bounce)")
+    ro.add_argument("--loop", metavar="CLIP", help="dance one style until the window closes, no bus needed (`synth dance --list`)")
+    ro.add_argument("--bpm", type=float, help="tempo for --loop (default 120)")
     ro.add_argument("--at", type=float, default=0.5, help="seconds into the gesture at the screenshot (default 0.5)")
     ro.add_argument("--scene", help="location: studio moon beach city office factory disco (default from robot.json)")
     ro.add_argument("--transcript", dest="transcript", action="store_true", default=None, help="show the transcript window (Tab toggles it)")
@@ -56,9 +58,12 @@ def main(argv: list[str] | None = None) -> None:
     sy = sub.add_parser("say", help="publish a say request for the voice process, e.g. `synth say \"Hello Brett\"`")
     sy.add_argument("text")
     sy.add_argument("--emotion", choices=("neutral", "happy", "puzzled", "concerned"))
-    d = sub.add_parser("dance", help="the robot dances, e.g. `synth dance --seconds 30 --bpm 136`; `synth dance --stop`")
+    d = sub.add_parser("dance", help="the robot dances, e.g. `synth dance --seconds 30 --bpm 136 --style twist`; "
+                                     "`synth dance --list`; `synth dance --stop`")
     d.add_argument("--seconds", type=float, default=16.0)
     d.add_argument("--bpm", type=float, default=120.0)
+    d.add_argument("--style", help="a dance style (see --list); without it the music listener picks, else the hand-made dance")
+    d.add_argument("--list", action="store_true", help="print the dance styles and quit")
     d.add_argument("--stop", action="store_true")
     s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`, `synth send quiet off`")
     s.add_argument("type")
@@ -107,7 +112,7 @@ def main(argv: list[str] | None = None) -> None:
         from .robot import run as robot_run
         sys.exit(robot_run(screenshot=a.screenshot, bench=a.bench, windowed=a.windowed, top=a.top, demo=a.demo,
                            state=a.state, emotion=a.emotion, gesture=a.gesture, at=a.at, scene=a.scene, transcript=a.transcript,
-                           backplates=a.backplates, fullscreen=a.fullscreen, size=a.size))
+                           backplates=a.backplates, fullscreen=a.fullscreen, size=a.size, loop=a.loop, bpm=a.bpm))
     elif a.cmd == "voice":
         from .voice import run as voice_run
         voice_run(a.test)
@@ -130,9 +135,18 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "dance":
         from .bus import ensure_running, post
         from .events import make
+        from .styles import dances
+        if a.list:
+            for name, c in dances().items():
+                print("%-11s %5.0f BPM  energy %.2f  %s%s" % (name, c["bpm"], c["energy"], c.get("about", ""),
+                                                             "" if c.get("auto", True) else "  (on request only)"))
+            return
+        if a.style and a.style not in dances():
+            sys.exit(f"unknown style {a.style!r}: one of {', '.join(dances())}")
         if not ensure_running():
             sys.exit("bus not running and could not be started")
-        print(post("/event", make("dance", "cli", seconds=0.0 if a.stop else a.seconds, bpm=a.bpm)))
+        extra = {"style": a.style} if a.style and not a.stop else {}
+        print(post("/event", make("dance", "cli", seconds=0.0 if a.stop else a.seconds, bpm=a.bpm, **extra)))
     elif a.cmd == "send":
         from .bus import ensure_running, post
         from .events import make

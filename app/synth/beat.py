@@ -7,7 +7,12 @@ published as `t0` (wall clock), so the robot predicts ahead and the capture late
 published once a second while locked (tempo steady within 2 BPM for 3 s and the periodicity strong); with `auto` a
 `dance` is kept alive in 4 s refreshes while locked and Synth is not speaking (its own voice comes through the loopback
 too). Silence, speech and noise never lock. `synth beat --file x.wav` runs the tracker on a file and prints what it
-hears. Config: ~/.synth/beat.json {auto, device (substring of the loopback name), min_confidence, publish_s}.
+hears. Config: ~/.synth/beat.json {auto, device (substring of the loopback name), min_confidence, publish_s, styles}.
+
+Dance styles (D44): `Tracker.features()` measures the music over the same window (onsets per second -> energy 0..1,
+share of the spectrum below ~200 Hz, a jump in loudness or bass = a new section) and `styles.Chooser` turns tempo +
+energy into the looping clip that suits it; the `dance` refreshes carry it as `style`. `styles: false` keeps the
+hand-made dance.
 """
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ import numpy as np
 
 from .bus import HOST, PORT
 from .events import make
+from .styles import Chooser
 
 log = logging.getLogger("synth.beat")
 CFG = Path.home() / ".synth" / "beat.json"
@@ -33,7 +39,7 @@ BPM_CENTRE, BPM_SIGMA = 118.0, 0.45  # preference: gaussian in log2(bpm), sigma 
 
 
 def config() -> dict:
-    d = {"auto": True, "device": None, "min_confidence": 0.3, "publish_s": 1.0, "dance_s": 4.0}
+    d = {"auto": True, "device": None, "min_confidence": 0.3, "publish_s": 1.0, "dance_s": 4.0, "styles": True}
     if CFG.exists():
         d.update(json.loads(CFG.read_text(encoding="utf-8")))
     return d
@@ -61,6 +67,9 @@ class Tracker:
         n = int(WINDOW_S * FRAME_HZ)
         self.env = deque(maxlen=n)                       # onset strength per frame
         self.t = deque(maxlen=n)                         # wall time of each frame's end
+        self.loud = deque(maxlen=n)                      # log spectrum sum per frame (loudness, for section changes)
+        self.bass = deque(maxlen=n)                      # share of the spectrum in the bands below ~200 Hz
+        self.n_low = max(1, int(np.searchsorted(self.edges * sr / n_fft, 200.0)))
         self.frames = 0
         self.history: deque[tuple[float, float, float]] = deque(maxlen=8)   # (time, bpm, confidence) of estimates
         self.last: dict | None = None
@@ -73,6 +82,9 @@ class Tracker:
             frame = self.buf[: self.n_fft] * self.win
             spec = np.abs(np.fft.rfft(frame))
             bands = np.add.reduceat(spec, self.edges[:-1]) if len(self.edges) > 1 else spec[None]
+            total = float(bands.sum())
+            self.loud.append(float(np.log10(total + 1e-6)))
+            self.bass.append(float(bands[: self.n_low].sum() / total) if total > 1e-6 else 0.0)
             bands = np.log1p(bands * 20.0)
             flux = float(np.maximum(bands - self.prev_bands, 0.0).sum()) if self.prev_bands is not None else 0.0
             self.prev_bands = bands
@@ -132,6 +144,28 @@ class Tracker:
 
     min_conf = 0.3
 
+    def features(self) -> dict | None:
+        """What the music is like over the window, whatever the volume: {energy, bass, onsets, section}.
+
+        onsets = onset peaks per second (peaks of the flux above mean + half a deviation, 50 ms apart at least);
+        energy maps 2..8 per second onto 0..1 (a bare four-on-the-floor at 120 BPM is 2, sixteenths are 8).
+        section = the last 2 s differ from the 4 s before by 6 dB of loudness or 0.12 of bass share."""
+        if len(self.env) < int(6.0 * FRAME_HZ):
+            return None
+        env = np.asarray(self.env, dtype=np.float64)
+        thr = env.mean() + 0.5 * env.std()
+        peak = (env[1:-1] > thr) & (env[1:-1] > env[:-2]) & (env[1:-1] >= env[2:])
+        idx = np.flatnonzero(peak)
+        if len(idx):
+            idx = idx[np.concatenate(([True], np.diff(idx) >= 5))]
+        onsets = len(idx) / (len(env) / FRAME_HZ)
+        loud, bass = np.asarray(self.loud), np.asarray(self.bass)
+        a, b = -int(2.0 * FRAME_HZ), -int(6.0 * FRAME_HZ)
+        section = bool(abs(loud[a:].mean() - loud[b:a].mean()) * 20.0 >= 6.0
+                       or abs(bass[a:].mean() - bass[b:a].mean()) >= 0.12)
+        return {"energy": round(float(np.clip((onsets - 2.0) / 6.0, 0.0, 1.0)), 2), "bass": round(float(bass.mean()), 2),
+                "onsets": round(onsets, 1), "section": section}
+
 
 # -- offline -----------------------------------------------------------------------------------------------------------
 def run_file(path: str | Path, min_conf: float = 0.3) -> list[dict]:
@@ -144,6 +178,7 @@ def run_file(path: str | Path, min_conf: float = 0.3) -> list[dict]:
     tr = Tracker(sr)
     tr.min_conf = min_conf
     out = []
+    chooser = Chooser()
     chunk = sr // FRAME_HZ
     next_est, next_print = 1.0, 1.0
     for i in range(0, len(x) - chunk, chunk):
@@ -154,9 +189,13 @@ def run_file(path: str | Path, min_conf: float = 0.3) -> list[dict]:
             e = tr.estimate(t_end)
             if e and t_end >= next_print:
                 next_print += 1.0
-                out.append(dict(e, t=round(t_end, 1)))
-                print("%5.1f s  %6.1f BPM  conf %.2f  %s  last beat %.3f" % (t_end, e["bpm"], e["confidence"],
-                                                                            "LOCKED" if e["locked"] else "      ", e["t0"]))
+                f = tr.features() or {}
+                style = chooser.pick(e["bpm"], f["energy"], t_end, f["section"]) if e["locked"] and f else ""
+                out.append(dict(e, t=round(t_end, 1), style=style, **f))
+                print("%5.1f s  %6.1f BPM  conf %.2f  %s  last beat %.3f  onsets %4.1f/s  energy %.2f  bass %.2f %s %s"
+                      % (t_end, e["bpm"], e["confidence"], "LOCKED" if e["locked"] else "      ", e["t0"],
+                         f.get("onsets", 0.0), f.get("energy", 0.0), f.get("bass", 0.0),
+                         "SECTION" if f.get("section") else "       ", style))
     return out
 
 
@@ -227,6 +266,8 @@ class Listener:
         self.next_pub = 0.0
         self.next_dance = 0.0
         self.locked = False
+        self.chooser = Chooser() if cfg.get("styles", True) else None
+        self.style = ""
 
     def handle(self, ev: dict) -> None:
         t = ev.get("type")
@@ -251,18 +292,29 @@ class Listener:
         self.next_est = now + 0.5
         with self.lock:
             e = self.tracker.estimate(now)
+            f = self.tracker.features() if self.chooser else None
         if not e:
             return
         if e["locked"] != self.locked:
             self.locked = e["locked"]
             log.info("%s at %.1f BPM (confidence %.2f)", "locked" if self.locked else "lost the beat", e["bpm"], e["confidence"])
         if not self.locked:
+            if self.chooser:
+                self.chooser.reset()                                 # the next song starts from its best fit
             return
         if now >= self.next_pub:
             self.next_pub = now + float(self.cfg["publish_s"])
+            extra = {}
+            if self.chooser and f:
+                style = self.chooser.pick(e["bpm"], f["energy"], now, f["section"])
+                if style != self.style:
+                    self.style = style
+                    log.info("style -> %s (%.1f BPM, energy %.2f, %.1f onsets/s%s)", style, e["bpm"], f["energy"],
+                             f["onsets"], ", new section" if f["section"] else "")
+                extra["style"] = style
             if self.cfg["auto"] and not self.speaking and now >= self.next_dance:
                 self.next_dance = now + float(self.cfg["dance_s"]) / 2.0
-                self.publish(make("dance", "beat", seconds=float(self.cfg["dance_s"]), bpm=e["bpm"]))
+                self.publish(make("dance", "beat", seconds=float(self.cfg["dance_s"]), bpm=e["bpm"], **extra))
             self.publish(make("beat", "beat", bpm=e["bpm"], t0=e["t0"]))
 
 

@@ -19,3 +19,7 @@ app/face/
 test recordings/
 tools/godot/
 tools/robot/poses/
+
+# mocap spike: source BVH files (fetched by tools/robot/retarget.py) and preview sheets
+tools/robot/mocap/
+tools/robot/mocap_sheets/

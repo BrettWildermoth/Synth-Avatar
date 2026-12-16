@@ -27,6 +27,8 @@ var interrupted := false
 var dance_until := -1.0            # `dance` event: dancing while now < dance_until (D35)
 var dance_bpm := 120.0
 var dance_t0 := 0.0                # wall time of a downbeat (the clip phase runs from here)
+var dance_style := ""              # `style` of the music listener's dance events (D44); "" = the hand-made dance
+var dance_asked := ""              # a style asked for (cli, MCP, voice): wins until the dance ends
 var scene := ""                    # `scene` event: location preset wanted (O10)
 var ears_open := true              # `listen` event: the ears are listening (D38); closed = dim ear rings
 var lines: Array[Dictionary] = []  # heard / transcript / model / interrupt / error events for the transcript window (D40)
@@ -116,10 +118,17 @@ func handle(ev: Dictionary, now: float) -> void:
 				dance_bpm = clampf(float(ev["bpm"]), 40.0, 240.0)
 			if secs <= 0.0:
 				dance_until = -1.0
+				dance_asked = ""
 			else:
 				if now >= dance_until:
 					dance_t0 = now                      # a fresh dance starts on the beat
+					dance_asked = ""
+					dance_style = ""
 				dance_until = now + secs
+				if ev.get("source", "") == "beat":
+					dance_style = str(ev.get("style", dance_style))
+				else:
+					dance_asked = str(ev.get("style", ""))
 		"scene":
 			scene = str(ev.get("name", ""))
 		"beat":                                   # live tempo + phase from a music listener (later)
@@ -149,4 +158,5 @@ func current(now: float) -> Dictionary:
 	var lvl := level if (is_speaking and now - mouth_at < MOUTH_HOLD) else 0.0
 	return {"state": state, "emotion": em, "speaking": is_speaking, "level": lvl, "shape": shape,
 			"caption": cap, "caption_alpha": cap_alpha, "muted": muted, "connected": connected,
-			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0, "ears_open": ears_open}
+			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0, "ears_open": ears_open,
+			"style": dance_asked if dance_asked != "" else dance_style}

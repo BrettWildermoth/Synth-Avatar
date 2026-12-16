@@ -10,10 +10,13 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from .styles import dances, shots
+
 V = 0
 STATES = ("idle", "listening", "thinking", "working", "speaking", "happy", "puzzled", "concerned", "error", "sleeping")
 EMOTIONS = ("neutral", "happy", "puzzled", "concerned")
-GESTURES = ("wave", "nod", "shrug", "point", "bounce", "beat", "nod_small")   # robot clips (R3, D34)
+GESTURES = ("wave", "nod", "shrug", "point", "bounce", "beat", "nod_small",   # robot clips (R3, D34)
+            *shots())                                                         # + the mocap one-shots (idle, talk; D44)
 SCENES = ("studio", "moon", "beach", "city", "office", "factory", "disco")    # robot locations (O10, D37)
 MODELS = ("haiku", "sonnet", "opus")                                          # call-mode model switching (D39)
 SOURCES = ("hook", "mcp", "core", "display", "cli", "bus")
@@ -36,7 +39,8 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "interrupt": (),                   # ears: Brett pressed to talk -> voice stops, core cancels
     "shutdown": (),                    # launcher (synth up, Esc): every service closes itself and exits; the bus stays
     "gesture": ("name",),              # robot: play a one-shot clip (GESTURES)
-    "dance": (),                       # robot: dance for `seconds` (default 16, 0 stops) at `bpm` (default 120) (D35)
+    "dance": (),                       # robot: dance for `seconds` (default 16, 0 stops) at `bpm` (default 120) (D35);
+                                       # + style = a looping clip (styles.dances(); from the music listener or asked, D44)
     "beat": ("bpm",),                  # robot: live tempo from a music listener (later); + t0 = wall time of a downbeat
     "scene": ("name",),                # robot: switch the location (SCENES)
     "listen": ("open",),               # ears: always-listening open / closed (D38); the robot dims the ear rings
@@ -78,6 +82,8 @@ def validate(ev: Any) -> str | None:
         return f"{t}: bpm must be 40..240"
     if t == "dance" and "seconds" in ev and not (isinstance(ev["seconds"], (int, float)) and ev["seconds"] >= 0):
         return "dance: seconds must be >= 0"
+    if t == "dance" and "style" in ev and ev["style"] not in dances():
+        return f"unknown dance style {ev['style']!r} (one of: {', '.join(dances())})"
     if t == "speech" and ev["phase"] not in ("start", "end"):
         return f"speech: bad phase {ev['phase']!r}"
     if t == "mouth" and not (isinstance(ev["level"], (int, float)) and 0 <= ev["level"] <= 1):
