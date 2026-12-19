@@ -13,7 +13,7 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Six more dances built (2026-12-19, D45; v0.7.0) — next: Brett judges them live
+## Six more dances built (2026-12-19, D45; v0.7.0) — next: dance camera + disco (Brett's ask, plan first)
 
 15 dance styles now: russian, conductor, drums, twists, jog, squats join the D44 set (all auto-picked; `synth dance
 --style russian`, "do the Russian dance" / "air drums" / "side twists" / "the conductor" / "squats" / "the running
@@ -21,7 +21,10 @@ man"). Picked from a scan of 33 CMU takes; the dropped ones and why are in D45. 
 FILE` on candidates (good: beat strength > 0.5, sway < ~120 mm), add trial rows to `CLIPS`, `build NAME...`,
 `mocap_sheet.py NAME... --n 8`, look at the sheets (a window with the dancer standing still or bending to the floor
 means t0 is off: move it by a few seconds and rebuild). The BVH takes live in `tools/robot/mocap/` (gitignored):
-`retarget.py fetch` pulls every file named in `CLIPS` from the github mirror. Not yet judged live by Brett.
+`retarget.py fetch` pulls every file named in `CLIPS` from the github mirror. Brett, live (2026-12-19): "they all look
+good". The bus re-reads `mocap_clips.json` when it changes (no `synth bus --restart` for new clips; the window still
+loads them at start). **Brett's next asks (2026-12-19):** switch the location to the disco while a dance plays, and a
+camera that moves like a music video during dances instead of the static framing. Plan before code.
 
 ## Mocap dances + idle moves built (2026-12-15, D44; v0.6.0)
 

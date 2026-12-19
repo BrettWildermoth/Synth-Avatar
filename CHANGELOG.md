@@ -20,8 +20,12 @@ All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`)
 ### Notes
 - CLAUDE.md: after a `git pull` that touches `app/synth/`, `synth bus --restart` as well as `synth up` (an old bus
   rejected the new gesture names with 400 while the new voice announced them).
-- Brett, live (2026-12-19): the seven D44 dances and the nine one-shots "look good". The six new ones are built from
-  contact sheets and not yet judged live.
+- Brett, live (2026-12-19): the seven D44 dances and the nine one-shots "look good"; the six new ones, on the window
+  after the bus fix below: "they all look good".
+
+### Fixed
+- The bus re-reads `mocap_clips.json` when its mtime changes, so a clip built after the bus started is accepted
+  (the six were rejected with 400 until a restart). The window still loads its clips at start.
 
 ## [0.6.0] - 2026-12-15
 

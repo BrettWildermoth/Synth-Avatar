@@ -148,7 +148,7 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   the seven other dances shown over the bus and the nine one-shots triggered by name, "they look good". Still to
   judge: how often the idle moves come in real use, and the chooser with real music (only click tracks so far).
 - **Six more dances (D45, 2026-12-19):** russian, conductor, drums, twists, jog, squats, from a scan of 33 CMU takes;
-  15 styles in all. Brett to judge them live (`synth dance --style russian`, after a `synth up` restart).
+  15 styles in all. Brett, live (2026-12-19): "they all look good". Next asks: disco while dancing, a moving camera.
   Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.
