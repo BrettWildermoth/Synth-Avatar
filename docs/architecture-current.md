@@ -76,8 +76,9 @@ disables it. Outside the window 20 idle minutes send her to sleep (nothing muted
 "Hey Synth" makes him active (every utterance is a prompt, the clock restarts at the end of each answer); 30 s
 without a prompt makes him idle (dim ear rings), where the ears transcribe each onset silently and let through
 only what opens with his name; anything else (the song's words, someone else) is dropped. The music listener's
-dances are dropped by the bus until he has been idle 30 s; asked-for dances pass. `quiet.json` `active_s`,
-`dance_idle_s`; `ears.json` `wake`; `synth send mode active|idle`.
+dances are dropped by the bus until he has been idle 30 s; asked-for dances pass. With music on the VAD never
+pauses, so a running capture is Whispered every 2 s for his name (v0.9.1). `quiet.json` `active_s`,
+`dance_idle_s`; `ears.json` `wake`, `wake_poll_s`, `wake_window_s`, `wake_tail_s`; `synth send mode active|idle`.
 Restless feet: small steps in place every 7–15 s. **Locations (D37):** `scenes.gd` builds seven presets from primitives
 (studio, moon, beach, city, office behind a desk, factory, disco with beat-driven lights), switched live by the `scene` event,
 `robot.json`, MCP `set_scene` or `--scene`. **Backplates (D42):** Brett's Gemini pictures on an unshaded quad far behind
@@ -167,9 +168,10 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   phrase clock), the second flashed back to the moon (v0.8.2 holds the disco through gaps): "that has resolved the
   issue".
 - **Active / idle attention (D47, 2026-12-19):** built to Brett's process (press or "Hey Synth" → active, 30 s →
-  idle, idle 30 s + music → dance). Brett to judge live: a restart of `synth up` and `synth bus --restart`, then
-  music, a wait of a minute, a dance; "Hey Synth, stop" should end it and the disco; whether Whisper spells his
-  name one of the five ways in `wake`.
+  idle, idle 30 s + music → dance). Brett, live (2026-12-19): he danced after about a minute and "Hey Synth, stop"
+  ended it, after a few tries; v0.9.1 polls the running capture for his name every 2 s (music keeps the VAD voiced,
+  so captures ran to 30 s). Still to judge: the fix live, and whether Whisper spells his name one of the five ways
+  in `wake` (the ears log "not for me" with the text it heard).
   Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.

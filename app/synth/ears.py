@@ -23,6 +23,8 @@ Idle attention (D47): the bus publishes `mode` active | idle (snapshot too). In 
 the capture is transcribed and only an utterance that opens with his name (`wake` spellings, an optional hey / ok /
 okay in front) gets through, as a press would: `interrupt`, `state listening`, `heard` with the words after the name
 ("Hey Synth" alone when nothing followed). Anything else is dropped and logged. A press works in either mode.
+Music keeps the VAD voiced, so while a capture runs the last `wake_window_s` is Whispered every `wake_poll_s` and
+his name anywhere in it (after hey / okay / ...) wakes him at once; the prompt then ends at silence or `wake_tail_s`.
 The mic is the Windows default input and follows it when it changes (a headset plugged in), unless `device` is set.
 Config ~/.synth/ears.json: key (ctrl_r), device (mic index/name), model (small.en), glossary, min_hold, mode
 (auto | ptt), open, wake, vad_on/vad_off, start_frames, end_silence, pre_roll, min_speech, max_speech, min_dbfs,
@@ -58,21 +60,25 @@ DEFAULTS = {"key": "ctrl_r", "device": None, "model": "small.en", "glossary": GL
             "vad_on": 0.5, "vad_off": 0.35, "start_frames": 3, "end_silence": 0.7, "pre_roll": 0.3,
             "min_speech": 0.4, "max_speech": 30.0, "min_dbfs": -55.0,
             "barge_frames": 8, "echo_k": 2.5, "echo_corr": 0.5,
-            "wake": ["synth", "cynth", "sinth", "cinth", "synths"]}      # how Whisper spells his name (D47)
+            "wake": ["synth", "cynth", "sinth", "cinth", "synths"],      # how Whisper spells his name (D47)
+            "wake_poll_s": 2.0, "wake_window_s": 4.0, "wake_tail_s": 5.0}   # idle: listen for the name mid-capture
 ECHO_LAG_MAX = 0.4                                                # s: acoustic + buffer delay searched for the gate
 ECHO_HANG = 0.5                                                   # s: the gate stays strict this long after speech end
 CORR_FRAMES = 16                                                  # 0.5 s window for the envelope correlation
-WAKE_LEAD = r"^\W*(?:hey|hi|hello|ok|okay|yo|oi)?\W*(?:%s)\b\W*"      # "Hey Synth, ..." / "Synth." / "okay synth"
+WAKE_LEAD = r"hey|hi|hello|ok|okay|yo|oi"
+WAKE = r"(?:^\W*(?:%s)?|\b(?:%s))\W*(?:%%s)\b\W*" % (WAKE_LEAD, WAKE_LEAD)   # "Synth, ..." at the start; "hey Synth" anywhere
 WAKE_ALONE = "Hey Synth"                                          # what Claude hears when only the name was said
 
 
 def wake_re(words) -> re.Pattern:
-    return re.compile(WAKE_LEAD % "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)), re.I)
+    return re.compile(WAKE % "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)), re.I)
 
 
 def wake_text(text: str, rx: re.Pattern) -> str | None:
-    """The prompt after the wake phrase ("Hey Synth" when nothing followed), or None when it was not for him."""
-    m = rx.match(text)
+    """The prompt after the wake phrase ("Hey Synth" when nothing followed), or None when it was not for him.
+    His name opens the text, or follows a lead word (hey / okay / ...) anywhere: with music on, Whisper puts the
+    song's words before it."""
+    m = rx.search(text)
     if not m:
         return None
     rest = text[m.end():].strip()
@@ -138,6 +144,8 @@ class Listener:
         self.mode = "active"                                          # bus attention (D47); idle = wake phrase first
         self.wake = wake_re(c["wake"])
         self.quiet = False                                            # this capture tells the bus nothing until heard
+        self.woke_at = -1.0                                           # a mid-capture poll heard his name at this time
+        self.next_poll = 0.0
         self.synth_speaking = False
         self.speech_end_at = -1e9
         self.ref: collections.deque = collections.deque(maxlen=120)   # (t, rms) from the voice's mouth events, 4 s
@@ -263,6 +271,7 @@ class Listener:
             if self.run >= need and self.armed:
                 self.armed = False
                 self.quiet = self.mode == "idle" and not strict      # idle (D47): nothing until the words are known
+                self.woke_at, self.next_poll = -1.0, now + c["wake_poll_s"]
                 if strict:
                     log.info("barge-in %s", self.last_gate)
                     self.publish(make("interrupt", "core"))
@@ -275,9 +284,30 @@ class Listener:
         self.buf.append(frame)
         self.silence = self.silence + 1 if p < c["vad_off"] else 0
         secs = len(self.buf) * FRAME / SR
-        if self.silence * FRAME / SR >= c["end_silence"] or secs >= c["max_speech"]:
+        if self.quiet and now >= self.next_poll:                     # idle: listen for his name as the capture grows
+            self.next_poll = now + c["wake_poll_s"]
+            self._poll(now)
+        done = self.silence * FRAME / SR >= c["end_silence"] or secs >= c["max_speech"] \
+            or (self.woke_at >= 0.0 and now - self.woke_at >= c["wake_tail_s"])
+        if done:
             return self._finish(secs)
         return None
+
+    def _poll(self, now: float) -> None:
+        """Idle mode, mid-capture: Whisper the last `wake_window_s` and wake on his name anywhere in it. Music keeps
+        the VAD voiced for the whole song, so waiting for the capture to end meant waiting for `max_speech` (Brett
+        needed several "Hey Synth"s, 2026-12-19). After the wake the prompt ends at silence or `wake_tail_s`."""
+        n = max(1, int(self.cfg["wake_window_s"] * SR / FRAME))
+        tail = self.buf[-n:]
+        text = self.transcribe(np.concatenate(tail)).strip()
+        if not text or not self.wake.search(text):
+            return
+        log.info("woke on %r", text)
+        self.quiet, self.woke_at = False, now
+        self.buf = list(tail)                                         # keep from the window that held his name
+        self.voiced_from = 0
+        self.publish(make("interrupt", "core"))
+        self.publish(make("state", "core", state="listening"))
 
     def _finish(self, secs: float) -> str | None:
         audio = np.concatenate(self.buf)
@@ -289,28 +319,33 @@ class Listener:
             if not self.quiet:
                 self.publish(make("state", "core", state="idle"))
             return None
-        if self.quiet:
-            return self._wake(audio, spoken)
+        if self.quiet or self.woke_at >= 0.0:
+            return self._wake(audio, spoken, woke=self.woke_at >= 0.0)
         return hear(self.publish, self.transcribe, audio, held_s=round(spoken, 2))
 
-    def _wake(self, audio: np.ndarray, spoken: float) -> str | None:
-        """Idle mode (D47): only an utterance that opens with his name gets through, as a press would: interrupt,
-        listening, then `heard` with what followed the name ("Hey Synth" alone when nothing did)."""
+    def _wake(self, audio: np.ndarray, spoken: float, woke: bool = False) -> str | None:
+        """Idle mode (D47): only an utterance with his name gets through, as a press would: interrupt, listening,
+        then `heard` with what followed the name ("Hey Synth" alone when nothing did). `woke`: a poll already heard
+        the name and published the first two; whatever Whisper makes of the whole capture is the prompt."""
         t = time.time()
         text = self.transcribe(audio).strip()
         ms = (time.time() - t) * 1000
         rest = wake_text(text, self.wake) if text else None
         if rest is None:
-            if text:
-                log.info("not for me: %r", text)
-            return None
-        self.publish(make("interrupt", "core"))
-        self.publish(make("state", "core", state="listening"))
+            if not woke:
+                if text:
+                    log.info("not for me: %r", text)
+                return None
+            rest = text or WAKE_ALONE
+        if not woke:
+            self.publish(make("interrupt", "core"))
+            self.publish(make("state", "core", state="listening"))
         self.publish(make("heard", "core", text=rest, utt_id=f"h{uuid.uuid4().hex[:8]}", ms=round(ms),
                           held_s=round(spoken, 2), wake=True))
         return rest
 
     def drop(self) -> None:
+        self.woke_at = -1.0
         if self.buf is not None:
             self.buf = None
             if not self.quiet:

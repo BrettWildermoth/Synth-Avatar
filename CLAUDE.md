@@ -13,7 +13,7 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Active / idle attention built (2026-12-19, D47; v0.9.0) — next: Brett judges it live
+## Active / idle attention built (2026-12-19, D47; v0.9.1) — next: Brett judges the wake fix live
 
 Brett's process once the dance camera worked: **PTT or "Hey Synth" → active → 30 s without a prompt → idle → idle 30 s
 & music → dance**; in active mode every utterance is a prompt and the clock restarts at the end of each answer.
@@ -24,8 +24,12 @@ the ears publish nothing on an onset: the capture is transcribed and only an utt
 through (`wake_text()`, spellings in `ears.json` `wake`) as interrupt + listening + `heard` {text after the name, or
 "Hey Synth" alone; wake: true}; the rest is logged "not for me". PTT and barge-in while he speaks are unchanged.
 Rings dim in idle mode (look.gd); a dance Brett ended cuts back from the disco after 1.5 s (`dance_cut` in bus.gd).
-86 tests. **Brett still to judge live** (restart `synth up` and `synth bus --restart`): the first dance should come
-about a minute after the last exchange; "Hey Synth, stop" ends it; add any other spelling Whisper gives to `wake`.
+87 tests. **Brett, live (2026-12-19):** he danced after about a minute and "Hey Synth, stop" ended it, but it took a
+few "Hey Synth"s: the name was only looked for when a capture ended, and music keeps the VAD voiced so captures ran
+to `max_speech` 30 s. **v0.9.1:** in idle mode `_poll()` Whispers the last 4 s of a running capture every 2 s and his
+name anywhere after a lead word (hey / okay / ...) wakes him at once; the prompt ends at silence or 5 s later
+(`ears.json` `wake_poll_s`, `wake_window_s`, `wake_tail_s`). Needs a restart of `synth up` (the ears). Still to judge:
+the fix live; add any other spelling Whisper gives (the ears log "not for me: ...") to `wake`.
 
 ## Dance camera + disco built (2026-12-19, D46; v0.8.0) — Brett: "that has resolved the issue"
 

@@ -166,6 +166,8 @@ def test_wake_text():
     assert wake_text("synth", rx) == "Hey Synth"
     assert wake_text("Okay, Cynth. Dance.", rx) == "Dance."
     assert wake_text("the synth is loud", rx) is None
+    assert wake_text("la la la, hey Synth, stop", rx) == "stop"                 # the song's words first
+    assert wake_text("I said okay synth come here", rx) == "come here"
     assert wake_text("synthesizer music", rx) is None
 
 
@@ -188,3 +190,17 @@ def test_listener_in_idle_mode_needs_the_wake_phrase():
     said.append("and now")
     t, heard = run(lst, t, speech)
     assert heard == ["and now"] and events[-2]["state"] == "listening" and "wake" not in events[-1]
+
+
+def test_listener_wakes_mid_capture_when_music_keeps_the_vad_busy():
+    """v0.9.1: with music on the capture never ends at silence; the name is looked for every wake_poll_s."""
+    events, said = [], ["la la la", "la la hey synth stop", "hey synth stop please"]
+    lst = Listener(events.append, lambda a: said.pop(0) if said else "", ScriptedVad())
+    lst.handle({"type": "mode", "mode": "idle"}, 100.0)
+    t, heard = run(lst, 100.0, [0.0] * 20 + [0.05] * 150)              # 4.8 s of "song", never a pause
+    assert heard == [] and len(said) == 1                               # two polls so far: the second heard his name
+    assert [e["type"] for e in events] == ["interrupt", "state"]        # ... and woke him at once
+    t, heard = run(lst, t, [0.05] * 170)                                # the song goes on: the prompt closes 5 s later
+    assert heard == ["stop please"] and said == []
+    assert [e["type"] for e in events] == ["interrupt", "state", "heard"]
+    assert events[2]["text"] == "stop please" and events[2]["wake"]

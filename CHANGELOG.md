@@ -3,6 +3,16 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.9.1] - 2026-12-19
+
+### Fixed
+- **"Hey Synth" took several tries while music played.** The ears only looked for his name when a capture ended,
+  and with music on the VAD stays voiced, so a capture ran to `max_speech` (30 s) before Whisper saw it (Brett, live,
+  2026-12-19). In idle mode the last 4 s of a running capture are now Whispered every 2 s and his name anywhere in
+  them (after hey / okay / ...) wakes him at once; the prompt then ends at the first pause or 5 s later
+  (`ears.json` `wake_poll_s`, `wake_window_s`, `wake_tail_s`). The name may also follow the song's words in the
+  text: it must open the text, or follow a lead word anywhere.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
@@ -209,6 +219,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.9.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.0...v0.8.1
