@@ -13,7 +13,17 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Mocap dances + idle moves built (2026-12-15, D44; v0.6.0) — next: whatever Brett picks
+## Six more dances built (2026-12-19, D45; v0.7.0) — next: Brett judges them live
+
+15 dance styles now: russian, conductor, drums, twists, jog, squats join the D44 set (all auto-picked; `synth dance
+--style russian`, "do the Russian dance" / "air drums" / "side twists" / "the conductor" / "squats" / "the running
+man"). Picked from a scan of 33 CMU takes; the dropped ones and why are in D45. Workflow that worked: `retarget.py scan
+FILE` on candidates (good: beat strength > 0.5, sway < ~120 mm), add trial rows to `CLIPS`, `build NAME...`,
+`mocap_sheet.py NAME... --n 8`, look at the sheets (a window with the dancer standing still or bending to the floor
+means t0 is off: move it by a few seconds and rebuild). The BVH takes live in `tools/robot/mocap/` (gitignored):
+`retarget.py fetch` pulls every file named in `CLIPS` from the github mirror. Not yet judged live by Brett.
+
+## Mocap dances + idle moves built (2026-12-15, D44; v0.6.0)
 
 Eight dance styles and nine one-shots retargeted offline from CMU motion capture (no account; Mixamo needs an Adobe
 sign-in): `tools/robot/retarget.py` (`fetch`, `scan`, `build`; the `CLIPS` table at the top sets take, start, beat

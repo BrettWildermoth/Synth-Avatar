@@ -3,6 +3,26 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.7.0] - 2026-12-19
+
+### Added
+- **Six more dance styles (D45).** Brett asked for the fifteen the planning chat thought were needed before the dancing
+  stops looking repetitive. A scan of 33 CMU takes (every "dance" in the index plus exercise routines, rhymes, air
+  drums, conducting, martial forms) for a strong beat with little travel gave six that read on Synth: **russian**
+  (Cossack squat-kicks, 120 BPM), **conductor** (105), **drums** (air drums, 90), **twists** (side twists, arms out,
+  69), **jog** (on the spot, 100) and **squats** (58). All six are auto-picked by the music listener and can be asked
+  for (`synth dance --style russian`, MCP, "do the Russian dance", "do some air drums", "do the running man").
+  Dropped after contact sheets: a forearm roll (too small to read), a second side-twist take, the robot walk (dull,
+  turns from the camera), tai chi (too continuous to snap), salsa and jumping twists (travel). 15 styles in all.
+- `retarget.py`: a clip's `energy` can be set in `CLIPS` when the measured figure is wrong (jogging measured 0 because
+  only the legs move); `mocap_sheet.py` retries a frame whose PNG did not appear and runs four Godot instances, not six.
+
+### Notes
+- CLAUDE.md: after a `git pull` that touches `app/synth/`, `synth bus --restart` as well as `synth up` (an old bus
+  rejected the new gesture names with 400 while the new voice announced them).
+- Brett, live (2026-12-19): the seven D44 dances and the nine one-shots "look good". The six new ones are built from
+  contact sheets and not yet judged live.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added
@@ -135,6 +155,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.7.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.0...v0.5.1

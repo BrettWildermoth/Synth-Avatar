@@ -48,6 +48,14 @@ CLIPS = {
     "sidestep": dict(file="55_02", t0=6.0, kind="dance", beats=16, period=0.445, about="lambada side step"),
     "sway": dict(file="111_05", t0=1.2, kind="dance", beats=8, period=0.64, about="easy swaying dance"),
     "charleston": dict(file="93_03", t0=0.3, kind="dance", beats=8, period=0.34, about="Charleston basic"),
+    # six more (2026-12-19, D45): picked from a scan of 33 CMU takes; dropped: a forearm roll (too small to read), a second
+    # side-twist take, the robot walk (dull, turns away), tai chi (too continuous to snap), salsa and jump twists (travel)
+    "russian": dict(file="90_31", t0=3.0, kind="dance", beats=8, period=0.5, about="Russian squat-kick dance"),
+    "conductor": dict(file="120_04", t0=15.0, kind="dance", beats=8, period=0.57, about="conducting the orchestra"),
+    "drums": dict(file="80_13", t0=1.0, kind="dance", beats=8, period=0.67, about="air drums"),
+    "twists": dict(file="13_31", t0=12.0, kind="dance", beats=8, period=0.87, about="side twists, arms out"),
+    "jog": dict(file="13_30", t0=12.0, kind="dance", beats=8, period=0.6, energy=0.6, about="jogging on the spot"),  # measured 0: legs only
+    "squats": dict(file="14_14", t0=12.0, kind="dance", beats=8, period=1.03, about="squat bounce"),
     # one-shots. use="idle": played at random while Synth has nothing to do; t0 / t1 None = the active part (max 8 s)
     "explain": dict(file="18_08", t0=9.8, t1=14.2, kind="shot", use="talk", about="explaining with hand gestures"),
     "stretch": dict(file="56_07", t0=2.0, t1=6.6, kind="shot", use="idle", about="yawn and stretch"),
@@ -521,7 +529,7 @@ def build(name: str, spec: dict, hold: float = 0.5, dead: float = 3.0, margin: f
     tracks["pelvis/pos"] = np.array([p["pelvis"][1] for p in poses])
     clip = {"len": round(length, 3), "tracks": {}, "about": spec["about"], "source": "CMU mocap " + spec["file"]}
     busy = m.speed[m.frame(src[0]):m.frame(src[-1]) + 1].mean()     # how lively the source is, 0..1
-    clip["energy"] = round(float(np.clip((busy - 800) / 2500, 0, 1)), 2)
+    clip["energy"] = spec.get("energy", round(float(np.clip((busy - 800) / 2500, 0, 1)), 2))  # spec may override
     if spec["kind"] == "dance":
         clip.update(loop=True, kind="dance", bpm=round(60 / spec["period"], 1), auto=spec.get("auto", True))
     else:

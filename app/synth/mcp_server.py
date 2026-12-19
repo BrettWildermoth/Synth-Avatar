@@ -67,7 +67,8 @@ async def show_caption(text: str, duration_ms: int = 5000) -> str:
 async def dance(seconds: float = 16.0, bpm: float = 120.0, style: str = "") -> str:
     """Make the avatar dance for `seconds` (0 stops) at `bpm` beats per minute (40..240). Use it when Brett asks
     Synth to dance or celebrate. `style` picks the dance: dance (the robot dance), twist, groove, jacks, sidestep,
-    sway, charleston, chicken, macarena; leave it empty and the music listener picks one that suits what is playing."""
+    sway, charleston, chicken, macarena, russian, conductor, drums, twists, jog, squats; leave it empty and the music
+    listener picks one that suits what is playing."""
     if not 40 <= bpm <= 240:
         return "bpm must be 40..240"
     if style and style not in dances():

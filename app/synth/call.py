@@ -48,7 +48,11 @@ WHICH = re.compile(r"^\W*(?:synth\W+)?(?:which|what)\s+model\b", re.I)
 # A dance asked for aloud (D44): "do the twist", "dance the Charleston", "can you do the chicken dance", "stop dancing".
 DANCE_WORDS = {"twist": "twist", "groove": "groove", "cabbage patch": "groove", "jumping jacks": "jacks", "jacks": "jacks",
                "side step": "sidestep", "sidestep": "sidestep", "lambada": "sidestep", "sway": "sway",
-               "charleston": "charleston", "chicken": "chicken", "macarena": "macarena", "robot": "dance"}
+               "charleston": "charleston", "chicken": "chicken", "macarena": "macarena", "robot": "dance",
+               "russian": "russian", "cossack": "russian", "conductor": "conductor", "conducting": "conductor",
+               "conduct": "conductor", "drums": "drums", "air drums": "drums", "drumming": "drums",
+               "side twists": "twists", "twists": "twists", "jog": "jog", "jogging": "jog", "running man": "jog",
+               "squats": "squats", "squat": "squats"}
 DANCE = re.compile((r"^\W*(?:synth\W+)?(?:please\W+)?(?:can you\W+|could you\W+)?(?:do|dance|show me)\s+(?:the\s+|a\s+|some\s+)?"
                     r"(%s)(?:\s+dance)?\W*(?:for me)?\W*(?:please)?\W*$") % "|".join(sorted(DANCE_WORDS, key=len, reverse=True)), re.I)
 DANCE_STOP = re.compile(r"^\W*(?:synth\W+)?(?:please\W+)?stop\s+dancing\W*(?:please)?\W*$", re.I)

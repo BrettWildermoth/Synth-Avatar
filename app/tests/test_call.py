@@ -197,7 +197,9 @@ def test_model_transcript_line():
 def test_spoken_dance_requests():
     from synth.call import DANCE, DANCE_STOP, DANCE_WORDS
     said = {"Do the twist.": "twist", "Synth, can you do the chicken dance?": "chicken", "dance the Charleston": "charleston",
-            "Do some jumping jacks": "jacks", "Show me the robot dance please.": "dance", "do the Cabbage Patch": "groove"}
+            "Do some jumping jacks": "jacks", "Show me the robot dance please.": "dance", "do the Cabbage Patch": "groove",
+            "do the Russian dance": "russian", "Can you do some air drums?": "drums", "do the side twists": "twists",
+            "do the conductor": "conductor", "Do some squats": "squats", "do the running man": "jog"}
     for text, style in said.items():
         m = DANCE.match(text)
         assert m and DANCE_WORDS[m.group(1).lower()] == style, text

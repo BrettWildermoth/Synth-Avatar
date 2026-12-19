@@ -45,7 +45,7 @@ started by the `dance` event (`synth dance`, MCP `dance`), re-timed by `beat` ev
 `beat` {bpm, t0} once a second while locked and keeps a `dance` alive, so Synth dances to whatever is playing (lock in
 about 5 s, 136–138 BPM on Brett's sample).
 **Dance styles + idle moves (D44):** `tools/robot/retarget.py` turns CMU motion-capture takes (BVH) into clips in the
-same table format, offline: `app/robot/mocap_clips.json`, 8 dances + 9 one-shots, key poses on the half-beats held
+same table format, offline: `app/robot/mocap_clips.json`, 14 dances (D44 + six more, D45) + 9 one-shots, key poses on the half-beats held
 then snapped (robotic), facing locked to the camera, every key pose solved clear of the helmet (6 mm). The music
 listener measures onsets per second and section changes; `synth/styles.py` picks the dance by tempo fit (half / normal
 / double time) and energy, holds it 32 beats and rotates; the pick rides on `dance` as `style`, an asked style
@@ -146,8 +146,9 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   Open only if it shows later: a 2× upscale of the wide plates if they look soft at 1920 px.
 - **Dance styles + idle moves (D44):** Brett, live (2026-12-16): the Charleston at 150 BPM "worked well"; 2026-12-19:
   the seven other dances shown over the bus and the nine one-shots triggered by name, "they look good". Still to
-  judge: how often the idle moves come in real use, and the chooser with real music (only click tracks so far). Open:
-  more styles (9 now; about 15 suggested before the dancing stops looking repetitive).
+  judge: how often the idle moves come in real use, and the chooser with real music (only click tracks so far).
+- **Six more dances (D45, 2026-12-19):** russian, conductor, drums, twists, jog, squats, from a scan of 33 CMU takes;
+  15 styles in all. Brett to judge them live (`synth dance --style russian`, after a `synth up` restart).
   Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.

@@ -16,7 +16,7 @@ mirrors what Claude Code is doing while you work. Everything runs locally except
 - **A robot that reacts.** A chibi retro robot rendered in Godot 4.8 at 60 fps: a code-drawn face on the helmet screen,
   glowing mouth bars driven by the voice, ear rings and a chest lamp as status lights, gesture clips (wave, nod, shrug,
   point, bounce, thinking, listening lean), procedural idle life and idle moves (a stretch, a bow, a laugh) when there
-  is nothing to do. Ten states, three moods, nine dance styles (eight retargeted from motion capture).
+  is nothing to do. Ten states, three moods, fifteen dance styles (fourteen retargeted from motion capture).
 - **Claude Code integration.** Hooks post every tool call to a local event bus, so Synth is thinking, working or
   idle as Claude Code is; an MCP server gives Claude `speak`, `set_state`, `show_caption`, `set_mute`, `set_scene`,
   `set_model`, `dance` and `get_status`.

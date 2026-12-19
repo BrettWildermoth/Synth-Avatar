@@ -20,7 +20,10 @@ def shot(clip: str, spec: dict, t: float, yaw: int) -> Path:
     a += [f"--dance={t}", f"--style={clip}"] if spec.get("loop") else [f"--gesture={clip}", f"--at={t}"]
     if yaw:
         a.append(f"--yaw={yaw}")
-    subprocess.run(a, capture_output=True, timeout=120)
+    for _ in range(3):                           # six Godot instances at once: a shot can come back without its PNG
+        subprocess.run(a, capture_output=True, timeout=120)
+        if png.exists():
+            break
     return png
 
 
@@ -35,7 +38,7 @@ def main() -> None:
     if a.strip:                                   # one sheet for many clips: a row of front views each
         names = a.clips or list(clips)
         jobs = [(n, clips[n], round(clips[n]["len"] * (i + 0.5) / a.n, 2), 0) for n in names for i in range(a.n)]
-        with ThreadPoolExecutor(6) as ex:
+        with ThreadPoolExecutor(4) as ex:
             pngs = list(ex.map(lambda j: shot(*j), jobs))
         sheet = Image.new("RGB", (200 * a.n, 333 * len(names)), "black")
         d = ImageDraw.Draw(sheet)
@@ -50,7 +53,7 @@ def main() -> None:
         spec = clips[name]
         times = [round(spec["len"] * (i + 0.5) / a.n, 2) for i in range(a.n)]
         jobs = [(name, spec, t, yaw) for yaw in (0, 90) for t in times]
-        with ThreadPoolExecutor(6) as ex:
+        with ThreadPoolExecutor(4) as ex:
             pngs = list(ex.map(lambda j: shot(*j), jobs))
         tiles = [Image.open(p).convert("RGB").resize((240, 400)) for p in pngs]
         sheet = Image.new("RGB", (240 * a.n, 800), "black")

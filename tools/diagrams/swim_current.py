@@ -110,7 +110,7 @@ box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n54 parts ·
 box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.4 MB · Cycles stills")
 box("D", 3, "Godot project (R2)", "main.gd · bus.gd · scenes.gd\n7 locations · backplates · fullscreen (D43)")
 box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna")
-box("F", 3, "Life (R3): gestures.gd", "clip tables + mocap clips (D44)\n9 dance styles · idle moves · steps", dot=True)
+box("F", 3, "Life (R3): gestures.gd", "clip tables + mocap clips (D44/45)\n15 dance styles · idle moves · steps", dot=True)
 arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))
 arrow((cols["A"] + BW / 2, lane_y[3]), (cols["B"] - BW / 2, lane_y[3]))
 arrow((cols["B"] + BW / 2, lane_y[3]), (cols["C"] - BW / 2, lane_y[3]))
