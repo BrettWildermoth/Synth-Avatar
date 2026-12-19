@@ -31,6 +31,8 @@ var dance_style := ""              # `style` of the music listener's dance event
 var dance_asked := ""              # a style asked for (cli, MCP, voice): wins until the dance ends
 var scene := ""                    # `scene` event: location preset wanted (O10)
 var ears_open := true              # `listen` event: the ears are listening (D38); closed = dim ear rings
+var mode := "idle"                 # attention (D47): active = every word is a prompt; idle = "Hey Synth" first, dim rings
+var dance_cut := false             # the dance was stopped by Brett (a press, his name), not by a lapse of the music
 var lines: Array[Dictionary] = []  # heard / transcript / model / interrupt / error events for the transcript window (D40)
 
 
@@ -81,6 +83,9 @@ func handle(ev: Dictionary, now: float) -> void:
 			caption = "" if ev.get("caption") == null else str(ev["caption"])
 			caption_until = -1.0 if ev.get("caption_until") == null else float(ev["caption_until"])
 			ears_open = bool(ev.get("ears_open", true))
+			mode = str(ev.get("mode", "idle"))
+		"mode":
+			mode = str(ev.get("mode", mode))
 		"listen":
 			ears_open = bool(ev.get("open", true))
 		"state":
@@ -111,6 +116,8 @@ func handle(ev: Dictionary, now: float) -> void:
 			level = 0.0
 			speaking = ""
 			interrupted = true
+			if now < dance_until:
+				dance_cut = true
 			dance_until = -1.0
 		"dance":
 			var secs := float(ev.get("seconds", 16.0))
@@ -122,6 +129,7 @@ func handle(ev: Dictionary, now: float) -> void:
 			else:
 				if now >= dance_until:
 					dance_t0 = now                      # a fresh dance starts on the beat
+					dance_cut = false
 					dance_asked = ""
 					dance_style = ""
 				dance_until = now + secs
@@ -160,4 +168,5 @@ func current(now: float) -> Dictionary:
 			"caption": cap, "caption_alpha": cap_alpha, "muted": muted, "connected": connected,
 			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0, "ears_open": ears_open,
 			"style": dance_asked if dance_asked != "" else dance_style,
-			"dance_auto": dance_asked == "" and dance_style != ""}   # the last dance came from the music listener
+			"dance_auto": dance_asked == "" and dance_style != "",   # the last dance came from the music listener
+			"dance_cut": dance_cut, "mode": mode}

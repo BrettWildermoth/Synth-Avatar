@@ -472,7 +472,9 @@ func _process(_delta: float) -> void:
 		snap["dance_t0"] = t0 + 2.0 - float(args["dance"])
 	if snap["dance"] and (snap["state"] == "listening" or snap["state"] == "sleeping"):
 		bus.dance_until = -1.0                                               # Brett talks: the dance stops
+		bus.dance_cut = snap["state"] == "listening"                        # ... and the disco goes with it (D47)
 		snap["dance"] = false
+		snap["dance_cut"] = bus.dance_cut
 	if snap["dance"]:
 		snap["emotion"] = "happy"
 	face.update(snap, now)
@@ -542,10 +544,12 @@ func _dance_scene(snap: Dictionary, now: float) -> void:
 			return
 		# The dance flag drops for a few seconds whenever the music listener loses the beat (its 4 s refreshes stop
 		# until it locks again) or Brett speaks over the music; cutting back on every drop flashed the old location
-		# (Brett's 2026-12-19 recording). Hold the disco through short gaps; a dance asked for cuts back sooner.
+		# (Brett's 2026-12-19 recording). Hold the disco through short gaps; a dance asked for, or one Brett ended
+		# himself with a press or his name (D47), cuts back as soon as the camera has eased home.
 		if disco_off_t == 0.0:
 			disco_off_t = now
-		var hold := DISCO_HOLD_MUSIC_S if snap.get("dance_auto", false) else DISCO_HOLD_S
+		var lapse: bool = snap.get("dance_auto", false) and not snap.get("dance_cut", false)
+		var hold := DISCO_HOLD_MUSIC_S if lapse else DISCO_HOLD_S
 		if now - disco_off_t >= hold:
 			var back := scene_before
 			scene_before = ""

@@ -2,7 +2,7 @@
 mic, a scripted VAD), and Whisper's hallucination gate."""
 import numpy as np
 
-from synth.ears import FRAME, SR, Listener, PushToTalk, keep_segment
+from synth.ears import FRAME, SR, Listener, PushToTalk, keep_segment, wake_re, wake_text
 from synth.events import validate
 
 DT = FRAME / SR
@@ -157,3 +157,34 @@ def test_whisper_hallucination_gate():
     assert not keep_segment(0.4, -1.4, "Thank you.")
     assert keep_segment(0.4, -0.5, "thanks")
     assert not keep_segment(0.0, 0.0, "   ")
+
+
+# -- idle attention: the wake phrase (D47) ------------------------------------------------------------------------
+def test_wake_text():
+    rx = wake_re(["synth", "cynth"])
+    assert wake_text("Hey Synth, what's the time?", rx) == "what's the time?"
+    assert wake_text("synth", rx) == "Hey Synth"
+    assert wake_text("Okay, Cynth. Dance.", rx) == "Dance."
+    assert wake_text("the synth is loud", rx) is None
+    assert wake_text("synthesizer music", rx) is None
+
+
+def test_listener_in_idle_mode_needs_the_wake_phrase():
+    events, said = [], ["la la la", "hey synth, what's the time", "Synth"]
+    lst = Listener(events.append, lambda a: said.pop(0), ScriptedVad())
+    lst.handle({"type": "mode", "mode": "idle"}, 100.0)
+    speech = [0.0] * 20 + [0.05] * 30 + [0.0] * 30
+    t, heard = run(lst, 100.0, speech)                     # the song's words, or someone else: nothing on the bus
+    assert heard == [] and events == []
+    t, heard = run(lst, t, speech)                         # his name: as a press, then what followed it
+    assert heard == ["what's the time"]
+    assert [e["type"] for e in events] == ["interrupt", "state", "heard"]
+    assert events[1]["state"] == "listening" and events[2]["text"] == "what's the time" and events[2]["wake"]
+    assert validate(events[2]) is None
+    events.clear()
+    t, heard = run(lst, t, speech)                         # the name alone: Claude gets it and answers
+    assert heard == ["Hey Synth"] and events[-1]["text"] == "Hey Synth"
+    lst.handle({"type": "mode", "mode": "active"}, t)      # active again: every utterance is a prompt
+    said.append("and now")
+    t, heard = run(lst, t, speech)
+    assert heard == ["and now"] and events[-2]["state"] == "listening" and "wake" not in events[-1]

@@ -93,3 +93,28 @@ async def test_stop_endpoint_is_accepted(bus, monkeypatch):
     await asyncio.sleep(0.05)
     assert started and started[0][0] == 0.2
     assert busmod.stop(port=free_port()) is False
+
+
+async def test_music_dances_wait_for_idle_attention(bus):
+    """D47: a `dance` from the music listener passes only in idle mode; a press makes him active and holds them."""
+    bus.attention.dance_idle_s = 0.0
+    async with connect(f"ws://127.0.0.1:{bus.port}") as a, connect(f"ws://127.0.0.1:{bus.port}") as b:
+        assert (await recv(a))["mode"] == "idle" and (await recv(b))["type"] == "snapshot"
+        await a.send(json.dumps(make("dance", "beat", seconds=4, bpm=120, style="twist")))
+        assert (await recv(b))["type"] == "dance"                                     # idle: it passes
+        await a.send(json.dumps(make("interrupt", "core")))                           # Brett presses to talk
+        assert (await recv(b))["type"] == "interrupt"
+        ev = await recv(b)
+        assert ev["type"] == "mode" and ev["mode"] == "active" and bus.snapshot.mode == "active"
+        await a.send(json.dumps(make("dance", "beat", seconds=4, bpm=120)))
+        with pytest.raises(asyncio.TimeoutError):
+            await recv(b, 0.3)                                                        # held
+        await a.send(json.dumps(make("dance", "cli", seconds=4, bpm=120)))
+        assert (await recv(b))["source"] == "cli"                                     # asked for: passes
+        bus.attention.active_s = 0.0                                                  # "30 s" without a prompt
+        ev = await recv(b, 2.5)
+        assert ev["type"] == "mode" and ev["mode"] == "idle"
+        await a.send(json.dumps(make("dance", "beat", seconds=4, bpm=120)))
+        assert (await recv(b))["source"] == "beat"
+        st = await asyncio.to_thread(busmod.status, bus.http_port)
+        assert st["mode"] == "idle"

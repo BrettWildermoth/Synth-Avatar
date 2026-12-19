@@ -149,13 +149,15 @@ The only step that can need admin is an NVIDIA driver older than CUDA 12 on a ma
 app\.venv\Scripts\synth up            # bus + robot window + voice + call core + ears + music listener + transcript
 ```
 
-Then just talk. Speech ends after 0.7 s of silence; talking over Synth cuts her off. `synth up --windows` gives each
+Press Right Ctrl or say "Hey Synth" to get his attention (dim ear rings = idle), then just talk; he stays
+attentive until 30 s pass without a prompt. Speech ends after 0.7 s of silence; talking over Synth cuts him off. `synth up --windows` gives each
 service its own console; Esc in the robot window, or `q` / Ctrl-C in the terminal, stops everything cleanly (the bus
 stays up for Claude Code).
 
 | Key (robot window) | |
 |---|---|
 | **Right Ctrl** hold | push-to-talk instead of open mic; a **tap** closes / opens the ears |
+| **"Hey Synth"** | when idle, the one phrase the ears let through (`ears.json` `wake` has the spellings); a press does the same |
 | **F** | fullscreen on / off (remembered) |
 | **P** | backplates on / off |
 | **Tab** | transcript window |
@@ -192,10 +194,10 @@ Everything lives in `~/.synth/` as JSON and is created with defaults on first us
 | File | Keys |
 |---|---|
 | `voice.json` | voice, `pitch` (semitones), `device` (unset = the Windows default output, followed when it changes) |
-| `ears.json` | push-to-talk key, mic `device` (unset = the Windows default mic, followed when it changes), Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs |
+| `ears.json` | push-to-talk key, mic `device` (unset = the Windows default mic, followed when it changes), Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs, `wake` (how Whisper spells his name) |
 | `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log` |
 | `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe, `idle_moves`, `dance_disco`, `dance_camera` (all default true) |
-| `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20) |
+| `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20); attention (D47): `active_s` (30 s without a prompt → idle), `dance_idle_s` (idle this long with music → dance) |
 | `beat.json` | `auto`, loopback device, `min_confidence`, `styles` (default true: the music picks the dance) |
 | `up.json` | ears exe, services to skip |
 

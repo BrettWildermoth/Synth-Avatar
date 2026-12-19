@@ -46,6 +46,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "listen": ("open",),               # ears: always-listening open / closed (D38); the robot dims the ear rings
     "model": ("name",),                # call core: switch the model (MODELS); from core = announcement, + reason (D39)
     "quiet": ("on",),                  # bus: quiet-hours schedule on / off (D41); `synth send quiet off`
+    "mode": ("mode",),                 # bus: attention active | idle (D47); idle = the ears need the wake phrase
 }
 
 
@@ -94,6 +95,8 @@ def validate(ev: Any) -> str | None:
         return "listen: open must be a bool"
     if t == "quiet" and not isinstance(ev["on"], bool):
         return "quiet: on must be a bool"
+    if t == "mode" and ev["mode"] not in ("active", "idle"):
+        return f"unknown mode {ev['mode']!r}"
     return None
 
 
@@ -114,6 +117,8 @@ class Snapshot:
     model: str | None = None          # the call core's current model (D39)
     quiet_hours: bool = True          # the schedule is enabled (D41)
     asleep: str | None = None         # "quiet" (hours), "nap" (long idle) or None; set by the bus
+    mode: str = "idle"                # attention (D47): active = every word is a prompt; idle = wake phrase first
+    mode_since: float = field(default_factory=time.time)
     clients: int = 0
 
     def apply(self, ev: dict, now: float | None = None) -> None:
@@ -140,6 +145,10 @@ class Snapshot:
             self.ears_open = ev["open"]
         elif t == "model" and ev.get("source") == "core":
             self.model = ev["name"]
+        elif t == "mode":
+            if ev["mode"] != self.mode:
+                self.mode_since = now
+            self.mode = ev["mode"]
 
     def current(self, now: float | None = None) -> dict:
         """Snapshot with expired emotion / caption cleared."""

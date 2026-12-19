@@ -79,7 +79,7 @@ h = BH / 2
 # App lane (0): phases 1–3
 box("A", 0, "Claude Code hooks", "http hooks → POST /hook\nno process per hook (D22)", dot=True)
 box("B", 0, "MCP server", "speak · set_state · caption · mute\ndance · set_scene · set_model · status", dot=True)
-box("C", 0, "Event bus", "own process (D21) · ws 8765 · http 8766\nsnapshot · TTL revert · quiet hours · nap")
+box("C", 0, "Event bus", "own process (D21) · ws 8765 · http 8766\nquiet hours · nap · attention · dance gate")
 box("D", 0, "Console display", "one line per event\n+ status-light colour hint")
 box("E", 0, "Robot window", "synth robot · Godot 4.8 · 60 fps\n0.1 ms script · Esc stops all", dot=True)
 box("F", 0, "Voice (Kokoro)", "am_fenrir +5 · say → chunks → audio\n30 Hz mouth · speech start/end", dot=True)
@@ -90,7 +90,7 @@ arrow((cols["C"] + BW / 2, lane_y[0]), (cols["D"] - BW / 2, lane_y[0]), "events"
 path([(cols["C"] + 3.0, lane_y[0] - h), (cols["C"] + 3.0, lane_y[0] - h - 0.45), (cols["E"] - 3.0, lane_y[0] - h - 0.45), (cols["E"] - 3.0, lane_y[0] - h)])
 arrow((cols["F"] - BW / 2, lane_y[0]), (cols["E"] + BW / 2, lane_y[0]), "mouth", ly=1.0)
 # Call lane (1): phase 4
-box("A", 1, "Ears (VAD + Whisper)", "always listening · Silero VAD · echo gate\nbarge-in · hold = PTT · tap = off · small.en", dot=True)
+box("A", 1, "Ears (VAD + Whisper)", "always listening · Silero VAD · echo gate\nbarge-in · PTT · idle: \"Hey Synth\" first (D47)", dot=True)
 box("B", 1, "Call core (Agent SDK)", "Haiku · low · tools off · sentence → say\n[mood] · screen · set_model · [escalate]")
 box("C", 1, "Transcript", "window from the robot (Tab) · console\nYou · Synth · screen · model · daily .md")
 box("E", 1, "Music listener (beat)", "WASAPI loopback → tempo + energy\nbeat + dance events · style (D44)")
@@ -166,9 +166,9 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 · robot · music · locations · fullscreen · mocap dances (D44)", fontsize=12.5, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 · robot · music · locations · mocap dances · attention (D47)", fontsize=12.5, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Always listening (VAD) → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-15", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-19", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
 bx, by, bw, bh = 61, BY0 + 2.7, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Call turn: key release → Synth speaking (measured over the bus)", fontsize=10.5, color="#dfe6f5", va="center")

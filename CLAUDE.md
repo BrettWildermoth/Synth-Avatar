@@ -13,7 +13,21 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Dance camera + disco built (2026-12-19, D46; v0.8.0) — next: Brett judges it live
+## Active / idle attention built (2026-12-19, D47; v0.9.0) — next: Brett judges it live
+
+Brett's process once the dance camera worked: **PTT or "Hey Synth" → active → 30 s without a prompt → idle → idle 30 s
+& music → dance**; in active mode every utterance is a prompt and the clock restarts at the end of each answer.
+`app/synth/attention.py` in the bus owns the `mode` (snapshot + `mode` event; `synth send mode active|idle`;
+`quiet.json` `active_s` 30, `dance_idle_s` 30) and drops the music listener's `dance` events until he has been idle
+30 s (asked-for dances pass; music events never count as activity; the 20 min nap clock is unchanged). In idle mode
+the ears publish nothing on an onset: the capture is transcribed and only an utterance opening with his name gets
+through (`wake_text()`, spellings in `ears.json` `wake`) as interrupt + listening + `heard` {text after the name, or
+"Hey Synth" alone; wake: true}; the rest is logged "not for me". PTT and barge-in while he speaks are unchanged.
+Rings dim in idle mode (look.gd); a dance Brett ended cuts back from the disco after 1.5 s (`dance_cut` in bus.gd).
+86 tests. **Brett still to judge live** (restart `synth up` and `synth bus --restart`): the first dance should come
+about a minute after the last exchange; "Hey Synth, stop" ends it; add any other spelling Whisper gives to `wake`.
+
+## Dance camera + disco built (2026-12-19, D46; v0.8.0) — Brett: "that has resolved the issue"
 
 Brett's asks after the six dances: while a dance plays, cut to the disco (`_dance_scene()` in main.gd: remembers the
 location, cuts back when the dance ends; a `scene` event during the dance changes where it returns to) and move the
@@ -26,7 +40,8 @@ Both are `robot.json` `dance_disco` / `dance_camera` (default true); stills and 
 jumped every second (the phrase clock read the bus's beat time, which `synth beat` re-publishes each second while locked);
 v0.8.1 integrates the beat count in the window instead. Second run: the disco flashed back to the location whenever the
 listener's dance refreshes lapsed; v0.8.2 holds the disco through gaps (`DISCO_HOLD_MUSIC_S` 8 s for a music-driven
-dance, `DISCO_HOLD_S` 1.5 s for an asked-for one; the snapshot's `dance_auto` tells them apart). Brett still to judge live.
+dance, `DISCO_HOLD_S` 1.5 s for an asked-for one; the snapshot's `dance_auto` tells them apart). Brett, live (2026-12-19):
+"restarted synth and that has resolved the issue".
 
 ## Six more dances built (2026-12-19, D45; v0.7.0)
 
@@ -171,8 +186,8 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   Diagram: `python tools/diagrams/swim_current.py` needs matplotlib + Pillow (the `tools/robot/.venv` has Pillow and
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
-- Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
-  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
+- Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary, `wake` spellings), `~/.synth/call.json` (model,
+  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
   `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`, `dance_disco`, `dance_camera`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait

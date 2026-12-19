@@ -23,6 +23,8 @@ def test_validate():
     assert validate(make("beat", "core")) == "beat: missing bpm"
     assert validate(make("scene", "cli", name="disco")) is None
     assert validate(make("scene", "cli", name="mars")) == "unknown scene 'mars'"
+    assert validate(make("mode", "bus", mode="active")) is None
+    assert validate(make("mode", "cli", mode="asleep")) == "unknown mode 'asleep'"
     assert validate("nope")
 
 
@@ -43,3 +45,13 @@ def test_snapshot_state_and_ttls():
     assert s.speaking is None
     s.apply(make("mute", "mcp", muted=True))
     assert s.event()["muted"] is True and s.event()["type"] == "snapshot"
+
+
+def test_snapshot_keeps_the_attention_mode():
+    s = Snapshot()
+    assert s.mode == "idle"
+    s.apply(make("mode", "bus", mode="active"), now=10.0)
+    assert s.mode == "active" and s.mode_since == 10.0
+    s.apply(make("mode", "bus", mode="active"), now=20.0)
+    assert s.mode_since == 10.0
+    assert s.current()["mode"] == "active"

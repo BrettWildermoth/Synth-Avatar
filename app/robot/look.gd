@@ -35,6 +35,8 @@ static func lights(snap: Dictionary, now: float) -> Dictionary:
 		chase = fmod(now / period, 1.0)
 	elif st == "speaking" or speaking:
 		gain = 0.9
+	elif snap.get("mode", "active") == "idle":
+		gain = 0.4 + 0.08 * sin(now * TAU / 3.0)   # idle attention (D47): dim until a press or "Hey Synth"
 	else:
 		gain = 0.7 + 0.2 * sin(now * TAU / 3.0)
 	return {"color": color, "gain": gain, "chase": chase}

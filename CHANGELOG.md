@@ -3,6 +3,24 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.9.0] - 2026-12-19
+
+### Added
+- **Active / idle attention (D47).** Brett's process after judging the dance camera live: PTT or "Hey Synth" →
+  active; in active mode every utterance is a prompt and the clock restarts at the end of each answer; 30 s
+  without a prompt → idle; idle for 30 s with music playing → dance. The bus owns the mode (`synth.attention`,
+  snapshot `mode`, a `mode` event on each change, `synth send mode active|idle` forces it; `quiet.json`
+  `active_s`, `dance_idle_s`, both 30) and drops the music listener's `dance` events until he has been idle long
+  enough (asked-for dances always pass; one log line per change of the gate's answer). In idle mode the ears
+  publish nothing on a speech onset: the segment is transcribed and gets through only when it opens with his name
+  (`ears.json` `wake`, the spellings Whisper uses), as a press would: `interrupt`, `state listening`, `heard` with
+  the words after the name ("Hey Synth" alone when nothing followed, so Claude answers). Anything else, the song's
+  words or someone else in the room, is dropped and logged. Hold Right Ctrl works as before in either mode. The
+  ear rings run dim in idle mode. A dance Brett ended himself cuts back from the disco after 1.5 s, not 8.
+
+### Changed
+- The bus clock ticks every second (the quiet Keeper still every 5 s). 86 tests.
+
 ## [0.8.2] - 2026-12-19
 
 ### Fixed
@@ -191,6 +209,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.9.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.7.0...v0.8.0

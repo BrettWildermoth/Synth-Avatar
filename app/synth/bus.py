@@ -10,6 +10,8 @@
 Runs as its own process (`synth bus`); `ensure_running()` spawns it detached if the port is closed (D21).
 Keeps quiet hours and the long-idle nap (synth.quiet, D41): a clock task every TICK_S, the Keeper's events go out as
 source bus with `by: quiet`.
+Keeps the attention mode (synth.attention, D47): a press or a wake-phrase `heard` -> `mode active`, 30 s without a
+prompt -> `mode idle`; a `dance` from the music listener is dropped unless he has been idle 30 s.
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ import websockets
 from websockets.asyncio.server import ServerConnection, serve
 
 from . import hooks
+from .attention import Attention
 from .events import Snapshot, make, validate
 from .quiet import Keeper, config as quiet_config
 
@@ -36,13 +39,16 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("SYNTH_BUS_PORT", "8765"))
 HTTP_PORT = PORT + 1
 TICK_S = 5.0                                     # quiet-hours / nap clock
+ATTN_TICK_S = 1.0                                # attention clock (D47): active -> idle after active_s
 log = logging.getLogger("synth.bus")
 
 
 class Bus:
     def __init__(self, host: str = HOST, port: int = PORT, http_port: int = HTTP_PORT, quiet: dict | None = None):
         self.host, self.port, self.http_port = host, port, http_port
-        self.keeper = Keeper(quiet_config() if quiet is None else quiet)
+        cfg = quiet_config() if quiet is None else quiet
+        self.keeper = Keeper(cfg)
+        self.attention = Attention(cfg)                    # active / idle + the music-dance gate (D47)
         self.clients: set[ServerConnection] = set()
         self.snapshot = Snapshot()
         self.loop: asyncio.AbstractEventLoop | None = None
@@ -58,6 +64,13 @@ class Bus:
                 await sender.send(json.dumps(make("error", "bus", error=err)))
             return
         ev.setdefault("ts", time.time())
+        if ev["type"] == "dance" and ev.get("source") == "beat" and float(ev.get("seconds", 16)) > 0:
+            was = self.attention.dance_ok                   # the music listener may only dance him when idle (D47)
+            ok = self.attention.allows_dance(ev["ts"], self.snapshot)
+            if ok != was:
+                log.info("music dances %s (%s)", "allowed" if ok else "held", self.attention.why(ev["ts"], self.snapshot))
+            if not ok:
+                return
         ev = self.keeper.filter(ev)
         self.snapshot.apply(ev)
         self.n_events += 1
@@ -76,6 +89,8 @@ class Bus:
             self.clients.discard(c)
         for extra in self.keeper.observe(ev, self.snapshot):
             await self.publish(extra)
+        for extra in self.attention.observe(ev, self.snapshot):
+            await self.publish(extra)
         self._sync_keeper()
 
     def _sync_keeper(self) -> None:
@@ -83,11 +98,16 @@ class Bus:
         self.snapshot.asleep = self.keeper.asleep
 
     async def _clock(self) -> None:
+        n = 0
         while True:
-            await asyncio.sleep(TICK_S)
-            for ev in self.keeper.tick(time.time(), self.snapshot):
+            await asyncio.sleep(ATTN_TICK_S)
+            n += 1
+            for ev in self.attention.tick(time.time(), self.snapshot):
                 await self.publish(ev)
-            self._sync_keeper()
+            if n % max(1, round(TICK_S / ATTN_TICK_S)) == 0:
+                for ev in self.keeper.tick(time.time(), self.snapshot):
+                    await self.publish(ev)
+                self._sync_keeper()
 
     def publish_threadsafe(self, ev: dict) -> None:
         assert self.loop is not None

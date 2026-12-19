@@ -19,9 +19,13 @@ Whisper's `no_speech_prob` / log-probability drop the hallucinated "Thank you." 
 
 Push-to-talk still works in auto mode: hold = capture while held (the VAD is paused), release >= min_hold -> Whisper;
 a tap (< min_hold) toggles the ears closed / open (`listen {open}` on the bus; the robot dims its ear rings).
+Idle attention (D47): the bus publishes `mode` active | idle (snapshot too). In idle mode an onset publishes nothing;
+the capture is transcribed and only an utterance that opens with his name (`wake` spellings, an optional hey / ok /
+okay in front) gets through, as a press would: `interrupt`, `state listening`, `heard` with the words after the name
+("Hey Synth" alone when nothing followed). Anything else is dropped and logged. A press works in either mode.
 The mic is the Windows default input and follows it when it changes (a headset plugged in), unless `device` is set.
 Config ~/.synth/ears.json: key (ctrl_r), device (mic index/name), model (small.en), glossary, min_hold, mode
-(auto | ptt), open, vad_on/vad_off, start_frames, end_silence, pre_roll, min_speech, max_speech, min_dbfs,
+(auto | ptt), open, wake, vad_on/vad_off, start_frames, end_silence, pre_roll, min_speech, max_speech, min_dbfs,
 barge_frames, echo_k, echo_corr.
 """
 from __future__ import annotations
@@ -32,6 +36,7 @@ import logging
 import math
 import os
 import queue
+import re
 import threading
 import time
 import uuid
@@ -52,10 +57,26 @@ DEFAULTS = {"key": "ctrl_r", "device": None, "model": "small.en", "glossary": GL
             "mode": "auto", "open": True,
             "vad_on": 0.5, "vad_off": 0.35, "start_frames": 3, "end_silence": 0.7, "pre_roll": 0.3,
             "min_speech": 0.4, "max_speech": 30.0, "min_dbfs": -55.0,
-            "barge_frames": 8, "echo_k": 2.5, "echo_corr": 0.5}
+            "barge_frames": 8, "echo_k": 2.5, "echo_corr": 0.5,
+            "wake": ["synth", "cynth", "sinth", "cinth", "synths"]}      # how Whisper spells his name (D47)
 ECHO_LAG_MAX = 0.4                                                # s: acoustic + buffer delay searched for the gate
 ECHO_HANG = 0.5                                                   # s: the gate stays strict this long after speech end
 CORR_FRAMES = 16                                                  # 0.5 s window for the envelope correlation
+WAKE_LEAD = r"^\W*(?:hey|hi|hello|ok|okay|yo|oi)?\W*(?:%s)\b\W*"      # "Hey Synth, ..." / "Synth." / "okay synth"
+WAKE_ALONE = "Hey Synth"                                          # what Claude hears when only the name was said
+
+
+def wake_re(words) -> re.Pattern:
+    return re.compile(WAKE_LEAD % "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)), re.I)
+
+
+def wake_text(text: str, rx: re.Pattern) -> str | None:
+    """The prompt after the wake phrase ("Hey Synth" when nothing followed), or None when it was not for him."""
+    m = rx.match(text)
+    if not m:
+        return None
+    rest = text[m.end():].strip()
+    return rest or WAKE_ALONE
 
 
 def dbfs(x: float) -> float:
@@ -114,6 +135,9 @@ class Listener:
         self.cfg = c
         self.open: bool = bool(c["open"])
         self.paused = False                                           # push-to-talk holds the key: the VAD waits
+        self.mode = "active"                                          # bus attention (D47); idle = wake phrase first
+        self.wake = wake_re(c["wake"])
+        self.quiet = False                                            # this capture tells the bus nothing until heard
         self.synth_speaking = False
         self.speech_end_at = -1e9
         self.ref: collections.deque = collections.deque(maxlen=120)   # (t, rms) from the voice's mouth events, 4 s
@@ -145,6 +169,9 @@ class Listener:
             self.synth_speaking = bool(ev.get("speaking"))
             if "ears_open" in ev:
                 self.open = bool(ev["ears_open"])
+            self.mode = str(ev.get("mode", self.mode))
+        elif t == "mode":
+            self.mode = str(ev.get("mode", self.mode))
         elif t == "listen":
             self.open = bool(ev["open"])
             if not self.open:
@@ -235,10 +262,12 @@ class Listener:
             need = c["barge_frames"] if strict else c["start_frames"]
             if self.run >= need and self.armed:
                 self.armed = False
+                self.quiet = self.mode == "idle" and not strict      # idle (D47): nothing until the words are known
                 if strict:
                     log.info("barge-in %s", self.last_gate)
                     self.publish(make("interrupt", "core"))
-                self.publish(make("state", "core", state="listening"))
+                if not self.quiet:
+                    self.publish(make("state", "core", state="listening"))
                 self.buf = list(self.pre)
                 self.voiced_from = len(self.buf) - self.run             # the pre-roll ends with the onset frames
                 self.silence = 0
@@ -257,14 +286,35 @@ class Listener:
         peak = dbfs(np.sqrt(np.mean(audio[: len(audio) // FRAME * FRAME].reshape(-1, FRAME) ** 2, axis=1)).max())
         if spoken < self.cfg["min_speech"] or peak < self.cfg["min_dbfs"]:
             log.info("dropped: %.2f s of speech at %.0f dBFS", spoken, peak)
-            self.publish(make("state", "core", state="idle"))
+            if not self.quiet:
+                self.publish(make("state", "core", state="idle"))
             return None
+        if self.quiet:
+            return self._wake(audio, spoken)
         return hear(self.publish, self.transcribe, audio, held_s=round(spoken, 2))
+
+    def _wake(self, audio: np.ndarray, spoken: float) -> str | None:
+        """Idle mode (D47): only an utterance that opens with his name gets through, as a press would: interrupt,
+        listening, then `heard` with what followed the name ("Hey Synth" alone when nothing did)."""
+        t = time.time()
+        text = self.transcribe(audio).strip()
+        ms = (time.time() - t) * 1000
+        rest = wake_text(text, self.wake) if text else None
+        if rest is None:
+            if text:
+                log.info("not for me: %r", text)
+            return None
+        self.publish(make("interrupt", "core"))
+        self.publish(make("state", "core", state="listening"))
+        self.publish(make("heard", "core", text=rest, utt_id=f"h{uuid.uuid4().hex[:8]}", ms=round(ms),
+                          held_s=round(spoken, 2), wake=True))
+        return rest
 
     def drop(self) -> None:
         if self.buf is not None:
             self.buf = None
-            self.publish(make("state", "core", state="idle"))
+            if not self.quiet:
+                self.publish(make("state", "core", state="idle"))
         self.run = 0
 
 
@@ -441,7 +491,7 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
         text = ptt.release(len(a) / SR, a)
         print(text)
         return
-    # live: global key, mic frames, the VAD listener, a bus reader for speech / mouth / listen / shutdown
+    # live: global key, mic frames, the VAD listener, a bus reader for speech / mouth / listen / mode / shutdown
     todo: queue.Queue = queue.Queue()
     mic = Mic(todo, cfg["device"])
     ptt = PushToTalk(publish, w.transcribe, cfg["min_hold"])
@@ -471,7 +521,7 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
                             if ev.get("type") == "shutdown":
                                 todo.put(("quit", time.time(), None))
                                 return
-                            if ev.get("type") in ("speech", "mouth", "snapshot", "listen"):
+                            if ev.get("type") in ("speech", "mouth", "snapshot", "listen", "mode"):
                                 todo.put(("bus", time.time(), ev))
                 except Exception:                                    # noqa: BLE001
                     pass

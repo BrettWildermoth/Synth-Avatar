@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--style", help="a dance style (see --list); without it the music listener picks, else the hand-made dance")
     d.add_argument("--list", action="store_true", help="print the dance styles and quit")
     d.add_argument("--stop", action="store_true")
-    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`, `synth send quiet off`")
+    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`, `synth send quiet off`, `synth send mode active`")
     s.add_argument("type")
     s.add_argument("value", nargs="?")
     s.add_argument("--ttl", type=int, help="ttl_ms for state / emotion / caption")
@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> None:
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
                "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name",
-               "listen": "open", "model": "name", "quiet": "on"}.get(a.type)
+               "listen": "open", "model": "name", "quiet": "on", "mode": "mode"}.get(a.type)
         if key == "seconds" and a.value is not None:
             a.value = float(a.value)
         fields = {}

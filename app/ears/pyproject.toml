@@ -1,6 +1,6 @@
 [project]
 name = "synth-ears"
-version = "0.8.2"
+version = "0.9.0"
 description = "Project Synth ears: push-to-talk + faster-whisper, own venv (CUDA 12 wheels; the voice's onnxruntime is CUDA 13)"
 requires-python = ">=3.11,<3.12"
 dependencies = [

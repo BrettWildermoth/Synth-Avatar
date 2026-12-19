@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-15, D44 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2026-12-19, D47 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode) and **the robot avatar window (R1 mesh + R2 renderer + R3 life)**. The sprite window (phase 2) and the LivePortrait face
 (phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
 before that commit). Phase 7 (D38–D41) and the backplates (D42) followed.
@@ -57,7 +57,7 @@ edge, six shots in turn (orbit, push-in to the chest, wide and low, high looking
 inside the shot plus a 12 mm dip on every beat, yaw within 45° of the static framing so the face stays on camera,
 1.3–2.8 m, 0.2–1.3 m high, eased back to the static framing in 1 s when the dance ends; the far backplate turns to
 face the camera so its edge never shows (the office view behind its wall hole stays put).
-0.3 ms script per frame with a mocap dance. 78 tests.
+0.3 ms script per frame with a mocap dance. 86 tests.
 **Always-listening (D38, phase 7):** `synth ears` runs Silero VAD on the open mic, segments speech (0.7 s
 end-of-speech, 300 ms pre-roll) and Whispers it; while Synth speaks an onset must beat an echo gate (the voice's own
 loudness, lag and gain learned live) for 250 ms before it interrupts her — 26 false onsets per 30 s raw, 0 gated, on
@@ -72,6 +72,12 @@ remembered in robot.json); the call core appends every turn to `~/.synth/transcr
 **Quiet hours + nap (D41, phase 7):** the bus keeps a schedule (22:00–07:00 by default, `~/.synth/quiet.json`):
 muted, ears closed, asleep; a tap of Right Ctrl or a word wakes her for the rest of the night; `synth send quiet off`
 disables it. Outside the window 20 idle minutes send her to sleep (nothing muted) and any activity wakes her.
+**Active / idle attention (D47):** the bus keeps a `mode`: a press of Right Ctrl or an utterance opening with
+"Hey Synth" makes him active (every utterance is a prompt, the clock restarts at the end of each answer); 30 s
+without a prompt makes him idle (dim ear rings), where the ears transcribe each onset silently and let through
+only what opens with his name; anything else (the song's words, someone else) is dropped. The music listener's
+dances are dropped by the bus until he has been idle 30 s; asked-for dances pass. `quiet.json` `active_s`,
+`dance_idle_s`; `ears.json` `wake`; `synth send mode active|idle`.
 Restless feet: small steps in place every 7–15 s. **Locations (D37):** `scenes.gd` builds seven presets from primitives
 (studio, moon, beach, city, office behind a desk, factory, disco with beat-driven lights), switched live by the `scene` event,
 `robot.json`, MCP `set_scene` or `--scene`. **Backplates (D42):** Brett's Gemini pictures on an unshaded quad far behind
@@ -117,8 +123,8 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 | Layer | Sources | Core | Bus | Displays | Avatar | Voice |
 |---|---|---|---|---|---|---|
-| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 7 locations + backplates, fullscreen (F), 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
-| App · phase 4 · call (`synth call`, ears venv) | Ears (VAD + Whisper): always listening (Silero, 0.08 ms/frame), barge-in by voice behind an echo gate, hold Right Ctrl = PTT, tap = ears off; small.en int8 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen; model switching: spoken / `model` event / MCP, [escalate] → Opus for one turn (D39) | Transcript: a second native window from the robot process (Tab), You / Synth / on screen / model, + console --transcript and a daily .md file (D40) | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
+| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41), active / idle attention + music-dance gate (D47) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 7 locations + backplates, fullscreen (F), 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
+| App · phase 4 · call (`synth call`, ears venv) | Ears (VAD + Whisper): always listening (Silero, 0.08 ms/frame), barge-in by voice behind an echo gate, hold Right Ctrl = PTT, tap = ears off; idle mode: "Hey Synth" first (D47); small.en int8 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen; model switching: spoken / `model` event / MCP, [escalate] → Opus for one turn (D39) | Transcript: a second native window from the robot process (Tab), You / Synth / on screen / model, + console --transcript and a daily .md file (D40) | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
 | Robot · R1 mesh + R2 renderer + R3 life | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 54 parts, 50k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Godot project app/robot: bus.gd · look.gd · face.gd · main.gd · scenes.gd (7 locations) | Screen face SubViewport + lights + antenna | gestures.gd: clip tables + procedural layers, `gesture` + `dance` events, demo mode |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
 
@@ -157,7 +163,13 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   15 styles in all. Brett, live (2026-12-19): "they all look good".
 - **Dance camera + disco (D46, 2026-12-19):** a dance cuts to the disco and back, and the camera runs one shot per
   8-beat phrase (orbit, push-in, wide-low, high, crane, pull-out) with a dip on the beat. Checked in headless stills
-  (`docs/samples/dance_camera.jpg`); Brett to judge it live (a restart of `synth up`, then any dance).
+  (`docs/samples/dance_camera.jpg`). Brett, live (2026-12-19): the first run jumped every second (v0.8.1 fixed the
+  phrase clock), the second flashed back to the moon (v0.8.2 holds the disco through gaps): "that has resolved the
+  issue".
+- **Active / idle attention (D47, 2026-12-19):** built to Brett's process (press or "Hey Synth" → active, 30 s →
+  idle, idle 30 s + music → dance). Brett to judge live: a restart of `synth up` and `synth bus --restart`, then
+  music, a wait of a minute, a dance; "Hey Synth, stop" should end it and the disco; whether Whisper spells his
+  name one of the five ways in `wake`.
   Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.
