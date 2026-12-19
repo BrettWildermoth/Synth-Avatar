@@ -23,8 +23,17 @@ BUILTIN = {DEFAULT: {"bpm": 120.0, "energy": 0.4, "auto": True, "about": "the ha
 MULTS = (1.0, 0.5, 2.0)                                  # in order of preference on a tie
 
 
-@lru_cache(maxsize=1)
 def _meta() -> dict:
+    """The clip file's metadata, re-read when the file changes: a running bus then accepts a clip built after it
+    started (the robot window itself still loads its clips at start)."""
+    try:
+        return _read(CLIPS.stat().st_mtime_ns)
+    except OSError:
+        return {}
+
+
+@lru_cache(maxsize=1)
+def _read(_mtime: int) -> dict:
     try:
         d = json.loads(CLIPS.read_text(encoding="utf-8"))
     except (OSError, ValueError):

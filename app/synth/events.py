@@ -72,7 +72,7 @@ def validate(ev: Any) -> str | None:
         return f"unknown state {ev['state']!r}"
     if t == "emotion" and ev["emotion"] not in EMOTIONS:
         return f"unknown emotion {ev['emotion']!r}"
-    if t == "gesture" and ev["name"] not in GESTURES:
+    if t == "gesture" and ev["name"] not in GESTURES and ev["name"] not in shots():   # shots(): re-read on change
         return f"unknown gesture {ev['name']!r}"
     if t == "scene" and ev["name"] not in SCENES:
         return f"unknown scene {ev['name']!r}"
