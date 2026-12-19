@@ -3,6 +3,15 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.8.2] - 2026-12-19
+
+### Fixed
+- **The dance-time disco flashed back to the old location.** The dance flag drops for a few seconds whenever the music
+  listener loses the beat (its 4 s dance refreshes stop until it locks again, about 5 s) or Brett speaks over the
+  music, and the window cut back to the location on every drop and to the disco again on the next refresh (Brett's
+  second recording, 2026-12-19). The disco is now held through gaps: 8 s for a music-driven dance, 1.5 s (once the
+  camera has eased home) for a dance that was asked for. The bus snapshot gained `dance_auto` for the distinction.
+
 ## [0.8.1] - 2026-12-19
 
 ### Fixed
@@ -182,6 +191,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.8.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.6.0...v0.7.0

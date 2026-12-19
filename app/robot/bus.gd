@@ -159,4 +159,5 @@ func current(now: float) -> Dictionary:
 	return {"state": state, "emotion": em, "speaking": is_speaking, "level": lvl, "shape": shape,
 			"caption": cap, "caption_alpha": cap_alpha, "muted": muted, "connected": connected,
 			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0, "ears_open": ears_open,
-			"style": dance_asked if dance_asked != "" else dance_style}
+			"style": dance_asked if dance_asked != "" else dance_style,
+			"dance_auto": dance_asked == "" and dance_style != ""}   # the last dance came from the music listener

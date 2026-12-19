@@ -50,6 +50,9 @@ var idle_moves := true                           # random idle one-shots (robot.
 var dance_disco := true                          # D46: cut to the disco for the length of a dance (robot.json dance_disco)
 var dance_camera := true                         # D46: music-video camera while dancing (robot.json dance_camera)
 var scene_before := ""                           # the location to come back to after a dance-time disco
+var disco_off_t := 0.0                           # when the dance stopped while at the dance-time disco (0 = dancing)
+const DISCO_HOLD_S := 1.5                        # an asked-for dance: cut back once the camera has eased home
+const DISCO_HOLD_MUSIC_S := 8.0                  # a music-driven dance: ride through the listener losing the beat
 var cam_home := Vector3.ZERO                     # the static framing: camera position
 var cam_aim := Vector3.ZERO                      # ... and the point it looks at
 var cam_target := Vector3.ZERO                   # the dance camera's current position and aim
@@ -486,7 +489,7 @@ func _process(_delta: float) -> void:
 		antenna_mat.emission = l["color"]
 		antenna_mat.emission_energy_multiplier = Look.antenna(snap, l, now)
 	_motion(snap, now)
-	_dance_scene(snap)
+	_dance_scene(snap, now)
 	var beat_phase := fmod((now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0, 1.0) if snap["dance"] else fmod(now * 2.0, 1.0)
 	ScenesT.tick(scene, now, beat_phase, snap["dance"])
 	_dance_camera(snap, now)
@@ -526,7 +529,7 @@ func _process(_delta: float) -> void:
 ## D46: the location while dancing. With `dance_disco`, a dance cuts to the disco and the dance's end cuts back to the
 ## location that was showing; a `scene` event during the dance changes where we come back to. Otherwise the `scene`
 ## event is applied as it arrives.
-func _dance_scene(snap: Dictionary) -> void:
+func _dance_scene(snap: Dictionary, now: float) -> void:
 	var want := ""
 	if bus.scene != "" and not args.has("scene"):
 		want = bus.scene
@@ -534,9 +537,19 @@ func _dance_scene(snap: Dictionary) -> void:
 	if scene_before != "":                                 # at the disco for a dance
 		if want != "":
 			scene_before = want
-		if not dancing:
+		if dancing:
+			disco_off_t = 0.0
+			return
+		# The dance flag drops for a few seconds whenever the music listener loses the beat (its 4 s refreshes stop
+		# until it locks again) or Brett speaks over the music; cutting back on every drop flashed the old location
+		# (Brett's 2026-12-19 recording). Hold the disco through short gaps; a dance asked for cuts back sooner.
+		if disco_off_t == 0.0:
+			disco_off_t = now
+		var hold := DISCO_HOLD_MUSIC_S if snap.get("dance_auto", false) else DISCO_HOLD_S
+		if now - disco_off_t >= hold:
 			var back := scene_before
 			scene_before = ""
+			disco_off_t = 0.0
 			_set_scene(back)
 		return
 	var showing := want if want != "" else scene_name

@@ -24,7 +24,9 @@ framing in 1 s). The far backplate turns to face the camera (`_face_plate`; the 
 Both are `robot.json` `dance_disco` / `dance_camera` (default true); stills and `--loop` previews stay static unless
 `--dance-camera` is given, which is how the strip in `docs/samples/dance_camera.jpg` was made. First live run: the camera
 jumped every second (the phrase clock read the bus's beat time, which `synth beat` re-publishes each second while locked);
-v0.8.1 integrates the beat count in the window instead. Brett still to judge the fixed version live.
+v0.8.1 integrates the beat count in the window instead. Second run: the disco flashed back to the location whenever the
+listener's dance refreshes lapsed; v0.8.2 holds the disco through gaps (`DISCO_HOLD_MUSIC_S` 8 s for a music-driven
+dance, `DISCO_HOLD_S` 1.5 s for an asked-for one; the snapshot's `dance_auto` tells them apart). Brett still to judge live.
 
 ## Six more dances built (2026-12-19, D45; v0.7.0)
 
