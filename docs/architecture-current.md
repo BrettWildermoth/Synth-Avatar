@@ -144,9 +144,10 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   sweep (one material), the MCP `speak` tool cannot ask for a gesture yet (send `gesture` separately).
 - **Locations + backplates (D37, D42, D43):** confirmed live by Brett (2026-12-13): fullscreen works, "all looks good".
   Open only if it shows later: a 2× upscale of the wide plates if they look soft at 1920 px.
-- **Dance styles + idle moves (D44):** Brett, live (2026-12-16): the Charleston at 150 BPM "worked well". Still to
-  judge on screen: each other dance (`synth robot --loop NAME --bpm N`), the
-  snap-and-hold feel, how often the idle moves come, and the chooser with real music (only click tracks so far).
+- **Dance styles + idle moves (D44):** Brett, live (2026-12-16): the Charleston at 150 BPM "worked well"; 2026-12-19:
+  the seven other dances shown over the bus and the nine one-shots triggered by name, "they look good". Still to
+  judge: how often the idle moves come in real use, and the chooser with real music (only click tracks so far). Open:
+  more styles (9 now; about 15 suggested before the dancing stops looking repetitive).
   Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.

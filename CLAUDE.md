@@ -21,8 +21,15 @@ period) → `app/robot/mocap_clips.json`; `tools/robot/mocap_sheet.py NAME...` r
 `tools/robot/mocap_sheets/`. Brett: "keep it robotic" (key poses held then snapped). `synth beat` picks the style from
 tempo + energy (`app/synth/styles.py`), `synth dance --style twist` / MCP / "do the twist" asks for one, `synth robot
 --loop NAME --bpm N` previews. Idle moves play after 30 s idle (`robot.json` `idle_moves`). Brett, live
-(2026-12-16, the Charleston at 150 BPM at the disco): "worked well". Still unseen: the other dances, the idle moves,
-the chooser on real music (click tracks only) and "do the twist" said in a call.
+(2026-12-16, the Charleston at 150 BPM at the disco): "worked well". 2026-12-19, live: all seven other dances shown
+(20 s each at their captured tempo, no complaints) and the nine one-shots: "they look good". Still unseen: the chooser
+on real music (click tracks only) and "do the twist" said in a call. Open question from Brett (2026-12-19): the other
+agent said about 15 dance styles are needed before the dancing stops looking repetitive; there are 9 (6 auto-picked,
+chicken + macarena on request, the hand-made `dance`), so that is not done.
+
+**After a `git pull` that touches `app/synth/` (events, bus): `synth bus --restart` as well as restarting `synth up`.**
+The bus outlives `synth up` by design, so an old bus keeps running the old event tables and rejects new event types or
+gesture names with HTTP 400 while the new voice still announces them (2026-12-19: the idle moves were spoken, not played).
 
 ## Fullscreen built (2026-12-13, D43) — next: whatever Brett picks
 
