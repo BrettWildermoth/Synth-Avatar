@@ -22,7 +22,9 @@ shots in a fixed order from a random start: orbit, push-in, wide-low, high, cran
 a 12 mm dip on every beat; yaw within 45° of the static framing, 1.3–2.8 m, 0.2–1.3 m high; eases back to the static
 framing in 1 s). The far backplate turns to face the camera (`_face_plate`; the office view behind its hole is left).
 Both are `robot.json` `dance_disco` / `dance_camera` (default true); stills and `--loop` previews stay static unless
-`--dance-camera` is given, which is how the strip in `docs/samples/dance_camera.jpg` was made. Not yet judged live.
+`--dance-camera` is given, which is how the strip in `docs/samples/dance_camera.jpg` was made. First live run: the camera
+jumped every second (the phrase clock read the bus's beat time, which `synth beat` re-publishes each second while locked);
+v0.8.1 integrates the beat count in the window instead. Brett still to judge the fixed version live.
 
 ## Six more dances built (2026-12-19, D45; v0.7.0)
 

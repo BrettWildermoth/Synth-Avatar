@@ -58,6 +58,8 @@ var cam_blend := 0.0                             # 1 = on the dance camera; ease
 var cam_dancing := false
 var cam_off_t := 0.0                             # when the dance camera let go
 var cam_shot0 := 0                               # where in the shot list this dance started
+var cam_beats := 0.0                             # the camera's own beat count since the dance began (see _dance_camera)
+var cam_prev_now := 0.0
 var plate_node: MeshInstance3D                   # the far backplate, turned to face the moving camera (null: none)
 var next_idle := 0.0
 var was_dancing := false
@@ -556,9 +558,12 @@ func _dance_camera(snap: Dictionary, now: float) -> void:
 	var dancing: bool = snap.get("dance", false) and dance_camera
 	if dancing and not cam_dancing:
 		cam_shot0 = 0 if screenshot_path != "" else randi() % SHOTS
+		cam_beats = 0.0
 	elif cam_dancing and not dancing:
 		cam_off_t = now
 	cam_dancing = dancing
+	var dt := clampf(now - cam_prev_now, 0.0, 0.1) if cam_prev_now > 0.0 else 0.0
+	cam_prev_now = now
 	cam_blend = 1.0 if dancing else 1.0 - clampf((now - cam_off_t) / 1.0, 0.0, 1.0)
 	var yaw0 := atan2(cam_home.x, cam_home.z)
 	if cam_blend <= 0.0:
@@ -568,10 +573,17 @@ func _dance_camera(snap: Dictionary, now: float) -> void:
 			_face_plate(yaw0)
 		return
 	if dancing:
-		var beats := (now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0
-		var ph := fmod(beats, 1.0)
-		var pi := int(floor(beats / 8.0))
-		var e := smoothstep(0.0, 1.0, fmod(beats / 8.0, 1.0))
+		# The phrase clock is integrated here, not read from the bus: the music listener re-publishes the last beat time
+		# (dance_t0) every second, which is fine for the body's beat phase but would throw the phrase position back each
+		# time and cut the shot mid-move (Brett's 2026-12-19 recording). Stills get the deterministic form.
+		var bpm := float(snap["bpm"])
+		if screenshot_path != "":
+			cam_beats = (now - float(snap["dance_t0"])) * bpm / 60.0
+		else:
+			cam_beats += dt * bpm / 60.0
+		var ph := fposmod((now - float(snap["dance_t0"])) * bpm / 60.0, 1.0)   # beat phase from the bus (continuous)
+		var pi := int(floor(cam_beats / 8.0))
+		var e := smoothstep(0.0, 1.0, fmod(cam_beats / 8.0, 1.0))
 		var dir := 1.0 if pi % 2 == 0 else -1.0
 		var D := Vector2(cam_home.x, cam_home.z).length()
 		var A := cam_aim.y

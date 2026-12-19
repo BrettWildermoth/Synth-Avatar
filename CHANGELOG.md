@@ -3,6 +3,15 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.8.1] - 2026-12-19
+
+### Fixed
+- **Dance camera jumped every second.** The camera's phrase clock was derived from the bus's beat time, which the
+  music listener re-publishes every second while it is locked on music, so the phrase position was thrown back each
+  time and the shot cut mid-move (Brett's screen recording, 2026-12-19). The window now integrates its own beat count
+  from the frame time and the live BPM; only the small on-beat dip still reads the bus's beat phase. Headless stills
+  keep the deterministic form.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added
@@ -173,6 +182,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.8.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.2...v0.6.0
