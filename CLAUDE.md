@@ -13,7 +13,7 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Active / idle attention built (2026-12-19, D47; v0.9.1) — next: Brett judges the wake fix live
+## Active / idle attention built (2026-12-19, D47; v0.9.1) — Brett: "it all good"; next: whatever Brett picks
 
 Brett's process once the dance camera worked: **PTT or "Hey Synth" → active → 30 s without a prompt → idle → idle 30 s
 & music → dance**; in active mode every utterance is a prompt and the clock restarts at the end of each answer.
@@ -28,8 +28,12 @@ Rings dim in idle mode (look.gd); a dance Brett ended cuts back from the disco a
 few "Hey Synth"s: the name was only looked for when a capture ended, and music keeps the VAD voiced so captures ran
 to `max_speech` 30 s. **v0.9.1:** in idle mode `_poll()` Whispers the last 4 s of a running capture every 2 s and his
 name anywhere after a lead word (hey / okay / ...) wakes him at once; the prompt ends at silence or 5 s later
-(`ears.json` `wake_poll_s`, `wake_window_s`, `wake_tail_s`). Needs a restart of `synth up` (the ears). Still to judge:
-the fix live; add any other spelling Whisper gives (the ears log "not for me: ...") to `wake`.
+(`ears.json` `wake_poll_s`, `wake_window_s`, `wake_tail_s`). **Brett, live (2026-12-19), after the fix: "it all good",
+"we are good, with the movements and the process".** The state machine (idle → active → idle, idle → dancing → active
+/ idle) is the bottom strip of the architecture diagram and a Mermaid block in `docs/architecture-current.md`; keep
+both current when the process changes. If Whisper spells his name some other way, the ears log "not for me: ...":
+add the spelling to `wake`. The movements and the process are done; next is Brett's pick (see the assistant goal in
+memory: camera, desk presence, idle-focus prompts).
 
 ## Dance camera + disco built (2026-12-19, D46; v0.8.0) — Brett: "that has resolved the issue"
 

@@ -183,24 +183,50 @@ for ms, c, lab in segs:
 ax.add_patch(Rectangle((x, by), bx + bw - x, bh, fc="none", ec="#9aa8c7", lw=0.8, hatch="//", zorder=3))
 ax.text(bx + 0.1, by - 0.95, "STT 0.12–0.16 s · VAD 0.08 ms/frame · interrupt ≈ 25 ms · voice + ears + call ≈ 1.2 GB VRAM", fontsize=9, color="#9aa8c7", va="center")
 
-# Not built yet strip
-ax.text(1, 10.9, "Designed, not built yet", fontsize=12.5, weight="bold", color=INK, va="center")
-ax.text(17.5, 10.9, "(next: Brett lives with phase 7, the backplates and fullscreen, then whatever he picks)",
+# Attention + dance process strip (D47): the state machine the bus runs; the ears, the music listener and the window
+# follow its `mode`. (Replaced the "designed, not built yet" strip: nothing from the design spec is left since D43.)
+ax.text(1, 10.9, "Attention + dance process (D47)", fontsize=12.5, weight="bold", color=INK, va="center")
+ax.text(24.5, 10.9, "(the bus owns the mode and gates the music listener's dances; the ears, the listener and the window follow it)",
         fontsize=10, color=MUTED, va="center")
-ax.add_patch(FancyBboxPatch((2.0, 3.6), 96.0, 5.2, boxstyle="round,pad=0,rounding_size=0.6",
-                            fc="white", ec=MUTED, lw=1.1, ls="--"))
-ax.text(50, 7.0, "Nothing left from the design spec", ha="center", va="center", fontsize=10.5, weight="bold", color=MUTED)
-ax.text(50, 5.1, "phase 7 (D38–D41), the Gemini backplates (D42) and fullscreen (D43) are built; the pending checks above are what remains",
-        ha="center", va="center", fontsize=9, color=MUTED)
+ax.add_patch(FancyBboxPatch((2.0, 3.6), 96.0, 5.2, boxstyle="round,pad=0,rounding_size=0.6", fc="white", ec=MUTED, lw=1.1))
+PW, PH, PY = 18.6, 2.1, 6.3
+IX, AX_, DX = 12.3, 50.0, 87.7
+
+
+def pill(x, title, body, fc):
+    ax.add_patch(FancyBboxPatch((x - PW / 2, PY - PH / 2), PW, PH, boxstyle="round,pad=0,rounding_size=1.0",
+                                fc=fc, ec="#8a93a3", lw=1.1, zorder=3))
+    ax.text(x, PY + 0.42, title, ha="center", va="center", fontsize=10.5, weight="bold", color=INK, zorder=4)
+    ax.text(x, PY - 0.5, body, ha="center", va="center", fontsize=8.4, color="#333a48", zorder=4)
+
+
+def lab(x, y, text):
+    ax.text(x, y, text, fontsize=8.8, color=MUTED, ha="center", va="center", style="italic", zorder=6,
+            bbox=dict(fc="white", ec="none", alpha=0.92, pad=0.5))
+
+
+pill(IX, "IDLE", "dim rings · only a press or \"Hey Synth\" gets through", "#e9edf2")
+pill(AX_, "ACTIVE", "every utterance is a prompt → thinking → answer", "#f6e3c2")
+pill(DX, "DANCING (still idle)", "disco + music-video camera · clip at the live BPM", "#cfe6cf")
+arrow((IX + PW / 2, PY + 0.5), (AX_ - PW / 2, PY + 0.5))
+lab((IX + AX_) / 2, PY + 1.25, "a press or \"Hey Synth\" · ears poll every 2 s")
+arrow((AX_ - PW / 2, PY - 0.5), (IX + PW / 2, PY - 0.5))
+lab((IX + AX_) / 2, PY - 1.25, "30 s without a prompt · waits while he answers")
+arrow((DX - PW / 2, PY + 0.5), (AX_ + PW / 2, PY + 0.5))
+lab((AX_ + DX) / 2, PY + 1.25, "a press or his name · dance + disco end in 1.5 s")
+path([(IX, PY - PH / 2), (IX, 4.15), (DX, 4.15), (DX, PY - PH / 2)])
+lab(AX_, 4.15, "music locked · state idle · idle for 30 s — the bus drops the listener's dances until then (asked-for dances always pass)")
+path([(DX, PY + PH / 2), (DX, 8.3), (IX, 8.3), (IX, PY + PH / 2)])
+lab(AX_, 8.3, "the music stops or the beat is lost: the 4 s dance refreshes lapse · disco held 8 s · the next lock dances him again")
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: always-listening live (false triggers, barge-in, 0.7 s pause) · [escalate] · clips + mocap dances live · am_fenrir +5 in a call · SessionStart hook", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: Whisper's spellings of his name (ears.json wake) · the dance chooser on real music · idle moves in real use · [escalate] · SessionStart hook", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  78 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  87 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")
