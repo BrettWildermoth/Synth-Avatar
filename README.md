@@ -194,7 +194,7 @@ Everything lives in `~/.synth/` as JSON and is created with defaults on first us
 | `voice.json` | voice, `pitch` (semitones), `device` (unset = the Windows default output, followed when it changes) |
 | `ears.json` | push-to-talk key, mic `device` (unset = the Windows default mic, followed when it changes), Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs |
 | `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log` |
-| `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe, `idle_moves` (default true) |
+| `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe, `idle_moves`, `dance_disco`, `dance_camera` (all default true) |
 | `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20) |
 | `beat.json` | `auto`, loopback device, `min_confidence`, `styles` (default true: the music picks the dance) |
 | `up.json` | ears exe, services to skip |

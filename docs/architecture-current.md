@@ -51,6 +51,12 @@ listener measures onsets per second and section changes; `synth/styles.py` picks
 / double time) and energy, holds it 32 beats and rotates; the pick rides on `dance` as `style`, an asked style
 (`synth dance --style`, MCP, "do the twist") wins until the dance ends; the window switches on an 8-beat phrase edge.
 Idle: a random mocap one-shot after 30 s idle, 45–120 s apart; a stretch on waking; `idle_moves` in `robot.json`.
+**Dance camera + disco (D46):** while a dance plays the window cuts to the disco and back (`dance_disco`) and the
+camera becomes a music-video camera (`dance_camera`): one shot per 8-beat phrase of the music, cut on the phrase
+edge, six shots in turn (orbit, push-in to the chest, wide and low, high looking down, crane up, pull-out), smooth
+inside the shot plus a 12 mm dip on every beat, yaw within 45° of the static framing so the face stays on camera,
+1.3–2.8 m, 0.2–1.3 m high, eased back to the static framing in 1 s when the dance ends; the far backplate turns to
+face the camera so its edge never shows (the office view behind its wall hole stays put).
 0.3 ms script per frame with a mocap dance. 78 tests.
 **Always-listening (D38, phase 7):** `synth ears` runs Silero VAD on the open mic, segments speech (0.7 s
 end-of-speech, 300 ms pre-roll) and Whispers it; while Synth speaks an onset must beat an echo gate (the voice's own
@@ -148,7 +154,10 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   the seven other dances shown over the bus and the nine one-shots triggered by name, "they look good". Still to
   judge: how often the idle moves come in real use, and the chooser with real music (only click tracks so far).
 - **Six more dances (D45, 2026-12-19):** russian, conductor, drums, twists, jog, squats, from a scan of 33 CMU takes;
-  15 styles in all. Brett, live (2026-12-19): "they all look good". Next asks: disco while dancing, a moving camera.
+  15 styles in all. Brett, live (2026-12-19): "they all look good".
+- **Dance camera + disco (D46, 2026-12-19):** a dance cuts to the disco and back, and the camera runs one shot per
+  8-beat phrase (orbit, push-in, wide-low, high, crane, pull-out) with a dip on the beat. Checked in headless stills
+  (`docs/samples/dance_camera.jpg`); Brett to judge it live (a restart of `synth up`, then any dance).
   Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.

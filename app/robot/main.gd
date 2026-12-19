@@ -4,7 +4,8 @@
 ## chest lamp (Look), captions, the bus client, the transcript window (transcript.gd, D40; Tab toggles it). Keys as the
 ## earlier windows: Esc quits (synth up then stops the rest),
 ## T always-on-top, B border, Tab transcript window, P backplates on/off (D42), F fullscreen (D43), drag to move.
-## ~/.synth/robot.json: pos, top, borderless, fullscreen, glb, scene, camera, transcript, backplates.
+## ~/.synth/robot.json: pos, top, borderless, fullscreen, glb, scene, camera, transcript, backplates, idle_moves,
+## dance_disco (cut to the disco while a dance plays, D46), dance_camera (music-video camera while dancing, D46).
 ## User args (after `--`): --glb=PATH  --backplates=DIR  --no-backplates  --bus=ws://host:port  --screenshot=PATH (write a PNG after 2 s and quit)
 ## --fullscreen (start fullscreen; F toggles)  --size=WxH (window size for a still, e.g. 1920x1080 to check the fullscreen framing)
 ## --bench=N (print timings for N frames and quit)  --demo (cycle every state, mood and gesture, 3 s each, no bus)
@@ -12,6 +13,7 @@
 ## --yaw=DEG (orbit the camera: 90 = from the robot's left side)  --joints (print the joint rest transforms)
 ## --aabb (print world boxes of every part with the screenshot)  --pose=joint:x,y,z;... (degrees added, for sweeps)
 ## --dance=T (screenshot T s into the dance at 120 BPM)  --scene=NAME (location: studio moon beach city office factory disco).
+## --dance-camera (a still from the dance camera; stills are static otherwise)  --no-dance-camera  --no-idle
 ## Life (R3): gestures.gd clips layered on the joint nodes + procedural breath, weight shift, look-at, beats, moods.
 extends Node3D
 
@@ -45,6 +47,18 @@ var dance_clip := "dance"                        # the looping clip the dance st
 var style_fixed := false                         # --style / --loop: ignore the bus's style
 var phrase := 0                                  # 8-beat phrase of the running dance clip (styles switch on its edge)
 var idle_moves := true                           # random idle one-shots (robot.json idle_moves)
+var dance_disco := true                          # D46: cut to the disco for the length of a dance (robot.json dance_disco)
+var dance_camera := true                         # D46: music-video camera while dancing (robot.json dance_camera)
+var scene_before := ""                           # the location to come back to after a dance-time disco
+var cam_home := Vector3.ZERO                     # the static framing: camera position
+var cam_aim := Vector3.ZERO                      # ... and the point it looks at
+var cam_target := Vector3.ZERO                   # the dance camera's current position and aim
+var cam_target_aim := Vector3.ZERO
+var cam_blend := 0.0                             # 1 = on the dance camera; eased back to the static framing after
+var cam_dancing := false
+var cam_off_t := 0.0                             # when the dance camera let go
+var cam_shot0 := 0                               # where in the shot list this dance started
+var plate_node: MeshInstance3D                   # the far backplate, turned to face the moving camera (null: none)
 var next_idle := 0.0
 var was_dancing := false
 var last_idle := ""
@@ -124,6 +138,11 @@ func _ready() -> void:
 		if args.has(k):
 			idle_moves = false                                 # stills, previews and timing runs stay repeatable
 	next_idle = t0 + randf_range(IDLE_FIRST[0], IDLE_FIRST[1])
+	var still := screenshot_path != "" or bench_n > 0 or args.has("dance") or args.has("loop")
+	dance_disco = bool(cfg.get("dance_disco", true)) and not still and not args.has("scene")
+	dance_camera = bool(cfg.get("dance_camera", true)) and not args.has("no-dance-camera")
+	if still and not args.has("dance-camera"):
+		dance_camera = false                               # stills and previews keep the static framing
 	if args.has("gesture"):                       # screenshot of a pose: start it so it is `at` s in at the 2 s shot
 		gestures.play(args["gesture"], t0 + 2.0 - float(args.get("at", "0.5")))
 	print("robot: ready (%d parts, %s)" % [parts.size(), DisplayServer.window_get_size()])
@@ -242,6 +261,8 @@ func _scene(preset: String) -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, aim_y, 0))
 	cam.current = true
+	cam_home = cam.position
+	cam_aim = Vector3(0, aim_y, 0)
 
 
 ## Build (or rebuild) the location around the robot: scenes.gd presets, switched live by the `scene` bus event.
@@ -258,6 +279,9 @@ func _set_scene(name: String) -> void:
 	add_child(scene_root)
 	scene = ScenesT.build(name, scene_root)
 	scene_name = name
+	plate_node = scene_root.find_child("backplate", true, false) as MeshInstance3D
+	if plate_node and Vector2(plate_node.position.x, plate_node.position.z).length() < 10.0:
+		plate_node = null                                  # the office view sits behind a hole in the wall: leave it
 	print("robot: scene ", name)
 
 func _body(glb: String) -> void:
@@ -460,10 +484,10 @@ func _process(_delta: float) -> void:
 		antenna_mat.emission = l["color"]
 		antenna_mat.emission_energy_multiplier = Look.antenna(snap, l, now)
 	_motion(snap, now)
-	if bus.scene != "" and bus.scene != scene_name and not args.has("scene"):
-		_set_scene(bus.scene)
+	_dance_scene(snap)
 	var beat_phase := fmod((now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0, 1.0) if snap["dance"] else fmod(now * 2.0, 1.0)
 	ScenesT.tick(scene, now, beat_phase, snap["dance"])
+	_dance_camera(snap, now)
 	# captions + status
 	if snap["caption"] != "" and (demo or screenshot_path == ""):              # a still never shows a live caption
 		caption_label.text = snap["caption"]
@@ -495,6 +519,112 @@ func _process(_delta: float) -> void:
 	if bench_n > 0 and now - t0 > 2.0 + bench_n / 60.0:
 		print("robot: bench done, fps %.1f" % Engine.get_frames_per_second())
 		_quit()
+
+
+## D46: the location while dancing. With `dance_disco`, a dance cuts to the disco and the dance's end cuts back to the
+## location that was showing; a `scene` event during the dance changes where we come back to. Otherwise the `scene`
+## event is applied as it arrives.
+func _dance_scene(snap: Dictionary) -> void:
+	var want := ""
+	if bus.scene != "" and not args.has("scene"):
+		want = bus.scene
+	var dancing: bool = snap.get("dance", false)
+	if scene_before != "":                                 # at the disco for a dance
+		if want != "":
+			scene_before = want
+		if not dancing:
+			var back := scene_before
+			scene_before = ""
+			_set_scene(back)
+		return
+	var showing := want if want != "" else scene_name
+	if dance_disco and dancing and showing != "disco":
+		scene_before = showing
+		_set_scene("disco")
+		return
+	if want != "" and want != scene_name:
+		_set_scene(want)
+
+
+## D46: a music-video camera while dancing. One shot per 8-beat phrase of the music, cut on the phrase edge, never the
+## same shot twice running (orbit, push-in, wide and low, high, crane, pull-out), smooth within the shot plus a small
+## dip on every beat; yaw within 45 degrees of the static framing so the face stays on camera, 1.3-2.8 m, 0.2-1.3 m
+## high. When the dance ends the camera eases back to the static framing in a second. The far backplate turns to
+## face the camera so its edge never shows.
+const SHOTS := 6
+func _dance_camera(snap: Dictionary, now: float) -> void:
+	var dancing: bool = snap.get("dance", false) and dance_camera
+	if dancing and not cam_dancing:
+		cam_shot0 = 0 if screenshot_path != "" else randi() % SHOTS
+	elif cam_dancing and not dancing:
+		cam_off_t = now
+	cam_dancing = dancing
+	cam_blend = 1.0 if dancing else 1.0 - clampf((now - cam_off_t) / 1.0, 0.0, 1.0)
+	var yaw0 := atan2(cam_home.x, cam_home.z)
+	if cam_blend <= 0.0:
+		if cam.position != cam_home:
+			cam.position = cam_home
+			cam.look_at(cam_aim)
+			_face_plate(yaw0)
+		return
+	if dancing:
+		var beats := (now - float(snap["dance_t0"])) * float(snap["bpm"]) / 60.0
+		var ph := fmod(beats, 1.0)
+		var pi := int(floor(beats / 8.0))
+		var e := smoothstep(0.0, 1.0, fmod(beats / 8.0, 1.0))
+		var dir := 1.0 if pi % 2 == 0 else -1.0
+		var D := Vector2(cam_home.x, cam_home.z).length()
+		var A := cam_aim.y
+		var yaw := yaw0
+		var dist := D
+		var h := cam_home.y
+		var aim := A
+		match (pi + cam_shot0) % SHOTS:
+			0:                                                 # orbit
+				yaw = yaw0 + dir * deg_to_rad(lerpf(-40.0, 40.0, e))
+			1:                                                 # push in to the chest
+				dist = D * lerpf(1.1, 0.8, e)
+				h = A + 0.15
+				aim = A + 0.1
+				yaw = yaw0 + dir * deg_to_rad(8.0)
+			2:                                                 # wide and low
+				dist = D * 1.35
+				h = A - 0.35
+				aim = A + 0.1
+				yaw = yaw0 + dir * deg_to_rad(lerpf(-10.0, 10.0, e))
+			3:                                                 # high, looking down
+				dist = D * 1.1
+				h = A + 0.7
+				aim = A - 0.1
+				yaw = yaw0 + dir * deg_to_rad(lerpf(15.0, -15.0, e))
+			4:                                                 # crane up
+				dist = D * 1.15
+				h = lerpf(A - 0.4, A + 0.5, e)
+				yaw = yaw0 + dir * deg_to_rad(lerpf(15.0, -15.0, e))
+			5:                                                 # pull out
+				dist = D * lerpf(0.75, 1.3, e)
+				h = A + 0.1
+				yaw = yaw0 - dir * deg_to_rad(8.0)
+		var beat := maxf(0.0, 1.0 - ph * 2.5)                 # the beat: a dip and a nudge forward
+		h -= 0.012 * beat
+		dist -= 0.01 * beat
+		yaw = clampf(yaw, yaw0 - deg_to_rad(45.0), yaw0 + deg_to_rad(45.0))
+		dist = clampf(dist, 1.3, 2.8)
+		h = clampf(h, 0.2, 1.3)
+		cam_target = Vector3(dist * sin(yaw), h, dist * cos(yaw))
+		cam_target_aim = Vector3(0, aim, 0)
+	var k := smoothstep(0.0, 1.0, cam_blend)
+	cam.position = cam_home.lerp(cam_target, k)
+	cam.look_at(cam_aim.lerp(cam_target_aim, k))
+	_face_plate(atan2(cam.position.x, cam.position.z))
+
+
+func _face_plate(yaw: float) -> void:
+	if plate_node == null or not is_instance_valid(plate_node):
+		return
+	var r := Vector2(plate_node.position.x, plate_node.position.z).length()
+	plate_node.position = Vector3(-r * sin(yaw), plate_node.position.y, -r * cos(yaw))
+	plate_node.rotation = Vector3(0, yaw, 0)
 
 
 ## Life (R3): triggers from the snapshot edges, then pose = rest + state clip + one-shot + procedural layers.

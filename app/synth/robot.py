@@ -11,7 +11,8 @@ Godot loads the body (`assets/robot/synth.glb`) at runtime with GLTFDocument, so
 project folder needs only its scripts. Everything the window reads from the bus is handled in app/robot/bus.gd
 (the same rules as the earlier windows), the Look table in look.gd, the screen face in face.gd.
 Config ~/.synth/robot.json (written by the window): pos, top, borderless; optional godot (exe path), glb, bus, scene,
-camera {distance, aim, height, fov}.
+camera {distance, aim, height, fov}, idle_moves, dance_disco and dance_camera (D46: cut to the disco for a dance,
+music-video camera while dancing; both default true).
 """
 from __future__ import annotations
 

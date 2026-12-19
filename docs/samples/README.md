@@ -24,3 +24,9 @@ synth robot --screenshot gesture_wave.png --gesture wave --at 0.5
 
 A still never shows a live caption or the "bus not connected" notice. Convert to JPG (quality 86) and paste into sheets
 with Pillow; the script used on 2026-12-12 lived in the session scratchpad and is five lines of `Image.paste`.
+
+## Dance camera (D46)
+
+`dance_camera.jpg`: the twist at the disco seen by the dance camera, sixteen stills half a second apart across two 8-beat
+phrases (an orbit, then a push-in). Each still: `Godot_v4.8-stable_win64_console.exe --path app/robot -- --glb=... --windowed
+--no-top --scene=disco --state=idle --style=twist --dance-camera --dance=T --screenshot=t_T.png` for T = 0.25 .. 7.75.

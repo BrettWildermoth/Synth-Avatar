@@ -108,7 +108,7 @@ box("F", 2, "03 Kokoro", "GPU · TF32 off · 0.20 s first audio\nam_fenrir +5 se
 box("A", 3, "Parts sheet", "robot-reference-sheet.png\n1000 mm · pivots · materials")
 box("B", 3, "build_synth.py (bpy)", "primitives + bevels + booleans\n54 parts · 50k faces · 10 s · antenna")
 box("C", 3, "synth.glb", "node hierarchy, origin = pivot\nno armature · 2.4 MB · Cycles stills")
-box("D", 3, "Godot project (R2)", "main.gd · bus.gd · scenes.gd\n7 locations · backplates · fullscreen (D43)")
+box("D", 3, "Godot project (R2)", "main.gd · bus.gd · scenes.gd\nlocations · plates · fullscreen · dance cam")
 box("E", 3, "Screen face + lights", "face.gd SubViewport → emission\nrings + lamp (look.gd) · antenna")
 box("F", 3, "Life (R3): gestures.gd", "clip tables + mocap clips (D44/45)\n15 dance styles · idle moves · steps", dot=True)
 arrow((cols["E"] + BW / 2, lane_y[3]), (cols["F"] - BW / 2, lane_y[3]))

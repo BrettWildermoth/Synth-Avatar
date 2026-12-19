@@ -13,7 +13,18 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Six more dances built (2026-12-19, D45; v0.7.0) — next: dance camera + disco (Brett's ask, plan first)
+## Dance camera + disco built (2026-12-19, D46; v0.8.0) — next: Brett judges it live
+
+Brett's asks after the six dances: while a dance plays, cut to the disco (`_dance_scene()` in main.gd: remembers the
+location, cuts back when the dance ends; a `scene` event during the dance changes where it returns to) and move the
+camera like a music video (`_dance_camera()`: one shot per 8-beat phrase of the music, cut on the phrase edge, six
+shots in a fixed order from a random start: orbit, push-in, wide-low, high, crane, pull-out; smooth within the shot,
+a 12 mm dip on every beat; yaw within 45° of the static framing, 1.3–2.8 m, 0.2–1.3 m high; eases back to the static
+framing in 1 s). The far backplate turns to face the camera (`_face_plate`; the office view behind its hole is left).
+Both are `robot.json` `dance_disco` / `dance_camera` (default true); stills and `--loop` previews stay static unless
+`--dance-camera` is given, which is how the strip in `docs/samples/dance_camera.jpg` was made. Not yet judged live.
+
+## Six more dances built (2026-12-19, D45; v0.7.0)
 
 15 dance styles now: russian, conductor, drums, twists, jog, squats join the D44 set (all auto-picked; `synth dance
 --style russian`, "do the Russian dance" / "air drums" / "side twists" / "the conductor" / "squats" / "the running
@@ -158,7 +169,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary), `~/.synth/call.json` (model,
   effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
-  `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`). Stop summaries are spoken by default; `synth send mute true`
+  `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`, `dance_disco`, `dance_camera`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
 - Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
   clone / weights / engine and venvs under `spike/01_liveportrait/`, `spike/01b_fasterlp/`, `spike/05_mouthsync/`,

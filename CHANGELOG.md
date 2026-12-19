@@ -3,6 +3,20 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.8.0] - 2026-12-19
+
+### Added
+- **Disco while dancing (D46).** A dance cuts the location to the disco and the dance's end cuts back to the location
+  that was showing; a `scene` request during the dance changes where it comes back to. `"dance_disco": false` in
+  `robot.json` keeps the current location.
+- **Dance camera (D46).** While a dance plays the camera moves like a music video: one shot per 8-beat phrase of the
+  music, cut on the phrase edge, six shots in turn from a random start (orbit, push-in to the chest, wide and low,
+  high looking down, crane up, pull-out), smooth inside the shot with a 12 mm dip on every beat. Yaw stays within 45°
+  of the static framing so the face stays on camera, 1.3–2.8 m away, 0.2–1.3 m high; when the dance ends the camera
+  eases back to the static framing in a second. The far backplates (moon, beach, city, factory) turn to face the
+  camera so their edge never shows. `"dance_camera": false` in `robot.json` turns it off; stills and `--loop`
+  previews stay static unless `--dance-camera` is given (`docs/samples/dance_camera.jpg` is such a strip).
+
 ## [0.7.0] - 2026-12-19
 
 ### Added
@@ -159,6 +173,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.8.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.5.1...v0.5.2
