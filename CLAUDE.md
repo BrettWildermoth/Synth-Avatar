@@ -13,7 +13,7 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Who is speaking, phase B built (2026-12-28, D49; v0.12.0) — Brett to judge; next: C the introduction
+## Who is speaking, phase B built (2026-12-28, D49; v0.12.1) — Brett to judge; next: C the introduction
 
 Phase A judged live the same day: Brett enrolled (12 face prototypes), `who` = brett, "he can see me"; then "start phase
 B". **Built (B):** `app/synth/speaker.py` in the ears venv: `WeSpeaker` (ResNet34-LM through sherpa-onnx, 256-d, CPU,
@@ -29,7 +29,9 @@ system prompt explains it) and writes the label into the `transcript` event and 
 `enrolled` kind voice) and `--wav FILE...` (offline, needs the ears venv). ears.json keys: `speaker`, `speaker_min_s`,
 `speaker_carry_s`, `speaker_learn_s`, `speaker_learn_gap_s`, `enrol_voice_s`, `speaker_threads`, `voice_match`,
 `voice_learn`. Brett's voice is already enrolled from the ten Whisper-spike recordings (8 prototypes); the held-out
-eleventh labels brett at 1.0 and three Kokoro voices come back unknown at 0.11–0.31. 107 tests. **Brett's next step:**
+eleventh labels brett at 1.0 and three Kokoro voices come back unknown at 0.11–0.31. v0.12.1: Brett's first `--voice`
+enrolment collected nothing because he was in idle mode, where the listener drops everything without his name; a
+running voice enrolment now gets every utterance. 108 tests. **Brett's next step:**
 stop `synth up`, `cd app\ears` then `uv sync` (sherpa-onnx), `synth up` again (no bus restart); talk and watch the
 transcript window label the lines **Brett**; if his label is weak on the live mic, `app\.venv\Scripts\synth people
 enrol brett --voice` adds mic prototypes; a second person talking should show as **Someone**. Then **C** (plan before

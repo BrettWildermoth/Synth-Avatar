@@ -208,6 +208,25 @@ def test_listener_in_idle_mode_needs_the_wake_phrase():
     assert heard == ["and now"] and events[-2]["state"] == "listening" and "wake" not in events[-1]
 
 
+def test_listener_in_idle_mode_still_feeds_a_voice_enrolment():
+    """D49 B: `synth people enrol --voice` from the terminal finds him in idle mode; every utterance must count."""
+    class Sid:
+        def __init__(self):
+            self.got = []
+        def enrolling(self, now):
+            return True
+        def label(self, audio, spoken_s, now):
+            self.got.append(round(spoken_s, 1))
+            return {"speaker": "brett"}
+    sid, events = Sid(), []
+    lst = Listener(events.append, lambda a: "la la la", ScriptedVad(), speaker=sid)
+    lst.handle({"type": "mode", "mode": "idle"}, 100.0)
+    speech = [0.0] * 20 + [0.05] * 30 + [0.0] * 30
+    t, heard = run(lst, 100.0, speech)
+    assert heard == [] and events == []                    # still not for him
+    assert sid.got == [1.0]                                # but the enrolment got the utterance (1 s voiced)
+
+
 def test_listener_wakes_mid_capture_when_music_keeps_the_vad_busy():
     """v0.9.1: with music on the capture never ends at silence; the name is looked for every wake_poll_s."""
     events, said = [], ["la la la", "la la hey synth stop", "hey synth stop please"]

@@ -98,6 +98,10 @@ class SpeakerId:
             self.last, self.last_at = self.unknown, now
         return {"speaker": self.last, "speaker_score": round(float(score), 2)}
 
+    def enrolling(self, now: float) -> bool:
+        """True while a voice enrolment is collecting utterances."""
+        return self.enrol is not None and now <= self.enrol[1]
+
     def start_enrol(self, name: str, seconds: float, now: float) -> str:
         from .people import slug
         self.enrol = (slug(name), now + seconds, 0)

@@ -3,6 +3,14 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.12.1] - 2026-12-28
+
+### Fixed
+- **Voice enrolment in idle mode.** Brett's first `synth people enrol brett --voice` ended with "no utterance of 2 s
+  or more was heard": run from the terminal, Synth was in idle mode, where the listener drops everything without his
+  name before the speaker code sees it. While a voice enrolment is running the listener now feeds every utterance
+  to it, wake word or not (`SpeakerId.enrolling`). 108 tests.
+
 ## [0.12.0] - 2026-12-28
 
 ### Added
@@ -302,6 +310,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.12.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.0...v0.11.1

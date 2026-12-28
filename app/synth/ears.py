@@ -338,6 +338,8 @@ class Listener:
                 self.publish(make("state", "core", state="idle"))
             return None
         if self.quiet or self.woke_at >= 0.0:
+            if self.speaker is not None and self.speaker.enrolling(time.time()):   # a voice enrolment collects every
+                _label(self.speaker, audio, spoken, time.time(), {})               # utterance, wake word or not (D49 B)
             return self._wake(audio, spoken, woke=self.woke_at >= 0.0)
         return hear(self.publish, self.transcribe, audio, speaker=self.speaker, spoken_s=spoken, held_s=round(spoken, 2))
 
