@@ -90,7 +90,7 @@ arrow((cols["C"] + BW / 2, lane_y[0]), (cols["D"] - BW / 2, lane_y[0]), "events"
 path([(cols["C"] + 3.0, lane_y[0] - h), (cols["C"] + 3.0, lane_y[0] - h - 0.45), (cols["E"] - 3.0, lane_y[0] - h - 0.45), (cols["E"] - 3.0, lane_y[0] - h)])
 arrow((cols["F"] - BW / 2, lane_y[0]), (cols["E"] + BW / 2, lane_y[0]), "mouth", ly=1.0)
 # Call lane (1): phase 4
-box("A", 1, "Ears (VAD + Whisper)", "always listening · Silero VAD · echo gate\nbarge-in · PTT · idle: \"Hey Synth\" first (D47)", dot=True)
+box("A", 1, "Ears (VAD + Whisper)", "always listening · Silero VAD · echo gate\nbarge-in · PTT · wake (D47) · speaker (D49 B)", dot=True)
 box("B", 1, "Call core (Agent SDK)", "Haiku · low · tools off · sentence → say\n[mood] · screen · set_model · [escalate]")
 box("C", 1, "Transcript", "window from the robot (Tab) · console\nYou · Synth · screen · model · daily .md")
 box("E", 1, "Music listener (beat)", "WASAPI loopback → tempo + energy\nbeat + dance events · style (D44)")
@@ -167,7 +167,7 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 · robot · music · dances · attention · presence · who (D49 A)", fontsize=12.5, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 · robot · music · dances · attention · presence · who (D49 A+B)", fontsize=12.5, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Always listening (VAD) → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
 ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-28", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
@@ -222,12 +222,12 @@ lab(AX_, 8.3, "the music stops or the beat is lost: the 4 s dance refreshes laps
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: who is there, enrol + judge (D49 A) · desk presence live (D48) · Whisper's spellings of his name (ears.json wake) · [escalate] · SessionStart hook · \"do the twist\" said in a call", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: who is speaking live (D49 B) · faces in profile (D49 A) · desk presence (D48) · Whisper's spellings of his name (ears.json wake) · [escalate] · SessionStart hook · \"do the twist\" said in a call", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  102 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  107 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")

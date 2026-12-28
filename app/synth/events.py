@@ -50,7 +50,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "presence": ("present",),          # eyes: someone at the desk (bool; null = camera closed) + since, away_s (D48),
                                        # who: a name / "unknown" / null (D49)
     "watch": ("on",),                  # eyes: camera open / closed (D48); `synth send watch off`
-    "enrol": ("name",),                # cli -> eyes: capture NAME's face prototypes for `seconds` (D49)
+    "enrol": ("name",),                # cli -> eyes / ears: capture NAME's prototypes for `seconds`; kind face (default) | voice (D49)
     "enrolled": ("name",),             # eyes: the capture is done, + kind ("face"), count (D49)
 }
 
@@ -110,6 +110,10 @@ def validate(ev: Any) -> str | None:
         return "presence: who must be a string or null"
     if t in ("enrol", "enrolled") and not isinstance(ev["name"], str):
         return f"{t}: name must be a string"
+    if t == "enrol" and ev.get("kind", "face") not in ("face", "voice"):
+        return "enrol: kind must be face or voice"
+    if t in ("heard", "transcript") and ev.get("speaker") is not None and not isinstance(ev["speaker"], str):
+        return f"{t}: speaker must be a string or null"
     return None
 
 

@@ -44,7 +44,8 @@ def fmt(ev: dict) -> str:
     if t == "mouth":
         return f"{ts} [{src}] mouth {ev['level']:.2f}"
     if t == "heard":
-        return f"{ts} [{src}] HEARD ({ev.get('ms', 0):.0f} ms): {ev['text']!r}"
+        who = f" [{ev['speaker']}]" if ev.get("speaker") else ""
+        return f"{ts} [{src}] HEARD{who} ({ev.get('ms', 0):.0f} ms): {ev['text']!r}"
     if t == "transcript":
         return f"{ts} [{src}] {ev['role']}: {ev['text']!r}"
     if t == "interrupt":
@@ -65,7 +66,8 @@ def transcript_line(ev: dict) -> str | None:
     t = ev.get("type")
     ts = time.strftime("%H:%M:%S", time.localtime(ev.get("ts", time.time())))
     if t == "heard":
-        return f"{ts}  You:   {ev['text']}"
+        from .call import speaker_label
+        return f"{ts}  {speaker_label(ev.get('speaker')) + ':':<7}{ev['text']}"
     if t == "transcript" and ev.get("role") == "synth":
         return f"{ts}  Synth: {ev['text']}"
     if t == "transcript" and ev.get("role") == "screen":

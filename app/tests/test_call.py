@@ -220,6 +220,24 @@ async def test_camera_line_in_front_of_the_prompt():
     assert heard and "camera" not in heard[-1]["text"]
 
 
+async def test_speaker_line_and_transcript_label(tmp_path):
+    """D49 B: the ears' voice match reaches the model as a bracket and the transcript as the name."""
+    chat = FakeChat("Hello Sarah.")
+    events: list[dict] = []
+    core = Core(events.append, chat, now=lambda: 1000.0, log_dir=tmp_path)
+    await core.turn("Hi Synth.", "h1", speaker="sarah")
+    assert chat.asked[-1][1] == "(speaker: Sarah) Hi Synth."
+    user = [e for e in events if e["type"] == "transcript" and e["role"] == "user"][-1]
+    assert user["speaker"] == "sarah" and validate(user) is None
+    await core.turn("Who am I?", "h2", speaker="unknown")
+    assert chat.asked[-1][1] == "(speaker: someone not recognised) Who am I?"
+    await core.turn("Plain.", "h3")
+    assert chat.asked[-1][1] == "Plain."
+    assert "speaker" not in [e for e in events if e["type"] == "transcript" and e["role"] == "user"][-1]
+    text = next(tmp_path.glob("*.md")).read_text(encoding="utf-8")
+    assert "**Sarah:** Hi Synth." in text and "**Someone:** Who am I?" in text and "**You:** Plain." in text
+
+
 def test_spoken_dance_requests():
     from synth.call import DANCE, DANCE_STOP, DANCE_WORDS
     said = {"Do the twist.": "twist", "Synth, can you do the chicken dance?": "chicken", "dance the Charleston": "charleston",

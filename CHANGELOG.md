@@ -3,6 +3,26 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.12.0] - 2026-12-28
+
+### Added
+- **Who is speaking (D49 phase B).** The ears embed every utterance of 2.5 s or more with WeSpeaker ResNet34
+  (sherpa-onnx, CPU, 2 threads, ≈ 50 ms beside Whisper) and match it against the voice prototypes in
+  `~/.synth/people/`: `heard` carries `speaker` (name / "unknown" / null) and `speaker_score`; shorter utterances
+  carry the last label for 60 s. A good match (≥ 0.60, ≥ 3 s) adds a prototype, one per minute, so the voice set
+  grows over a session. The transcript window and the daily file label each line (You / Sarah / Someone), the
+  console shows the name, and the model gets `(speaker: Brett)` or `(speaker: someone not recognised)` in front
+  of the prompt. `synth people enrol NAME --voice [--seconds 30]` (talk for 30 s, Synth prompts) or `--wav FILE...`
+  (offline, in the ears venv) enrol a voice; `enrol` events carry `kind`. `app/synth/speaker.py` (`WeSpeaker`,
+  `SpeakerId`), `app/models/wespeaker/` fetched on first use (26 MB). ears.json: `speaker`, `speaker_min_s`,
+  `speaker_carry_s`, `speaker_learn_s`, `speaker_learn_gap_s`, `enrol_voice_s`, `speaker_threads`, `voice_match`,
+  `voice_learn`. Checked: Brett's held-out recording labels brett at 1.0, three Kokoro voices unknown at
+  0.11–0.31. The ears venv gains `sherpa-onnx` (`cd app\ears` then `uv sync`). 107 tests.
+
+### Fixed
+- `synth ears --wav` and `people enrol --wav` accept stereo and other sample rates (down-mixed, resampled).
+- Phase A judged live: Brett enrolled (12 face prototypes), `who` = brett, "he can see me".
+
 ## [0.11.2] - 2026-12-28
 
 ### Fixed
@@ -282,6 +302,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.12.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.1...v0.11.0

@@ -64,7 +64,9 @@ SYSTEM = (
     "A webcam on the monitor runs a face detector, so you know whether someone is at the desk, who it is when "
     "their face is enrolled, and for how long; no image ever reaches you, so you cannot see what anyone looks "
     "like or is doing. Each prompt starts "
-    "with a bracketed camera line giving that status: it is context, not something he said. "
+    "with a bracketed camera line giving that status: it is context, not something he said. A second bracket, "
+    "(speaker: Brett) or (speaker: someone not recognised), says whose voice it was when the ears could tell; "
+    "without one, assume Brett is speaking. "
     "Reply in one or two short spoken sentences. Plain conversational text only: no markdown, lists, code, "
     "file paths or emoji in the spoken part. "
     "If something genuinely needs detail (a list, numbers, code), say so in a sentence, then put a line containing "
@@ -179,13 +181,20 @@ class SdkChat:
             await self.client.disconnect()
 
 
+def speaker_label(speaker: str | None) -> str:
+    """Who said it, for the transcript (D49 B): You / Someone / the name."""
+    if not speaker:
+        return "You"
+    return "Someone" if speaker == "unknown" else speaker.replace("-", " ").title()
+
+
 class TranscriptLog:
     """One markdown file per day under ~/.synth/transcripts: `HH:MM  You: ...` / `Synth: ...` / fenced screen detail."""
 
     def __init__(self, folder: Path | None = LOG_DIR):
         self.folder = folder
 
-    def write(self, role: str, text: str, ts: float | None = None) -> None:
+    def write(self, role: str, text: str, ts: float | None = None, speaker: str | None = None) -> None:
         if self.folder is None or not text:
             return
         try:
@@ -200,7 +209,7 @@ class TranscriptLog:
                 if role == "screen":
                     f.write(f"{stamp}  on screen:\n\n```\n{text.rstrip()}\n```\n\n")
                 elif role == "user":
-                    f.write(f"{stamp}  **You:** {text}\n\n")
+                    f.write(f"{stamp}  **{speaker_label(speaker)}:** {text}\n\n")
                 elif role == "synth":
                     f.write(f"{stamp}  **Synth:** {text}\n\n")
                 else:
@@ -231,7 +240,7 @@ class Core:
         if t == "heard":
             if self.task and not self.task.done():
                 await self.cancel()
-            self.task = asyncio.create_task(self.turn(ev["text"], ev.get("utt_id", "h")))
+            self.task = asyncio.create_task(self.turn(ev["text"], ev.get("utt_id", "h"), ev.get("speaker")))
         elif t == "interrupt":
             await self.cancel()
         elif t == "shutdown":
@@ -300,9 +309,18 @@ class Core:
             await self.chat.interrupt()
         self.last_utt = None
 
-    async def turn(self, text: str, heard_id: str) -> dict:
+    @staticmethod
+    def speaker_line(speaker: str | None) -> str:
+        """The voice match in front of the prompt (D49 B): "" when the ears said nothing."""
+        if not speaker:
+            return ""
+        if speaker == "unknown":
+            return "(speaker: someone not recognised) "
+        return f"(speaker: {speaker.replace('-', ' ').title()}) "
+
+    async def turn(self, text: str, heard_id: str, speaker: str | None = None) -> dict:
         t0 = self.now()
-        self._transcript(role="user", text=text)
+        self._transcript(role="user", text=text, speaker=speaker)
         style = self.spoken_dance(text)
         if style is not None:                                        # a dance: done here, never sent to the model
             line = "Okay." if style == "" else ("The robot." if style == "dance" else f"The {style}.")
@@ -324,7 +342,7 @@ class Core:
             return {"spoken": [line], "screen": None, "emotion": None, "n": 1, "model": self.chat.model,
                     "first_sentence_s": 0.0, "total_s": self.now() - t0}
         self.publish(make("state", "core", state="thinking"))
-        prompt = self.context() + text                               # the camera line is for the model only
+        prompt = self.context() + self.speaker_line(speaker) + text  # the camera / speaker lines are for the model only
         sp, spoken, n, t_first = SentenceSplitter(), [], 0, None
         escalated = False
         try:
@@ -367,9 +385,9 @@ class Core:
                 "escalated": escalated, "first_sentence_s": None if t_first is None else t_first - t0,
                 "total_s": self.now() - t0}
 
-    def _transcript(self, role: str, text: str) -> None:
-        self.publish(make("transcript", "core", role=role, text=text))
-        self.log.write(role, text)
+    def _transcript(self, role: str, text: str, speaker: str | None = None) -> None:
+        self.publish(make("transcript", "core", role=role, text=text, **({"speaker": speaker} if speaker else {})))
+        self.log.write(role, text, speaker=speaker)
 
     def _say(self, sentence: str, heard_id: str, n: int, emotion: str | None, spoken: list[str]) -> int:
         utt = f"{heard_id}-{n + 1}"

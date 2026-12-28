@@ -80,7 +80,11 @@ func add(ev: Dictionary) -> void:
 	var stamp := _clock(float(ev.get("ts", 0.0)))
 	match t:
 		"heard":
-			_append("[color=%s]%s[/color]  [color=%s][b]You[/b][/color]    %s" % [DIM, stamp, YOU, _esc(str(ev.get("text", "")))])
+			var who := "You"                                        # D49 B: the ears' voice match, when they had one
+			var sp = ev.get("speaker")
+			if sp is String:
+				who = "Someone" if sp == "unknown" else String(sp).replace("-", " ").capitalize()
+			_append("[color=%s]%s[/color]  [color=%s][b]%s[/b][/color]    %s" % [DIM, stamp, YOU, who, _esc(str(ev.get("text", "")))])
 		"transcript":
 			var role: String = ev.get("role", "")
 			var body := _esc(str(ev.get("text", "")))

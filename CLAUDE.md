@@ -13,7 +13,29 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Who is there, phase A built (2026-12-28, D49; v0.11.0) — Brett to enrol and judge; next: B voices, C the introduction
+## Who is speaking, phase B built (2026-12-28, D49; v0.12.0) — Brett to judge; next: C the introduction
+
+Phase A judged live the same day: Brett enrolled (12 face prototypes), `who` = brett, "he can see me"; then "start phase
+B". **Built (B):** `app/synth/speaker.py` in the ears venv: `WeSpeaker` (ResNet34-LM through sherpa-onnx, 256-d, CPU,
+2 threads, ≈ 100 ms per utterance; model fetched once into `app/models/wespeaker/`, done on this laptop) and
+`SpeakerId` (pure, tested): every utterance ≥ 2.5 s of speech is embedded in a thread beside Whisper (a turn costs
+≈ 50 ms more) and matched against the `voice` prototypes of the same people store (match ≥ 0.45, learn ≥ 0.60 at ≥ 3 s
+one per minute, merge 0.85, at most 8); shorter utterances carry the last label for 60 s; nothing is labelled until
+someone has a voice enrolled. `heard` carries `speaker` (name / "unknown" / null) + `speaker_score` (optional fields:
+no bus restart). The call puts `(speaker: Brett)` / `(speaker: someone not recognised)` in front of the prompt (the
+system prompt explains it) and writes the label into the `transcript` event and the daily file (**Brett:** /
+**Someone:** / **You:** when unlabelled); the transcript window and the console show it. `synth people enrol NAME
+--voice [--seconds 30]` (Synth: "Talk to me for 30 seconds"; the ears collect every utterance ≥ 2 s; the ears answer
+`enrolled` kind voice) and `--wav FILE...` (offline, needs the ears venv). ears.json keys: `speaker`, `speaker_min_s`,
+`speaker_carry_s`, `speaker_learn_s`, `speaker_learn_gap_s`, `enrol_voice_s`, `speaker_threads`, `voice_match`,
+`voice_learn`. Brett's voice is already enrolled from the ten Whisper-spike recordings (8 prototypes); the held-out
+eleventh labels brett at 1.0 and three Kokoro voices come back unknown at 0.11–0.31. 107 tests. **Brett's next step:**
+stop `synth up`, `cd app\ears` then `uv sync` (sherpa-onnx), `synth up` again (no bus restart); talk and watch the
+transcript window label the lines **Brett**; if his label is weak on the live mic, `app\.venv\Scripts\synth people
+enrol brett --voice` adds mic prototypes; a second person talking should show as **Someone**. Then **C** (plan before
+code; the open points are in the A section below and in architecture-current "Designed, not built yet").
+
+## Who is there, phase A built (2026-12-28, D49; v0.11.0) — judged with B ("he can see me"); the section is history
 
 Brett (2026-12-28): "do we need to create a model of my face so he can recognise me" → a few stored embeddings, not a
 trained model; his asks: an unknown face is asked who they are and enrolled from the answer, the same for voices ("I hear

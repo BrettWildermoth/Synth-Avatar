@@ -1,0 +1,128 @@
+"""Who is speaking (D49, phase B): a speaker embedding per utterance, matched against the people store.
+
+The ears hand every finished capture (16 kHz mono) to `SpeakerId.label()`, which returns the fields for the `heard`
+event: `speaker` = a name, "unknown", or null, and `speaker_score`. The embedding comes from WeSpeaker ResNet34-LM
+(VoxCeleb, 256-d, 26 MB ONNX) through sherpa-onnx on the CPU: 147 ms for a 4.6 s clip on one thread, 98 ms on two
+(the default here), 58 ms on four; it runs in a thread beside Whisper, so a turn gets at most a few tens of ms longer.
+
+Spike (RESULTS section 9): Brett's 11 recordings leave-one-out >= +0.62 against their mean; 24 Kokoro voices <= +0.23,
+four real speakers <= +0.10, the song playing in the dance recording +0.30. 3 s chunks hold (>= +0.67); 2 s and under
+fall apart (silence and breath), so an utterance under `speaker_min_s` of speech is not judged: it carries the last
+label when that is under `speaker_carry_s` old ("yes", "stop" said right after a long sentence), else null. A match
+at >= `voice_learn` on >= `speaker_learn_s` of speech adds a prototype (one per `speaker_learn_gap_s`). "unknown" is
+only said once someone has a voice enrolled. Enrolment (`synth people enrol NAME --voice`, an `enrol` event with
+kind "voice"): every utterance of >= 2 s for `seconds` goes into NAME's voice prototypes, then `enrolled` is
+published. Nothing but embeddings is stored.
+
+Config (in ~/.synth/ears.json): speaker (true), speaker_min_s (2.5), speaker_carry_s (60), speaker_learn_s (3),
+speaker_learn_gap_s (60), enrol_voice_s (30), speaker_threads (2), voice_match (0.45), voice_learn (0.60).
+"""
+from __future__ import annotations
+
+import logging
+import threading
+from collections import deque
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+
+log = logging.getLogger("synth.speaker")
+DEFAULTS = {"speaker": True, "speaker_min_s": 2.5, "speaker_carry_s": 60.0, "speaker_learn_s": 3.0,
+            "speaker_learn_gap_s": 60.0, "enrol_voice_s": 30.0, "speaker_threads": 2,
+            "voice_match": 0.45, "voice_learn": 0.60}
+MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
+             "wespeaker_en_voxceleb_resnet34_LM.onnx")
+MODEL = Path(__file__).resolve().parents[1] / "models" / "wespeaker" / "wespeaker_en_voxceleb_resnet34_LM.onnx"
+SR = 16000
+ENROL_MIN_S = 2.0
+
+
+class WeSpeaker:
+    """The embedder: 16 kHz float32 audio -> a 256-d unit vector. Needs sherpa-onnx (the ears venv)."""
+
+    def __init__(self, threads: int = 2):
+        import sherpa_onnx
+        from .eyes import fetch_model
+        cfg = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(fetch_model(MODEL, MODEL_URL)), num_threads=int(threads),
+                                                          debug=False, provider="cpu")
+        self.ex = sherpa_onnx.SpeakerEmbeddingExtractor(cfg)
+        self.lock = threading.Lock()
+
+    def __call__(self, audio: np.ndarray) -> np.ndarray:
+        with self.lock:
+            s = self.ex.create_stream()
+            s.accept_waveform(sample_rate=SR, waveform=np.ascontiguousarray(audio, dtype=np.float32))
+            s.input_finished()
+            e = np.array(self.ex.compute(s), dtype=np.float32)
+        return e / (np.linalg.norm(e) + 1e-9)
+
+
+class SpeakerId:
+    """Pure logic over an embedder and a `People` store; time comes in, so tests run synthetically."""
+
+    def __init__(self, people, embed: Callable[[np.ndarray], np.ndarray], cfg: dict | None = None):
+        from .people import UNKNOWN
+        self.people, self.embed, self.unknown = people, embed, UNKNOWN
+        self.cfg = {**DEFAULTS, **(cfg or {})}
+        self.last: str | None = None             # the last label given (a name or "unknown")
+        self.last_at = -1e9
+        self.last_learn = -1e9
+        self.enrol: tuple[str, float, int] | None = None   # (name, until, prototypes so far)
+        self.recent: deque = deque(maxlen=10)    # embeddings of unrecognised voices (phase C: the introduction)
+
+    def label(self, audio: np.ndarray, spoken_s: float, now: float) -> dict:
+        """Fields for the `heard` event. {} when speaker identification has nothing to say."""
+        if self.enrol is not None and now <= self.enrol[1]:
+            name, until, n = self.enrol
+            if spoken_s >= ENROL_MIN_S:
+                n = self.people.add("voice", name, self.embed(audio), save=False)
+                self.enrol = (name, until, n)
+            return {"speaker": name}
+        if not self.people.has("voice"):
+            return {}
+        if spoken_s < float(self.cfg["speaker_min_s"]):
+            if self.last is not None and now - self.last_at <= float(self.cfg["speaker_carry_s"]):
+                return {"speaker": self.last, "speaker_score": None}
+            return {"speaker": None, "speaker_score": None}
+        emb = self.embed(audio)
+        name, score = self.people.match("voice", emb)
+        if name:
+            if (score >= self.people.thr["voice"]["learn"] and spoken_s >= float(self.cfg["speaker_learn_s"])
+                    and now - self.last_learn >= float(self.cfg["speaker_learn_gap_s"])):
+                self.people.add("voice", name, emb)
+                self.last_learn = now
+            self.last, self.last_at = name, now
+        else:
+            self.recent.append(emb)
+            self.last, self.last_at = self.unknown, now
+        return {"speaker": self.last, "speaker_score": round(float(score), 2)}
+
+    def start_enrol(self, name: str, seconds: float, now: float) -> str:
+        from .people import slug
+        self.enrol = (slug(name), now + seconds, 0)
+        return self.enrol[0]
+
+    def finish_enrol(self, now: float) -> tuple[str, int] | None:
+        if self.enrol is None or now <= self.enrol[1]:
+            return None
+        name, _, n = self.enrol
+        self.enrol = None
+        if n:
+            self.people.save(name)
+            self.last, self.last_at = name, now
+        return name, n
+
+    def refresh(self) -> None:
+        if self.people.reload_if_changed() and self.last not in (None, self.unknown) and self.last not in self.people.names():
+            self.last = None
+
+
+def make_speaker_id(people, cfg: dict) -> SpeakerId | None:
+    """The live one, or None when sherpa-onnx is not installed in this venv (logged once)."""
+    try:
+        embed = WeSpeaker(int(cfg.get("speaker_threads", DEFAULTS["speaker_threads"])))
+    except ImportError:
+        log.warning("speaker identification off: sherpa-onnx is not installed (cd app/ears && uv sync)")
+        return None
+    return SpeakerId(people, embed, cfg)

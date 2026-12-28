@@ -44,7 +44,9 @@ def main(argv: list[str] | None = None) -> None:
     pe = sub.add_parser("people", help="who Synth knows (D49): `people list`, `people enrol NAME` (20 s guided face capture), `people forget NAME`")
     pe.add_argument("action", choices=("list", "enrol", "forget"))
     pe.add_argument("name", nargs="?", help="the person (enrol / forget)")
-    pe.add_argument("--seconds", type=float, default=20.0, help="enrol: how long the eyes capture (default 20)")
+    pe.add_argument("--seconds", type=float, help="enrol: how long the capture runs (default 20 for the face, 30 for the voice)")
+    pe.add_argument("--voice", action="store_true", help="enrol: the voice (talk for --seconds) instead of the face")
+    pe.add_argument("--wav", nargs="+", metavar="FILE", help="enrol --voice: from wav files instead of the mic (needs sherpa-onnx: use app\\ears\\.venv\\Scripts\\synth)")
     pe.add_argument("--quiet", action="store_true", help="enrol: print the guidance only, do not have Synth say it")
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
@@ -163,6 +165,24 @@ def main(argv: list[str] | None = None) -> None:
         if a.action == "forget":
             print(f"forgot {display(name)}" if People().forget(name) else f"{display(name)} was not enrolled")
             return
+        kind = "voice" if a.voice or a.wav else "face"
+        secs = a.seconds or (30.0 if kind == "voice" else 20.0)
+        if a.wav:                                                    # offline: embed the files here (the ears venv)
+            try:
+                from .speaker import WeSpeaker
+                embed = WeSpeaker()
+            except ImportError:
+                sys.exit("sherpa-onnx is not in this venv: run app\\ears\\.venv\\Scripts\\synth people enrol NAME --voice --wav ...")
+            from .ears import SR, _load_wav
+            people, n, used = People(), 0, 0
+            for f in a.wav:
+                audio = _load_wav(f)
+                if len(audio) < 2 * SR:
+                    print(f"skipped {f}: under 2 s")
+                    continue
+                n, used = people.add("voice", name, embed(audio)), used + 1
+            print(f"{display(name)}: {n} voice prototypes from {used} files")
+            return
         from websockets.sync.client import connect
         from .bus import HOST, PORT, ensure_running, post
         from .events import make
@@ -170,18 +190,24 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit("bus not running and could not be started")
         with connect(f"ws://{HOST}:{PORT}") as ws:                 # listen first, so the eyes' answer cannot be missed
             snap = json.loads(ws.recv())
-            if snap.get("present") is not True:
+            if kind == "face" and snap.get("present") is not True:
                 print(f"note: the eyes say present={snap.get('present')}: sit at the desk facing the camera")
+            if kind == "voice" and not snap.get("ears_open", True):
+                print("note: the ears are closed (tap Right Ctrl, or `synth send listen on`)")
             import urllib.error
             try:
-                post("/event", make("enrol", "cli", name=name, seconds=a.seconds))
+                post("/event", make("enrol", "cli", name=name, kind=kind, seconds=secs))
             except urllib.error.HTTPError as e:                      # 400: an old bus without the event
                 sys.exit(f"the bus refused the enrol event ({e.read().decode(errors='replace')}); `synth bus --restart`")
             t0 = time.time()
-            steps = [(0.0, "Look at the camera."), (a.seconds / 3, "Now turn a little to your left."),
-                     (2 * a.seconds / 3, "And a little to your right.")]
+            if kind == "voice":
+                steps = [(0.0, f"Talk to me for {secs:.0f} seconds. Read anything aloud, in your normal voice."),
+                         (secs / 2, "Keep going, halfway there.")]
+            else:
+                steps = [(0.0, "Look at the camera."), (secs / 3, "Now turn a little to your left."),
+                         (2 * secs / 3, "And a little to your right.")]
             done = None
-            while time.time() < t0 + a.seconds + 6.0 and done is None:
+            while time.time() < t0 + secs + 8.0 and done is None:
                 if steps and time.time() >= t0 + steps[0][0]:
                     _, text = steps.pop(0)
                     print(text)
@@ -191,14 +217,19 @@ def main(argv: list[str] | None = None) -> None:
                     ev = json.loads(ws.recv(timeout=0.25))
                 except TimeoutError:
                     continue
-                if ev.get("type") == "enrolled" and ev.get("name") == name:
+                if ev.get("type") == "enrolled" and ev.get("name") == name and ev.get("kind", "face") == kind:
                     done = ev
+        who = "ears" if kind == "voice" else "eyes"
         if done is None:
-            sys.exit("the eyes did not report an enrolment: `synth eyes` may be down or reconnecting to the bus "
+            sys.exit(f"the {who} did not report an enrolment: `synth {who}` may be down or reconnecting to the bus "
                      "(it does after `synth bus --restart`); wait a few seconds and run this again")
         n = int(done.get("count") or 0)
-        print(f"{display(name)}: {n} face prototypes" if n else
-              "nothing enrolled: no face was seen; is the camera on (`synth send watch on`) and your face in view?")
+        if n:
+            print(f"{display(name)}: {n} {kind} prototypes")
+        elif kind == "voice":
+            print("nothing enrolled: no utterance of 2 s or more was heard; are the ears open and the mic working?")
+        else:
+            print("nothing enrolled: no face was seen; is the camera on (`synth send watch on`) and your face in view?")
     elif a.cmd == "beat":
         from .beat import run as beat_run
         try:

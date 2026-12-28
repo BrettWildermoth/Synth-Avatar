@@ -61,7 +61,9 @@ DEFAULTS = {"key": "ctrl_r", "device": None, "model": "small.en", "glossary": GL
             "min_speech": 0.4, "max_speech": 30.0, "min_dbfs": -55.0,
             "barge_frames": 8, "echo_k": 2.5, "echo_corr": 0.5,
             "wake": ["synth", "cynth", "sinth", "cinth", "synths"],      # how Whisper spells his name (D47)
-            "wake_poll_s": 2.0, "wake_window_s": 4.0, "wake_tail_s": 5.0}   # idle: listen for the name mid-capture
+            "wake_poll_s": 2.0, "wake_window_s": 4.0, "wake_tail_s": 5.0,   # idle: listen for the name mid-capture
+            "speaker": True, "speaker_min_s": 2.5, "speaker_carry_s": 60.0, "speaker_learn_s": 3.0,   # who is speaking (D49 B)
+            "speaker_learn_gap_s": 60.0, "enrol_voice_s": 30.0, "speaker_threads": 2, "voice_match": 0.45, "voice_learn": 0.60}
 ECHO_LAG_MAX = 0.4                                                # s: acoustic + buffer delay searched for the gate
 ECHO_HANG = 0.5                                                   # s: the gate stays strict this long after speech end
 CORR_FRAMES = 16                                                  # 0.5 s window for the envelope correlation
@@ -93,8 +95,8 @@ class PushToTalk:
     """Press/release state machine. `transcribe(audio16k) -> text`."""
 
     def __init__(self, publish: Callable[[dict], None], transcribe: Callable[[np.ndarray], str],
-                 min_hold: float = 0.3):
-        self.publish, self.transcribe, self.min_hold = publish, transcribe, min_hold
+                 min_hold: float = 0.3, speaker=None):
+        self.publish, self.transcribe, self.min_hold, self.speaker = publish, transcribe, min_hold, speaker
         self.down: float | None = None
 
     def press(self, now: float) -> None:
@@ -111,19 +113,35 @@ class PushToTalk:
         if held < self.min_hold or len(audio) < SR * self.min_hold:
             self.publish(make("state", "core", state="idle"))
             return None
-        return hear(self.publish, self.transcribe, audio, held_s=round(held, 2))
+        return hear(self.publish, self.transcribe, audio, speaker=self.speaker, spoken_s=held, held_s=round(held, 2))
+
+
+def _label(speaker, audio: np.ndarray, spoken_s: float, now: float, into: dict) -> None:
+    try:
+        into.update(speaker.label(audio, spoken_s, now))
+    except Exception:                                                # noqa: BLE001
+        log.exception("speaker identification failed")
 
 
 def hear(publish: Callable[[dict], None], transcribe: Callable[[np.ndarray], str], audio: np.ndarray,
-         **extra) -> str | None:
-    """Whisper -> `heard` (or `state idle` when nothing came out)."""
+         speaker=None, spoken_s: float | None = None, **extra) -> str | None:
+    """Whisper -> `heard` (or `state idle` when nothing came out). `speaker` (D49 B): a SpeakerId that labels the
+    utterance (speaker, speaker_score) in a thread beside Whisper."""
     t = time.time()
+    fields: dict = {}
+    th = None
+    if speaker is not None:
+        th = threading.Thread(target=_label, args=(speaker, audio, len(audio) / SR if spoken_s is None else spoken_s, t, fields),
+                              daemon=True, name="synth-ears-speaker")
+        th.start()
     text = transcribe(audio).strip()
+    if th is not None:
+        th.join()
     ms = (time.time() - t) * 1000
     if not text:
         publish(make("state", "core", state="idle"))
         return None
-    publish(make("heard", "core", text=text, utt_id=f"h{uuid.uuid4().hex[:8]}", ms=round(ms), **extra))
+    publish(make("heard", "core", text=text, utt_id=f"h{uuid.uuid4().hex[:8]}", ms=round(ms), **fields, **extra))
     return text
 
 
@@ -134,8 +152,8 @@ class Listener:
     tests can run it synthetically."""
 
     def __init__(self, publish: Callable[[dict], None], transcribe: Callable[[np.ndarray], str],
-                 vad: Callable[[np.ndarray], float], cfg: dict | None = None):
-        self.publish, self.transcribe, self.vad = publish, transcribe, vad
+                 vad: Callable[[np.ndarray], float], cfg: dict | None = None, speaker=None):
+        self.publish, self.transcribe, self.vad, self.speaker = publish, transcribe, vad, speaker
         c = dict(DEFAULTS)
         c.update(cfg or {})
         self.cfg = c
@@ -321,7 +339,7 @@ class Listener:
             return None
         if self.quiet or self.woke_at >= 0.0:
             return self._wake(audio, spoken, woke=self.woke_at >= 0.0)
-        return hear(self.publish, self.transcribe, audio, held_s=round(spoken, 2))
+        return hear(self.publish, self.transcribe, audio, speaker=self.speaker, spoken_s=spoken, held_s=round(spoken, 2))
 
     def _wake(self, audio: np.ndarray, spoken: float, woke: bool = False) -> str | None:
         """Idle mode (D47): only an utterance with his name gets through, as a press would: interrupt, listening,
@@ -340,8 +358,11 @@ class Listener:
         if not woke:
             self.publish(make("interrupt", "core"))
             self.publish(make("state", "core", state="listening"))
+        fields: dict = {}
+        if self.speaker is not None:
+            _label(self.speaker, audio, spoken, t, fields)
         self.publish(make("heard", "core", text=rest, utt_id=f"h{uuid.uuid4().hex[:8]}", ms=round(ms),
-                          held_s=round(spoken, 2), wake=True))
+                          held_s=round(spoken, 2), wake=True, **fields))
         return rest
 
     def drop(self) -> None:
@@ -497,10 +518,16 @@ def config() -> dict:
 
 
 def _load_wav(path: str) -> np.ndarray:
+    """16-bit PCM wav -> 16 kHz mono float32 (channels averaged, other rates resampled linearly)."""
     import wave
     with wave.open(path) as wf:
-        assert wf.getframerate() == SR and wf.getnchannels() == 1, "need 16 kHz mono"
+        assert wf.getsampwidth() == 2, "need 16-bit PCM"
         a = np.frombuffer(wf.readframes(wf.getnframes()), np.int16).astype(np.float32) / 32767
+        if wf.getnchannels() > 1:
+            a = a.reshape(-1, wf.getnchannels()).mean(axis=1)
+        if wf.getframerate() != SR:
+            n = int(len(a) * SR / wf.getframerate())
+            a = np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a).astype(np.float32)
     return a
 
 
@@ -512,6 +539,15 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
     t0 = time.time()
     w = Whisper(cfg["model"], cfg["glossary"])
     log.info("Whisper %s ready on %s in %.1f s", cfg["model"], w.device, time.time() - t0)
+    speaker = None
+    if cfg.get("speaker", True):                                     # who is speaking (D49 B)
+        from .people import People
+        from .speaker import make_speaker_id
+        speaker = make_speaker_id(People(thresholds={"voice": {"match": float(cfg["voice_match"]),
+                                                              "learn": float(cfg["voice_learn"])}}), cfg)
+        if speaker is not None:
+            voices = [n for n in speaker.people.names() if speaker.people.count(n, "voice")]
+            log.info("speaker identification on; voices known: %s", ", ".join(voices) or "none (synth people enrol NAME --voice)")
     if test:
         publish = lambda ev: print(ev["type"], ev.get("text") or ev.get("state") or ev.get("open", ""))   # noqa: E731
     else:
@@ -521,7 +557,7 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
         publish = lambda ev: post("/event", ev)                       # noqa: E731
     if wav:
         a = _load_wav(wav)
-        ptt = PushToTalk(publish, w.transcribe, min_hold=0.0)
+        ptt = PushToTalk(publish, w.transcribe, min_hold=0.0, speaker=speaker)
         ptt.press(0.0)
         text = ptt.release(len(a) / SR, a)
         print(text)
@@ -529,9 +565,9 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
     # live: global key, mic frames, the VAD listener, a bus reader for speech / mouth / listen / mode / shutdown
     todo: queue.Queue = queue.Queue()
     mic = Mic(todo, cfg["device"])
-    ptt = PushToTalk(publish, w.transcribe, cfg["min_hold"])
+    ptt = PushToTalk(publish, w.transcribe, cfg["min_hold"], speaker=speaker)
     auto = cfg["mode"] == "auto"
-    listener = Listener(publish, w.transcribe, Vad(), cfg) if auto else None
+    listener = Listener(publish, w.transcribe, Vad(), cfg, speaker=speaker) if auto else None
     held: list[np.ndarray] = []
     from pynput import keyboard
     key = getattr(keyboard.Key, cfg["key"], None) or keyboard.KeyCode.from_char(cfg["key"])
@@ -556,7 +592,7 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
                             if ev.get("type") == "shutdown":
                                 todo.put(("quit", time.time(), None))
                                 return
-                            if ev.get("type") in ("speech", "mouth", "snapshot", "listen", "mode"):
+                            if ev.get("type") in ("speech", "mouth", "snapshot", "listen", "mode", "enrol"):
                                 todo.put(("bus", time.time(), ev))
                 except Exception:                                    # noqa: BLE001
                     pass
@@ -570,6 +606,7 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
                  "open" if listener.open else "closed", cfg["key"], cfg["device"] or "default")
     else:
         log.info("push-to-talk: hold %s to talk (mic device %s)", cfg["key"], cfg["device"] or "default")
+    last_refresh = 0.0
     while True:
         try:
             what, t, data = todo.get(timeout=1.0)
@@ -577,6 +614,20 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
             what, t, data = "tick", time.time(), None
         capturing = ptt.down is not None or (listener is not None and listener.buf is not None)
         mic.follow(time.time(), capturing)                            # headset plugged in / default mic changed
+        if speaker is not None:                                       # voice enrolment + the store on disk (D49 B)
+            if what == "bus" and data.get("type") == "enrol" and data.get("kind") == "voice":
+                secs = float(data.get("seconds") or cfg["enrol_voice_s"])
+                try:
+                    log.info("enrolling the voice of %s for %.0f s", speaker.start_enrol(data["name"], secs, t), secs)
+                except ValueError as e:
+                    log.warning("enrol: %s", e)
+            done = speaker.finish_enrol(time.time())
+            if done is not None:
+                log.info("enrolled %s: %d voice prototypes", *done)
+                publish(make("enrolled", "core", name=done[0], kind="voice", count=done[1]))
+            if time.time() - last_refresh >= 1.0:
+                speaker.refresh()
+                last_refresh = time.time()
         if what == "quit":
             log.info("shutdown")
             keys.stop()
