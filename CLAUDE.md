@@ -13,7 +13,36 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Desk presence built (2026-12-28, D48; v0.10.1) — Brett to judge live; next: who is at the desk, then focus / to-do prompts
+## Who is there, phase A built (2026-12-28, D49; v0.11.0) — Brett to enrol and judge; next: B voices, C the introduction
+
+Brett (2026-12-28): "do we need to create a model of my face so he can recognise me" → a few stored embeddings, not a
+trained model; his asks: an unknown face is asked who they are and enrolled from the answer, the same for voices ("I hear
+someone else, who is it?"), and the transcript labels each line with the speaker. Plan agreed in three phases: **A faces**,
+**B voices**, **C the introduction**; spike first ("use recordings for the voice"): `spike/09_people/`, RESULTS §9. Faces:
+SFace 17 ms; Brett's 60 s at the desk is mostly profile + backlit, the frontal frames scored *lowest* against a
+profile-heavy mean, so a person is 5–12 **prototypes**, not one vector (p5 +0.58–0.66 vs other faces ≤ +0.23;
+best-of-1-s ≥ +0.41; a one-pose enrolment generalised badly). Voices: WeSpeaker ResNet34 via sherpa-onnx, 30 ms per
+second of audio; Brett ≥ +0.62, Kokoro ≤ +0.23, real speakers ≤ +0.10, the song in the dance recording +0.30; 3 s chunks
+hold, 2 s and under do not. **Built (A):** `app/synth/people.py` (`~/.synth/people/<name>.npz`, embeddings only; add =
+average into the nearest prototype within 0.80 or start one, merge the closest past 12; match ≥ 0.40, learn ≥ 0.55 one
+per 10 s; `reload_if_changed()` once a second), `Identity` in `eyes.py` (best face embedded once a second; the name held
+for the presence episode; "unknown" after 5 s without a match once anyone is enrolled; the `enrol` capture), `presence`
++ snapshot `who` (name / "unknown" / null), `enrol` / `enrolled` events, `synth people list | enrol NAME [--seconds 20]
+[--quiet] | forget NAME` (enrol: the bus must be the new one; Synth says "Look at the camera" / "turn to your left" / "to
+your right"), the call's camera line ("Brett at the desk" / "someone not recognised" / "someone" / "nobody seen"), console
+PRESENCE shows who. The SFace model (37 MB) is fetched once into `app/models/sface/` (done on this laptop). 102 tests.
+**Brett's next step:** restart `synth up` (eyes + call changed) and `synth bus --restart` (new events, snapshot `who`), then
+`synth people enrol brett` while sitting at the desk; check `who` in `synth status` and ask "can you see me?"; watch
+whether he stays recognised in profile over a session (learned prototypes should grow to cover it; `synth people list`
+shows the count). Then **B** (ears: a WeSpeaker embedding per utterance ≥ 3 s of speech via sherpa-onnx in the ears
+venv, `speaker` on `heard`, transcript + window labels, `synth people enrol NAME --voice`) and **C** (the introduction:
+an unknown face while present, or an unknown voice in active mode → "Hi, I don't think we've met. Who is this?" once per
+unknown per 10 min, never mid-answer, never in idle mode without the wake word; the reply's voice must match the unknown
+voice; name by pattern then the model; "Nice to meet you, Sarah"; face crops for 20 s + that voice clip enrolled; "no,
+it's Sara" within a minute renames). Open for C: an unknown person counts as present (proposed yes); ask about an
+unknown face only once a conversation is on (proposed). Plan B and C before code.
+
+## Desk presence built (2026-12-28, D48; v0.10.1) — judged with D49; the section is history
 
 First step of Brett's assistant direction (2026-12-19: camera ID of him and others, know when he is at the desk, prompt a
 to-do item when he looks idle; "the movements first"). 2026-12-28, movements done: "clean up now. then the desk presence";

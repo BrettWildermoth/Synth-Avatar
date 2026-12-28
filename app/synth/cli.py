@@ -39,6 +39,11 @@ def main(argv: list[str] | None = None) -> None:
     ey.add_argument("--camera", type=int, help="camera index (default from ~/.synth/eyes.json, 0)")
     ey.add_argument("--seconds", type=float, help="stop after this long (tests)")
     ey.add_argument("--test", action="store_true", help="print what it sees, do not use the bus")
+    pe = sub.add_parser("people", help="who Synth knows (D49): `people list`, `people enrol NAME` (20 s guided face capture), `people forget NAME`")
+    pe.add_argument("action", choices=("list", "enrol", "forget"))
+    pe.add_argument("name", nargs="?", help="the person (enrol / forget)")
+    pe.add_argument("--seconds", type=float, default=20.0, help="enrol: how long the eyes capture (default 20)")
+    pe.add_argument("--quiet", action="store_true", help="enrol: print the guidance only, do not have Synth say it")
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
     ro = sub.add_parser("robot", help="the avatar window: Synth the robot in Godot (R2)")
@@ -142,6 +147,38 @@ def main(argv: list[str] | None = None) -> None:
                 eyes_run(camera=a.camera, seconds=a.seconds, test=a.test)
             except KeyboardInterrupt:
                 pass
+    elif a.cmd == "people":
+        from .people import People, display, slug
+        if a.action == "list":
+            lines = People().summary()
+            print("\n".join(lines) if lines else "nobody enrolled yet: synth people enrol NAME (with synth eyes running)")
+            return
+        if not a.name:
+            sys.exit(f"people {a.action}: a name is needed")
+        try:
+            name = slug(a.name)
+        except ValueError as e:
+            sys.exit(str(e))
+        if a.action == "forget":
+            print(f"forgot {display(name)}" if People().forget(name) else f"{display(name)} was not enrolled")
+            return
+        import time
+        from .bus import ensure_running, post
+        from .events import make
+        if not ensure_running():
+            sys.exit("bus not running and could not be started")
+        post("/event", make("enrol", "cli", name=name, seconds=a.seconds))
+        t0 = time.time()
+        for at, text in ((0.0, "Look at the camera."), (a.seconds / 3, "Now turn a little to your left."),
+                         (2 * a.seconds / 3, "And a little to your right.")):
+            time.sleep(max(0.0, t0 + at - time.time()))
+            print(text)
+            if not a.quiet:
+                post("/event", make("say", "cli", text=text, utt_id=f"p{uuid.uuid4().hex[:8]}"))
+        time.sleep(max(0.0, t0 + a.seconds + 2.0 - time.time()))
+        n = People().count(name, "face")
+        print(f"{display(name)}: {n} face prototypes" if n else
+              "nothing enrolled: is `synth eyes` running, the camera on (`synth send watch on`) and your face in view?")
     elif a.cmd == "beat":
         from .beat import run as beat_run
         try:
@@ -168,7 +205,7 @@ def main(argv: list[str] | None = None) -> None:
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
                "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name",
-               "listen": "open", "model": "name", "quiet": "on", "mode": "mode", "watch": "on"}.get(a.type)
+               "listen": "open", "model": "name", "quiet": "on", "mode": "mode", "watch": "on", "enrol": "name"}.get(a.type)
         if key == "seconds" and a.value is not None:
             a.value = float(a.value)
         fields = {}

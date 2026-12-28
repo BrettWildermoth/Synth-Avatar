@@ -3,6 +3,23 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.11.0] - 2026-12-28
+
+### Added
+- **Who is at the desk (D49, phase A of three).** `app/synth/people.py`: a store of face embeddings per person
+  (`~/.synth/people/<name>.npz`, prototypes only: no pictures), matched by cosine similarity; `synth people list`,
+  `synth people enrol NAME` (a 20 s guided capture: Synth says "Look at the camera", "turn to your left", "to your
+  right"; the eyes add every frame to NAME's prototypes and publish `enrolled`), `synth people forget NAME`. The
+  eyes embed the best face once a second with SFace (OpenCV zoo, 128-d, 17 ms with the detection) and `Identity`
+  (pure, tested) holds the name for the presence episode, says "unknown" after 5 s without a match once someone is
+  enrolled, and adds a prototype whenever a frame matches at >= 0.55 (one per 10 s), so an enrolment grows to cover
+  his poses. `presence` events and the snapshot carry `who` (a name, "unknown", null); the call's camera line says
+  "(camera: Brett at the desk for 12 min)" / "someone not recognised" / "someone"; the console shows the name.
+  Thresholds from spike 9 (`spike/09_people/`, RESULTS section 9): match 0.40 (Brett's weakest 1 s best-of 0.41
+  against prototypes, other faces at most 0.23), merge 0.80, 12 prototypes. `eyes.json`: `identify`, `id_period_s`,
+  `unknown_after_s`, `learn_gap_s`, `enrol_s`, `face_match`, `face_learn`. Voices (B) and the introduction flow (C,
+  "who is this?" enrolling face and voice from the answer) follow. 102 tests.
+
 ## [0.10.1] - 2026-12-28
 
 ### Fixed
@@ -248,6 +265,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.11.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.0...v0.9.1

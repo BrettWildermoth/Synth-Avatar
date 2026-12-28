@@ -201,12 +201,18 @@ async def test_camera_line_in_front_of_the_prompt():
     core = Core(events.append, chat, now=lambda: 1000.0, log_dir=None)
     await core.turn("Can you see me?", "h1")
     assert chat.asked[-1][1] == "Can you see me?"                 # no eyes: nothing added
-    await core.handle({"type": "snapshot", "present": True, "present_since": 1000.0 - 310, "watching": True})
+    await core.handle({"type": "snapshot", "present": True, "present_since": 1000.0 - 310, "who": "brett", "watching": True})
     await core.turn("Can you see me?", "h2")
     assert chat.asked[-1][1] == "(camera: Brett at the desk for 5 min) Can you see me?"
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 1000.0 - 310, "who": "unknown"})
+    await core.turn("Who is here?", "h2b")
+    assert chat.asked[-1][1].startswith("(camera: someone not recognised at the desk for 5 min) ")
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 1000.0 - 310, "who": None})
+    await core.turn("Who is here?", "h2c")
+    assert chat.asked[-1][1].startswith("(camera: someone at the desk for 5 min) ")
     await core.handle({"type": "presence", "source": "eyes", "present": False, "since": 1000.0 - 65, "away_s": 65.0})
     await core.turn("Still there?", "h3")
-    assert chat.asked[-1][1] == "(camera: Brett not seen for 1 min) Still there?"
+    assert chat.asked[-1][1] == "(camera: nobody seen for 1 min) Still there?"
     await core.handle({"type": "watch", "source": "cli", "on": False})
     await core.turn("And now?", "h4")
     assert chat.asked[-1][1] == "(camera: off) And now?"

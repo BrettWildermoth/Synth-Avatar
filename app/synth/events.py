@@ -47,8 +47,11 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "model": ("name",),                # call core: switch the model (MODELS); from core = announcement, + reason (D39)
     "quiet": ("on",),                  # bus: quiet-hours schedule on / off (D41); `synth send quiet off`
     "mode": ("mode",),                 # bus: attention active | idle (D47); idle = the ears need the wake phrase
-    "presence": ("present",),          # eyes: Brett at the desk (bool; null = camera closed) + since, away_s (D48)
+    "presence": ("present",),          # eyes: someone at the desk (bool; null = camera closed) + since, away_s (D48),
+                                       # who: a name / "unknown" / null (D49)
     "watch": ("on",),                  # eyes: camera open / closed (D48); `synth send watch off`
+    "enrol": ("name",),                # cli -> eyes: capture NAME's face prototypes for `seconds` (D49)
+    "enrolled": ("name",),             # eyes: the capture is done, + kind ("face"), count (D49)
 }
 
 
@@ -103,6 +106,10 @@ def validate(ev: Any) -> str | None:
         return "presence: present must be a bool or null"
     if t == "watch" and not isinstance(ev["on"], bool):
         return "watch: on must be a bool"
+    if t == "presence" and ev.get("who") is not None and not isinstance(ev["who"], str):
+        return "presence: who must be a string or null"
+    if t in ("enrol", "enrolled") and not isinstance(ev["name"], str):
+        return f"{t}: name must be a string"
     return None
 
 
@@ -127,6 +134,7 @@ class Snapshot:
     mode_since: float = field(default_factory=time.time)
     present: bool | None = None       # eyes (D48): at the desk / away / unknown (no eyes, camera closed)
     present_since: float | None = None
+    who: str | None = None            # eyes (D49): who is at the desk: a name, "unknown", or None
     watching: bool = True             # the camera is open (`watch` event)
     clients: int = 0
 
@@ -162,6 +170,7 @@ class Snapshot:
             if ev["present"] != self.present:
                 self.present_since = now
             self.present = ev["present"]
+            self.who = ev.get("who") if ev["present"] else None
         elif t == "watch":
             self.watching = ev["on"]
 

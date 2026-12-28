@@ -52,6 +52,8 @@ def fmt(ev: dict) -> str:
     if t == "presence":
         p = ev.get("present")
         who = "at the desk" if p else ("away" if p is False else "camera off")
+        if p and ev.get("who"):
+            who += f" ({ev['who']})"
         back = f" (after {ev['away_s']:.0f} s away)" if ev.get("away_s") else ""
         return f"{ts} [{src}] PRESENCE {who}{back}"
     rest = {k: v for k, v in ev.items() if k not in ("v", "type", "ts", "source")}

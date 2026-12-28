@@ -168,7 +168,8 @@ The STM32F469I-DISCO desk companion (USB CDC bridge + sprite firmware) is no lon
 {"v":0,"type":"summary","text":"Build passed, flashing now."}                     // Stop hook
 {"v":0,"type":"session","phase":"start","session_id":"…"}
 {"v":0,"type":"snapshot","state":"idle","emotion":"neutral","muted":false,"speaking":null,"clients":2}  // bus → new client
-{"v":0,"type":"presence","present":true,"since":1798438140.0,"away_s":622}   // the eyes (D48): on change + every 10 s; null = camera off
+{"v":0,"type":"presence","present":true,"since":1798438140.0,"who":"brett","away_s":622}   // the eyes (D48): on change + every 10 s; null = camera off; who (D49): name / "unknown" / null
+{"v":0,"type":"enrol","name":"sarah","seconds":20}                         // cli -> eyes (D49): capture face prototypes; the eyes answer `enrolled` {name, kind, count}
 ```
 
 Every event also carries `ts` (wall seconds) and `source` (`hook`, `mcp`, `core`, `display`, `cli`, `bus`); hook
@@ -210,7 +211,9 @@ LivePortrait spike folders 01 / 01b / 05 / 06 / 07 and `synth face`. Git history
    - R4 **voice**: genderless voice A/B (O8).
 9. **Assistant direction** (Brett, 2026-12-19): desk presence from the webcam → who is at the desk → focus and
    to-do prompts. ~~Desk presence (`synth eyes`, `presence` events, idle / nap / wave on return).~~ Built
-   2026-12-28 (D48). Face identification and the to-do prompts: to plan.
+   2026-12-28 (D48). ~~Who is at the desk: faces~~ built 2026-12-28 (D49 phase A: a people store of embeddings,
+   SFace in the eyes, `who` on `presence`, `synth people enrol / list / forget`). Voices (B), the introduction
+   (C: "who is this?" enrolling face + voice from the answer), then the to-do prompts: to plan.
 
 ## 7. Risks
 

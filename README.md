@@ -27,7 +27,8 @@ mirrors what Claude Code is doing while you work. Everything runs locally except
   the PC is playing, in a style picked from its tempo and energy.
 - **Desk presence.** With a webcam, Synth knows when you are at the desk (a face detector and a motion score, on
   the CPU, frames never leave the process): he goes idle the moment you leave, naps after five minutes away and
-  waves when you are back after ten.
+  waves when you are back after ten. Enrol your face once (`synth people enrol brett`, a 20 s guided capture) and
+  he knows who is at the desk; a face he has not met is reported as unknown. Only embeddings are stored, never pictures.
 
 ![The robot mesh](assets/robot/previews/strip.png)
 
@@ -115,7 +116,7 @@ cd ..\..
 :: 4. Kokoro: put kokoro-v1.0.onnx and voices-v1.0.bin in app\models\kokoro\
 
 :: 5. check
-app\.venv\Scripts\python -m pytest -q app\tests        # 94 tests, no GPU or camera needed
+app\.venv\Scripts\python -m pytest -q app\tests        # 102 tests, no GPU or camera needed
 app\.venv\Scripts\synth voice --test "Hello"            # speaks one line (GPU or CPU)
 app\.venv\Scripts\synth robot --screenshot r.png        # renders the window to a PNG and quits
 ```
@@ -159,7 +160,8 @@ attentive until 30 s pass without a prompt. Speech ends after 0.7 s of silence; 
 service its own console; Esc in the robot window, or `q` / Ctrl-C in the terminal, stops everything cleanly (the bus
 stays up for Claude Code). With a webcam, `synth eyes` watches the desk: leaving puts him idle at once, five minutes
 away sends him to his nap, and coming back after ten minutes gets a wave (`synth up --no-eyes` skips it,
-`synth send watch off` closes the camera while it runs).
+`synth send watch off` closes the camera while it runs). `synth people enrol brett` teaches him your face in
+20 s (he talks you through it); from then on the camera line he gets with every prompt names who is at the desk.
 
 | Key (robot window) | |
 |---|---|
@@ -192,6 +194,7 @@ app\.venv\Scripts\synth robot --fullscreen --scene city
 app\.venv\Scripts\synth status                           # the bus snapshot
 app\.venv\Scripts\synth eyes --test --seconds 20          # what the camera sees, no bus; --list shows the cameras
 app\.venv\Scripts\synth send watch off                   # camera off (presence unknown); `on` reopens it
+app\.venv\Scripts\synth people enrol brett               # 20 s guided face capture (synth up running); `list`, `forget NAME`
 ```
 
 The complete command reference is in [app/README.md](app/README.md).
@@ -208,7 +211,7 @@ Everything lives in `~/.synth/` as JSON and is created with defaults on first us
 | `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe, `idle_moves`, `dance_disco`, `dance_camera` (all default true) |
 | `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20); attention (D47): `active_s` (30 s without a prompt → idle), `dance_idle_s` (idle this long with music → dance); presence (D48): `away_minutes` (5: away from the desk this long → nap) |
 | `beat.json` | `auto`, loopback device, `min_confidence`, `styles` (default true: the music picks the dance) |
-| `eyes.json` | `camera` (0), `backend` (dshow), `rate` (5 fps), `score` (0.6), `arrive_s` (2), `face_hold_s` (20), `motion_hold_s` (60), `heartbeat_s` (10), `wave_after_min` (10), `greet` (false: a spoken "Welcome back.") |
+| `eyes.json` | `camera` (0), `backend` (dshow), `rate` (5 fps), `score` (0.6), `arrive_s` (2), `face_hold_s` (20), `motion_hold_s` (60), `heartbeat_s` (10), `wave_after_min` (10), `greet` (false: a spoken "Welcome back."); who (D49): `identify` (true), `id_period_s` (1), `unknown_after_s` (5), `learn_gap_s` (10), `enrol_s` (20), `face_match` (0.40), `face_learn` (0.55) |
 | `up.json` | ears exe, services to skip |
 
 ## Repository layout

@@ -61,8 +61,9 @@ DANCE_S = 30.0
 SYSTEM = (
     "You are Synth, Claude speaking aloud through an animated avatar on Brett's monitor, like a video call. "
     "Brett is a senior embedded engineer; skip the basics and be direct. "
-    "A webcam on the monitor runs a face detector, so you know whether Brett is at the desk and for how long; "
-    "no image ever reaches you, so you cannot see what he looks like or what he is doing. Each prompt starts "
+    "A webcam on the monitor runs a face detector, so you know whether someone is at the desk, who it is when "
+    "their face is enrolled, and for how long; no image ever reaches you, so you cannot see what anyone looks "
+    "like or is doing. Each prompt starts "
     "with a bracketed camera line giving that status: it is context, not something he said. "
     "Reply in one or two short spoken sentences. Plain conversational text only: no markdown, lists, code, "
     "file paths or emoji in the spoken part. "
@@ -221,6 +222,7 @@ class Core:
         self.home = getattr(chat, "model", self.cfg["model"])        # the model to drop back to after an escalation
         self.present: bool | None = None                             # eyes (D48): at the desk / away / no camera
         self.present_since: float | None = None
+        self.who: str | None = None                                  # D49: a name, "unknown", None
         self.watching = True
         self.log = TranscriptLog(log_dir if log_dir is not None else (LOG_DIR if self.cfg["log"] else None))
 
@@ -243,9 +245,10 @@ class Core:
             self.home = ev["name"]
         elif t == "snapshot":
             self.present, self.present_since = ev.get("present"), ev.get("present_since")
-            self.watching = ev.get("watching", True)
+            self.who, self.watching = ev.get("who"), ev.get("watching", True)
         elif t == "presence":
             self.present, self.present_since = ev["present"], ev.get("since")
+            self.who = ev.get("who")
         elif t == "watch":
             self.watching = bool(ev["on"])
 
@@ -257,8 +260,12 @@ class Core:
             return ""
         mins = int((self.now() - self.present_since) // 60) if self.present_since else 0
         if self.present:
-            return f"(camera: Brett at the desk for {mins} min) "
-        return f"(camera: Brett not seen for {mins} min) "
+            if self.who and self.who != "unknown":
+                subject = self.who.replace("-", " ").title()
+            else:
+                subject = "someone not recognised" if self.who == "unknown" else "someone"
+            return f"(camera: {subject} at the desk for {mins} min) "
+        return f"(camera: nobody seen for {mins} min) "
 
     async def switch(self, name: str, reason: str) -> None:
         if name != self.chat.model:
