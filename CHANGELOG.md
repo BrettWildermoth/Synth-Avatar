@@ -3,6 +3,15 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.11.1] - 2026-12-28
+
+### Fixed
+- **`synth people enrol` waits for the eyes' answer.** Brett's first enrolment (2026-12-28) produced nothing: the
+  `enrol` event went out while the eyes were still reconnecting after `synth bus --restart` and was dropped, while
+  the command talked him through the three prompts as if the capture were running. It now listens on the bus
+  first, checks the bus accepted the event, speaks the prompts while waiting for `enrolled`, and says plainly
+  when no answer comes (eyes down or reconnecting: run it again) or when no face was seen.
+
 ## [0.11.0] - 2026-12-28
 
 ### Added
@@ -265,6 +274,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.11.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.1...v0.10.0

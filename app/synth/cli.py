@@ -162,23 +162,44 @@ def main(argv: list[str] | None = None) -> None:
         if a.action == "forget":
             print(f"forgot {display(name)}" if People().forget(name) else f"{display(name)} was not enrolled")
             return
+        import json
         import time
-        from .bus import ensure_running, post
+        from websockets.sync.client import connect
+        from .bus import HOST, PORT, ensure_running, post
         from .events import make
         if not ensure_running():
             sys.exit("bus not running and could not be started")
-        post("/event", make("enrol", "cli", name=name, seconds=a.seconds))
-        t0 = time.time()
-        for at, text in ((0.0, "Look at the camera."), (a.seconds / 3, "Now turn a little to your left."),
-                         (2 * a.seconds / 3, "And a little to your right.")):
-            time.sleep(max(0.0, t0 + at - time.time()))
-            print(text)
-            if not a.quiet:
-                post("/event", make("say", "cli", text=text, utt_id=f"p{uuid.uuid4().hex[:8]}"))
-        time.sleep(max(0.0, t0 + a.seconds + 2.0 - time.time()))
-        n = People().count(name, "face")
+        with connect(f"ws://{HOST}:{PORT}") as ws:                 # listen first, so the eyes' answer cannot be missed
+            snap = json.loads(ws.recv())
+            if snap.get("present") is not True:
+                print(f"note: the eyes say present={snap.get('present')}: sit at the desk facing the camera")
+            import urllib.error
+            try:
+                post("/event", make("enrol", "cli", name=name, seconds=a.seconds))
+            except urllib.error.HTTPError as e:                      # 400: an old bus without the event
+                sys.exit(f"the bus refused the enrol event ({e.read().decode(errors='replace')}); `synth bus --restart`")
+            t0 = time.time()
+            steps = [(0.0, "Look at the camera."), (a.seconds / 3, "Now turn a little to your left."),
+                     (2 * a.seconds / 3, "And a little to your right.")]
+            done = None
+            while time.time() < t0 + a.seconds + 6.0 and done is None:
+                if steps and time.time() >= t0 + steps[0][0]:
+                    _, text = steps.pop(0)
+                    print(text)
+                    if not a.quiet:
+                        post("/event", make("say", "cli", text=text, utt_id=f"p{uuid.uuid4().hex[:8]}"))
+                try:
+                    ev = json.loads(ws.recv(timeout=0.25))
+                except TimeoutError:
+                    continue
+                if ev.get("type") == "enrolled" and ev.get("name") == name:
+                    done = ev
+        if done is None:
+            sys.exit("the eyes did not report an enrolment: `synth eyes` may be down or reconnecting to the bus "
+                     "(it does after `synth bus --restart`); wait a few seconds and run this again")
+        n = int(done.get("count") or 0)
         print(f"{display(name)}: {n} face prototypes" if n else
-              "nothing enrolled: is `synth eyes` running, the camera on (`synth send watch on`) and your face in view?")
+              "nothing enrolled: no face was seen; is the camera on (`synth send watch on`) and your face in view?")
     elif a.cmd == "beat":
         from .beat import run as beat_run
         try:
