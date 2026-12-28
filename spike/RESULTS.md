@@ -336,6 +336,52 @@ cheap CPU detector tell "Brett at the desk" from an empty chair at his distance 
 - Decision (D48): YuNet + a 20 s face hold and a 60 s motion hold; a face is needed to arrive, so a back to the
   camera reads as away after a minute of stillness. Snapshots in the scratchpad only (nothing from the camera is kept).
 
+### 9. Who is there — SFace face embeddings + WeSpeaker voice embeddings, both on the CPU — 2026-12-28
+
+`spike/09_people/face_spike.py` (`capture`, `images`, `compare`) and `voice_spike.py` (`embed`, `segments`, `compare`,
+`lengths`), own venv (opencv-python-headless, sherpa-onnx 2.0.4, soundfile). Question for D49: can two small CPU models
+tell Brett's face and voice from other people's at his desk, with what thresholds, and what does enrolment need?
+
+**Faces.** SFace (OpenCV zoo, 128-d, 37 MB) on YuNet's aligned 112×112 crop: 16.7 ms mean / 21 ms p95 per face on one
+thread, detect included. 60 s at the desk while Brett worked: a face in 81 % of 299 frames (score 0.77 mean), 241
+embeddings. Negatives: the eight Gemini pictures of the retired avatar (a synthetic face, from git history) plus
+OpenCV's lena and messi samples, ten faces.
+
+- Same person, leave-one-out against the mean of the rest: min +0.27, 5th percentile +0.37, mean +0.61. Pairwise
+  frames range from −0.24 to +0.96: the session was mostly Brett in profile looking at the monitor, backlit; the few
+  frontal, lit frames score *lowest* against that profile-heavy mean (contact sheet in the scratchpad).
+- Different person against Brett's mean: max +0.13 (a Gemini expression); lena and messi below +0.10.
+- Enrolment shape matters more than the threshold. The first 20 s only (one pose) against the next 40 s: 5th
+  percentile +0.28, mean +0.38. Half the frames enrol, the other half test: one mean vector p5 +0.36; 5 k-means
+  prototypes (max over them) p5 +0.58, min +0.33, negatives max +0.19; 8 prototypes p5 +0.66, min +0.46, negatives
+  max +0.17; nearest enrolled frame p5 +0.73, min +0.49, negatives max +0.23.
+- Best of a window: the max leave-one-out score over any 1 s (5 frames) is ≥ +0.41, over 3 s ≥ +0.49.
+- Reading: enrol with several prototypes covering frontal and both profiles (a guided 20 s: look at the camera, turn
+  left, turn right), match at ≥ 0.40 on the best face of a 1 s window (negatives top out at 0.19–0.23 with
+  prototypes), hold the identity for the presence episode, and keep learning: a frame matched at ≥ 0.55 may be added
+  as a prototype, so a one-pose introduction grows into a full set over the first session. OpenCV's 0.363 is for
+  frontal pairs; the desk is not frontal.
+
+**Voices.** WeSpeaker ResNet34-LM (VoxCeleb, 256-d, 26 MB ONNX) through sherpa-onnx, one CPU thread: ≈ 30 ms per
+second of audio (176 ms mean for Brett's 3.4–8.6 s utterances). Brett = the 11 Whisper-spike recordings
+(`spike/02_whisper/recordings`, 16 kHz, his mic). Others = 24 Kokoro samples (every voice, the robot pitch variants
+included), four real-speech test files from sherpa-onnx releases, and the one speech-like segment of the 2026-12-19
+screen recording, which Whisper shows is the song playing (The Police), a sung male voice.
+
+- Same speaker, leave-one-out against the mean: min +0.62, mean +0.80. Pairwise min +0.47.
+- Others against Brett's mean: Kokoro max +0.23 (bm_george), real speakers max +0.10, the sung voice +0.30.
+- Clip length: 3 s chunks of his utterances against the full-clip mean min +0.67; 2 s chunks min +0.13 (mean +0.67);
+  1.5 s min +0.15; 1 s min +0.08. Chunks of silence and breath drag the short ones down.
+- Reading: label an utterance only when it holds ≥ 2.5–3 s of speech (Silero-trimmed), else carry the last label or
+  say null; match at ≥ 0.45 (Brett's floor 0.62, strongest other 0.30); the gap is wide enough that a second
+  enrolled person needs only one 3 s clip to start, more clips tighten it. The screen-recording test also says:
+  music through the mic is the realistic hard negative, not other speakers.
+- VAD note: Silero's current GitHub `silero_vad.onnx` (v5, 2.2 MB) returned no speech through sherpa-onnx 2.0.4; the
+  build sherpa-onnx publishes (`asr-models/silero_vad.onnx`, 630 KB) worked. The ears already run their own Silero.
+
+**Cost of both in the services:** one face embedding a second while a face is present (17 ms) and one voice embedding
+per utterance (≤ 300 ms, off the ears' capture thread) — a few percent of one core, no GPU.
+
 ## Recommendation
 
 All eleven measures pass (2026-12-09). The design in `docs/01-design-spec.md` holds as drawn, with these locked in:
