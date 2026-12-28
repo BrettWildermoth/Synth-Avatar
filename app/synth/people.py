@@ -2,7 +2,7 @@
 
   ~/.synth/people/<name>.npz      face: (k, 128) float32 prototypes + face_n: how many embeddings each one averages;
                                   voice: (k, 256) + voice_n (phase B); meta: json {created, updated}
-  synth people list | enrol NAME [--seconds 20] | forget NAME
+  synth people list | enrol NAME [--seconds 20] | forget NAME | rename OLD NEW
 
 Nothing but embeddings is stored: no pictures, no audio. A person is a handful of *prototypes* rather than one mean
 vector: the spike (RESULTS section 9) showed Brett's frontal frames scoring lowest against a mean built from his usual
@@ -203,6 +203,35 @@ class People:
             pass
         self.stamp = self._stamp()
         return existed
+
+    def rename(self, old: str, new: str) -> bool:
+        """`synth people rename OLD NEW` / "No, it's Sara" after an introduction (D49 C): the file moves; when NEW is
+        already a person, OLD's prototypes are added into them. False when OLD is not known."""
+        self.reload_if_changed()
+        old, new = slug(old), slug(new)
+        src = self.dir / f"{old}.npz"
+        if old not in self.people and not src.exists():
+            return False
+        if old == new:
+            return True
+        person = self.people.get(old) or Person.load(src)
+        if new in self.people:
+            target = self.people[new]
+            for kind, p in person.protos.items():
+                for emb in p:
+                    target.add(kind, emb, self.thr[kind])
+            target.save(self.dir)
+        else:
+            person.name = new
+            person.save(self.dir)
+            self.people[new] = person
+        self.people.pop(old, None)
+        try:
+            src.unlink()
+        except OSError:
+            pass
+        self.stamp = self._stamp()
+        return True
 
     def summary(self) -> list[str]:
         return [f"{display(n)}: {p.count('face')} face, {p.count('voice')} voice prototypes"

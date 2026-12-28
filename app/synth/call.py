@@ -15,8 +15,19 @@ Escalation: the system prompt lets the fast model answer with only [escalate] wh
 the core then says "Let me think harder about that", re-asks the same text on `escalate_to` and drops back after the
 turn unless `sticky`. "What model are you on?" is answered locally too.
 Every turn is also appended to ~/.synth/transcripts/YYYY-MM-DD.md (D40; `log: false` turns it off).
+
+The introduction (D49 C, `Introducer`): a `heard` whose voice the ears did not recognise (`speaker` "unknown" +
+`voice_id`) gets its answer and then "I hear someone else. Who is this?"; an unrecognised face at the desk
+(`presence.who` "unknown") while a conversation is on (mode active) is asked "Hi, I don't think we've met. Who is
+this?" at the next quiet moment (bus state idle, no turn running). One ask per voice / per 10 min. The next `heard`
+within `introduce_reply_s` is read for the name by pattern ("I'm Sarah", "this is Sarah Jones", "Sarah here",
+"Sarah"); anything else goes to the model with a bracket, and the model may answer with a leading [name: Sarah]
+tag (also for an unprompted "Synth, this is Sarah"). Then "Nice to meet you, Sarah", `enrol` kind voice with the
+voice_id (the ears turn the held embeddings into prototypes at once) and / or `enrol` kind face with seed (the eyes
+start from the frames already seen, then capture 20 s) when an unrecognised face is at the desk; the `enrolled`
+answers become transcript notes. "No, it's Sara" within `rename_s` renames (a face capture that lands later follows).
 Config ~/.synth/call.json: model (haiku), effort (low), warmup (true), cwd, escalate (true), escalate_to (opus),
-sticky (false), log (true).
+sticky (false), log (true), introduce (true), introduce_gap_s (600), introduce_reply_s (60), rename_s (60).
 """
 from __future__ import annotations
 
@@ -35,7 +46,9 @@ from .events import EMOTIONS, make
 log = logging.getLogger("synth.call")
 CFG = Path.home() / ".synth" / "call.json"
 DEFAULTS = {"model": "haiku", "effort": "low", "warmup": True, "cwd": str(Path(__file__).resolve().parents[2]),
-            "escalate": True, "escalate_to": "opus", "sticky": False, "log": True}
+            "escalate": True, "escalate_to": "opus", "sticky": False, "log": True,
+            "introduce": True, "introduce_gap_s": 600.0, "introduce_reply_s": 60.0, "rename_s": 60.0}
+UNKNOWN = "unknown"
 LOG_DIR = Path.home() / ".synth" / "transcripts"
 MODELS = ("haiku", "sonnet", "opus")
 MODEL_WORDS = {"haiku": "haiku", "sonnet": "sonnet", "opus": "opus", "fast": "haiku", "small": "haiku", "quick": "haiku",
@@ -67,6 +80,8 @@ SYSTEM = (
     "with a bracketed camera line giving that status: it is context, not something he said. A second bracket, "
     "(speaker: Brett) or (speaker: someone not recognised), says whose voice it was when the ears could tell; "
     "without one, assume Brett is speaking. "
+    "If a bracket says you have just asked an unrecognised person who they are, or anyone introduces a person by name "
+    "(\"this is Sarah\"), start your reply with [name: Their Name] and greet them by it; never invent a name. "
     "Reply in one or two short spoken sentences. Plain conversational text only: no markdown, lists, code, "
     "file paths or emoji in the spoken part. "
     "If something genuinely needs detail (a list, numbers, code), say so in a sentence, then put a line containing "
@@ -78,6 +93,7 @@ SYSTEM = (
 )
 SENTENCE_END = re.compile(r"[.!?]['\")\]]*(?=\s|$)")
 TAG = re.compile(r"^\s*\[(happy|puzzled|concerned|neutral|escalate)\]\s*", re.I)
+NAME_TAG = re.compile(r"^\s*\[name:\s*([^\]\n]{1,40})\]\s*", re.I)       # the introduction (D49 C)
 SCREEN_SEP = re.compile(r"(^|\n)\s*---\s*(\n|$)")
 
 
@@ -91,6 +107,7 @@ class SentenceSplitter:
         self.escalate = False                                        # the reply was [escalate]: ask a stronger model
         self.tag_checked = False
         self.screen: str | None = None
+        self.name: str | None = None                                 # [name: Sarah]: the model read a name (D49 C)
 
     def feed(self, delta: str) -> list[str]:
         if self.screen is not None:
@@ -99,8 +116,15 @@ class SentenceSplitter:
         self.buf += delta
         if not self.tag_checked:
             s = self.buf.lstrip()
-            if s.startswith("[") and "]" not in s and len(s) < 16:
+            if s.startswith("[") and "]" not in s and len(s) < 48:
                 return []                                            # tag may still be streaming in
+            m = NAME_TAG.match(self.buf)                             # [name: Sarah] comes before any mood tag
+            if m:
+                self.name = m.group(1).strip()
+                self.buf = self.buf[m.end():]
+                s = self.buf.lstrip()
+                if s.startswith("[") and "]" not in s and len(s) < 16:
+                    return []
             m = TAG.match(self.buf)
             if m:
                 tag = m.group(1).lower()
@@ -218,11 +242,123 @@ class TranscriptLog:
             log.warning("transcript log failed: %s", e)
 
 
+# -- the introduction (D49 C) ----------------------------------------------------------------------------------------
+WORD = r"[A-Za-z][A-Za-z'\-]*"
+LEAD = (r"(?:i am|i'm|im|it's|it is|its|this is|that's|that is|that was|my name is|my name's|call me|he's|he is|she's|"
+        r"she is|they're|they are|his name is|her name is|their name is|say hello to|say hi to|meet)")
+NAME_LEAD = re.compile(r"^\W*%s\s+(?P<name>%s(?:\s+%s)?)\W*$" % (LEAD, WORD, WORD), re.I)
+NAME_HERE = re.compile(r"^\W*(?P<name>%s(?:\s+%s)?)\s+(?:here|speaking)\W*$" % (WORD, WORD), re.I)
+NAME_BARE = re.compile(r"^\W*(?P<name>%s(?:\s+%s)?)\W*$" % (WORD, WORD))
+CORRECTION = re.compile(r"^\W*(?:no|nope|actually|sorry|not\s+%s)\b\W*" % WORD, re.I)
+NOT_NAMES = set("""yes no nope hello hi hey what what's who who's why how where when me nobody someone somebody anyone
+    it that this him her them you we us they synth okay ok sorry pardon thanks thank stop please a an the friend my your
+    his wife husband mate guest nothing none sure right yeah yep good morning afternoon evening night bye goodbye fine
+    well nice great not just only still here there again really very so and but or to of in on at for with from about
+    is are am was were be been do does did have has had can could will would should may might must shall like know
+    think see say said go going come back away home work desk camera voice face name person people man woman boy girl
+    guy kid dad mum mom son daughter brother sister new old one two three first last never mind nevermind nah hmm um uh
+    huh oh ah wow done listen look wait hold talk speak talking speaking asking question answer idea clue secret guess
+    unknown stranger myself yourself himself herself maybe perhaps probably obviously dunno""".split())
+
+
+def parse_name(text: str) -> str | None:
+    """The name in a reply to "Who is this?": "I'm Sarah", "This is Sarah Jones", "It's Tom", "Sarah here", "Sarah";
+    a correction in front ("No, not Sara, it's Sarah") is skipped. None when the words do not look like a name (one
+    or two words, a second word capitalised, none of them everyday words): the model gets the reply then."""
+    t = text
+    for _ in range(2):
+        t = CORRECTION.sub("", t, count=1)
+    for rx in (NAME_LEAD, NAME_HERE, NAME_BARE):
+        m = rx.match(t)
+        if not m:
+            continue
+        words = m.group("name").split()
+        if any(re.sub(r"'s$", "", w.lower()).strip("'-") in NOT_NAMES for w in words):
+            return None
+        if len(words) == 2 and not words[1][:1].isupper():
+            return None
+        return " ".join(w[:1].upper() + w[1:] for w in words)
+    return None
+
+
+class Introducer:
+    """When Synth asks who an unrecognised person is, what the reply means, and whom to enrol (D49 C). Pure: time
+    comes in. Keys: "voice:<voice_id>" (one ask per voice per `introduce_gap_s`), "face" (one ask per gap)."""
+
+    ASK_VOICE = "I hear someone else. Who is this?"
+    ASK_FACE = "Hi, I don't think we've met. Who is this?"
+    BRACKET = "(you just asked who the unrecognised person is; if this reply gives their name, start with [name: Their Name]) "
+
+    def __init__(self, cfg: dict | None = None):
+        self.cfg = {**DEFAULTS, **(cfg or {})}
+        self.asked: dict[str, float] = {}
+        self.pending: dict | None = None                             # {"at", "voice_id", "face"}: waiting for the name
+        self.renamable: tuple[str, float] | None = None              # (slug, until): "No, it's Sara" renames this one
+
+    def _due(self, key: str, now: float) -> bool:
+        return bool(self.cfg["introduce"]) and now - self.asked.get(key, -1e9) >= float(self.cfg["introduce_gap_s"])
+
+    def awaiting(self, now: float) -> bool:
+        if self.pending is not None and now - self.pending["at"] > float(self.cfg["introduce_reply_s"]):
+            self.pending = None
+        return self.pending is not None
+
+    def bracket(self, now: float) -> str:
+        return self.BRACKET if self.awaiting(now) else ""
+
+    def after_heard(self, speaker: str | None, voice_id: str | None, who: str | None, now: float) -> str | None:
+        """The question to add to this turn's reply when the voice was not recognised."""
+        if speaker != UNKNOWN or not voice_id or self.awaiting(now) or not self._due("voice:" + voice_id, now):
+            return None
+        self.asked["voice:" + voice_id] = now
+        self.pending = {"at": now, "voice_id": voice_id, "face": who == UNKNOWN}
+        return self.ASK_VOICE
+
+    def face_question(self, mode: str, who: str | None, now: float) -> str | None:
+        """Asked at a quiet moment when an unrecognised face is at the desk while a conversation is on."""
+        if mode != "active" or who != UNKNOWN or self.awaiting(now) or not self._due("face", now):
+            return None
+        self.asked["face"] = now
+        self.pending = {"at": now, "voice_id": None, "face": True}
+        return self.ASK_FACE
+
+    def reply(self, text: str, speaker: str | None, voice_id: str | None, who: str | None, now: float) -> dict | None:
+        """A `heard` while a question is open: {name, voice_id, face} when the text gives the name, else None (the model
+        gets the reply with `bracket()` in front and may answer with [name: X] -> `named()`)."""
+        if not self.awaiting(now):
+            return None
+        name = parse_name(text)
+        return None if name is None else self.named(name, speaker, voice_id, who, now)
+
+    def named(self, name: str, speaker: str | None, voice_id: str | None, who: str | None, now: float) -> dict:
+        """The name is known: enrol the voice asked about (or this utterance's own unrecognised voice: the stranger
+        answered) and the face when an unrecognised face is at the desk right now."""
+        p = self.pending or {}
+        self.pending = None
+        vid = p.get("voice_id") or (voice_id if speaker == UNKNOWN else None)
+        return {"name": name, "voice_id": vid, "face": who == UNKNOWN}
+
+    def enrolled(self, name: str, now: float) -> None:
+        self.renamable = (name, now + float(self.cfg["rename_s"]))
+
+    def rename(self, text: str, now: float) -> tuple[str, str] | None:
+        """"No, it's Sara" / "Actually, Sara" within `rename_s` of an introduction -> (old slug, new name)."""
+        if self.renamable is None:
+            return None
+        if now > self.renamable[1]:
+            self.renamable = None
+            return None
+        if not CORRECTION.match(text):
+            return None
+        name = parse_name(text)
+        return None if name is None else (self.renamable[0], name)
+
+
 class Core:
     """Bus-facing turn logic. `chat` has ask(text) -> async iterator of text deltas and interrupt()."""
 
     def __init__(self, publish: Callable[[dict], None], chat, now: Callable[[], float] = time.time,
-                 cfg: dict | None = None, log_dir: Path | None = None):
+                 cfg: dict | None = None, log_dir: Path | None = None, people=None):
         self.publish, self.chat, self.now = publish, chat, now
         self.cfg = {**DEFAULTS, **(cfg or {})}
         self.task: asyncio.Task | None = None
@@ -233,6 +369,11 @@ class Core:
         self.present_since: float | None = None
         self.who: str | None = None                                  # D49: a name, "unknown", None
         self.watching = True
+        self.mode = "idle"                                           # bus attention (D47); the face question needs active
+        self.state = "idle"                                          # bus state: a question waits for a quiet moment
+        self.intro = Introducer(self.cfg)                            # D49 C: who is this?
+        self._people = people                                        # the store, for renames (People() when None)
+        self.renamed: dict[str, tuple[str, float]] = {}              # old slug -> (new, until): a late capture follows
         self.log = TranscriptLog(log_dir if log_dir is not None else (LOG_DIR if self.cfg["log"] else None))
 
     async def handle(self, ev: dict) -> None:
@@ -240,7 +381,8 @@ class Core:
         if t == "heard":
             if self.task and not self.task.done():
                 await self.cancel()
-            self.task = asyncio.create_task(self.turn(ev["text"], ev.get("utt_id", "h"), ev.get("speaker")))
+            self.task = asyncio.create_task(self.turn(ev["text"], ev.get("utt_id", "h"), ev.get("speaker"),
+                                                      ev.get("voice_id")))
         elif t == "interrupt":
             await self.cancel()
         elif t == "shutdown":
@@ -255,11 +397,97 @@ class Core:
         elif t == "snapshot":
             self.present, self.present_since = ev.get("present"), ev.get("present_since")
             self.who, self.watching = ev.get("who"), ev.get("watching", True)
+            self.mode, self.state = ev.get("mode", "idle"), ev.get("state", "idle")
         elif t == "presence":
             self.present, self.present_since = ev["present"], ev.get("since")
             self.who = ev.get("who")
+            self.tick()
         elif t == "watch":
             self.watching = bool(ev["on"])
+        elif t == "mode":
+            self.mode = ev["mode"]
+            self.tick()
+        elif t == "state":
+            self.state = ev["state"]
+            if self.state == "idle":
+                self.tick()
+        elif t == "enrolled":
+            self._enrolled(ev)
+
+    def tick(self) -> None:
+        """A quiet moment: an unrecognised face at the desk while a conversation is on is asked who they are (D49 C)."""
+        if (self.task and not self.task.done()) or self.state != "idle" or not self.present:
+            return
+        q = self.intro.face_question(self.mode, self.who, self.now())
+        if q:
+            self._say(q, f"q{uuid.uuid4().hex[:6]}", 0, None, [])
+            self._transcript(role="synth", text=q)
+
+    def people(self):
+        if self._people is None:
+            from .people import People
+            self._people = People()
+        return self._people
+
+    def _introduce(self, found: dict, heard_id: str, t0: float, greet: bool) -> dict:
+        """Nice to meet you (D49 C): `enrol` the unrecognised voice from the embeddings the ears hold and / or the face
+        (the eyes seed a 20 s capture with the frames they hold) under the name; a transcript note says which."""
+        from .people import display, slug
+        try:
+            s = slug(found["name"])
+        except ValueError:
+            s = None
+        name = display(s) if s else found["name"]
+        spoken: list[str] = []
+        if greet:
+            self._say(f"Nice to meet you, {name}.", heard_id, 0, "happy", spoken)
+            self._transcript(role="synth", text=spoken[0])
+        parts = []
+        if s and found.get("voice_id"):
+            self.publish(make("enrol", "core", name=s, kind="voice", voice_id=found["voice_id"]))
+            parts.append("voice")
+        if s and found.get("face"):
+            self.publish(make("enrol", "core", name=s, kind="face", seed=True))
+            parts.append("face")
+        if parts:
+            self.intro.enrolled(s, t0)
+            self._transcript(role="note", text=f"enrolling {name}: {' and '.join(parts)}")
+        else:
+            self._transcript(role="note", text=f"{name}: nothing to enrol (no unrecognised face or voice right now)")
+        return {"spoken": spoken, "screen": None, "emotion": "happy" if greet else None, "n": len(spoken),
+                "model": self.chat.model, "first_sentence_s": 0.0, "total_s": self.now() - t0, "enrol": parts, "name": s}
+
+    def _rename(self, old: str, new: str, heard_id: str, t0: float) -> dict:
+        """"No, it's Sara" (D49 C): the files move now; a face capture still running lands under the old name and is
+        moved when its `enrolled` arrives."""
+        from .people import display, slug
+        try:
+            s = slug(new)
+        except ValueError:
+            s = None
+        if s:
+            self.renamed[old] = (s, t0 + 90.0)
+            self.intro.enrolled(s, t0)
+            moved = self.people().rename(old, s)
+            line = f"Sorry. {display(s)} it is."
+            self._transcript(role="note", text=f"renamed {display(old)} to {display(s)}" if moved
+                             else f"{display(s)}: the capture will be filed under this name")
+        else:
+            line = "Sorry, I did not catch the name."
+        self._say(line, heard_id, 0, None, [])
+        self._transcript(role="synth", text=line)
+        return {"spoken": [line], "screen": None, "emotion": None, "n": 1, "model": self.chat.model,
+                "first_sentence_s": 0.0, "total_s": self.now() - t0, "renamed": s}
+
+    def _enrolled(self, ev: dict) -> None:
+        """The eyes / ears report an enrolment: a transcript note; a late capture follows a rename (D49 C)."""
+        from .people import display
+        name, kind, count = str(ev.get("name", "")), ev.get("kind", "face"), int(ev.get("count") or 0)
+        rn = self.renamed.get(name)
+        if rn and self.now() <= rn[1] and count and self.people().rename(name, rn[0]):
+            name = rn[0]
+        self._transcript(role="note", text=f"{display(name)}: {count} {kind} prototypes" if count
+                         else f"{display(name)}: no {kind} captured")
 
     def context(self) -> str:
         """The camera line in front of each prompt (D48): what the eyes know, nothing more. "" without eyes."""
@@ -318,9 +546,15 @@ class Core:
             return "(speaker: someone not recognised) "
         return f"(speaker: {speaker.replace('-', ' ').title()}) "
 
-    async def turn(self, text: str, heard_id: str, speaker: str | None = None) -> dict:
+    async def turn(self, text: str, heard_id: str, speaker: str | None = None, voice_id: str | None = None) -> dict:
         t0 = self.now()
         self._transcript(role="user", text=text, speaker=speaker)
+        rn = self.intro.rename(text, t0)                             # "No, it's Sara" after an introduction (D49 C)
+        if rn is not None:
+            return self._rename(rn[0], rn[1], heard_id, t0)
+        found = self.intro.reply(text, speaker, voice_id, self.who, t0)   # the answer to "Who is this?"
+        if found is not None:
+            return self._introduce(found, heard_id, t0, greet=True)
         style = self.spoken_dance(text)
         if style is not None:                                        # a dance: done here, never sent to the model
             line = "Okay." if style == "" else ("The robot." if style == "dance" else f"The {style}.")
@@ -342,7 +576,7 @@ class Core:
             return {"spoken": [line], "screen": None, "emotion": None, "n": 1, "model": self.chat.model,
                     "first_sentence_s": 0.0, "total_s": self.now() - t0}
         self.publish(make("state", "core", state="thinking"))
-        prompt = self.context() + self.speaker_line(speaker) + text  # the camera / speaker lines are for the model only
+        prompt = self.context() + self.speaker_line(speaker) + self.intro.bracket(t0) + text   # brackets: model only
         sp, spoken, n, t_first = SentenceSplitter(), [], 0, None
         escalated = False
         try:
@@ -373,6 +607,11 @@ class Core:
             log.exception("turn failed")
             self.publish(make("state", "core", state="error", detail=str(e)[:120], ttl_ms=4000))
             return {"error": str(e)}
+        if sp.name:                                                  # the model read the name out of the reply (D49 C)
+            self._introduce(self.intro.named(sp.name, speaker, voice_id, self.who, self.now()), heard_id, t0, greet=False)
+        q = self.intro.after_heard(speaker, voice_id, self.who, self.now())
+        if q:                                                        # an unrecognised voice: ask who it is (D49 C)
+            n = self._say(q, heard_id, n, None, spoken)
         if spoken:
             self._transcript(role="synth", text=" ".join(spoken))
         if sp.screen_text():

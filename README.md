@@ -30,7 +30,9 @@ mirrors what Claude Code is doing while you work. Everything runs locally except
   waves when you are back after ten. Enrol your face once (`synth people enrol brett`, a 20 s guided capture) and
   he knows who is at the desk; a face he has not met is reported as unknown. Enrol your voice too (`--voice`, 30 s of
   talk) and every line in the transcript is labelled with who said it; another voice shows as "Someone" and the
-  model is told. Only embeddings are stored, never pictures or audio.
+  model is told. Someone he has not met is asked who they are ("I hear someone else. Who is this?"); "I'm Sarah"
+  enrols that voice, and the face if it is at the desk, under the name, and "No, it's Sara" corrects it. Only
+  embeddings are stored, never pictures or audio.
 
 ![The robot mesh](assets/robot/previews/strip.png)
 
@@ -118,7 +120,7 @@ cd ..\..
 :: 4. Kokoro: put kokoro-v1.0.onnx and voices-v1.0.bin in app\models\kokoro\
 
 :: 5. check
-app\.venv\Scripts\python -m pytest -q app\tests        # 108 tests, no GPU or camera needed
+app\.venv\Scripts\python -m pytest -q app\tests        # 117 tests, no GPU or camera needed
 app\.venv\Scripts\synth voice --test "Hello"            # speaks one line (GPU or CPU)
 app\.venv\Scripts\synth robot --screenshot r.png        # renders the window to a PNG and quits
 ```
@@ -165,7 +167,10 @@ away sends him to his nap, and coming back after ten minutes gets a wave (`synth
 `synth send watch off` closes the camera while it runs). `synth people enrol brett` teaches him your face in
 20 s (he talks you through it); from then on the camera line he gets with every prompt names who is at the desk.
 `synth people enrol brett --voice` does the same for your voice (talk for 30 s): the ears then label every
-utterance of 2.5 s or more, the transcript shows who spoke, and a voice he has not met is "Someone".
+utterance of 2.5 s or more, the transcript shows who spoke, and a voice he has not met is "Someone". Once a
+conversation is on, an unrecognised voice or face is asked who they are; "I'm Sarah" (from anyone) enrols them,
+"No, it's Sara" within a minute renames (`synth people rename OLD NEW` by hand; `"introduce": false` in call.json
+turns the asking off).
 
 | Key (robot window) | |
 |---|---|
@@ -198,7 +203,7 @@ app\.venv\Scripts\synth robot --fullscreen --scene city
 app\.venv\Scripts\synth status                           # the bus snapshot
 app\.venv\Scripts\synth eyes --test --seconds 20          # what the camera sees, no bus; --list shows the cameras
 app\.venv\Scripts\synth send watch off                   # camera off (presence unknown); `on` reopens it
-app\.venv\Scripts\synth people enrol brett               # 20 s guided face capture (synth up running); `list`, `forget NAME`
+app\.venv\Scripts\synth people enrol brett               # 20 s guided face capture (synth up running); `list`, `forget NAME`, `rename OLD NEW`
 app\.venv\Scripts\synth people enrol brett --voice       # 30 s of talk → voice prototypes (the ears must be open)
 ```
 
@@ -212,7 +217,7 @@ Everything lives in `~/.synth/` as JSON and is created with defaults on first us
 |---|---|
 | `voice.json` | voice, `pitch` (semitones), `device` (unset = the Windows default output, followed when it changes) |
 | `ears.json` | push-to-talk key, mic `device` (unset = the Windows default mic, followed when it changes), Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs, `wake` (how Whisper spells his name), `wake_poll_s` / `wake_window_s` / `wake_tail_s` (listening for the name while music keeps the VAD busy), `speaker` (who is speaking, default on), `speaker_min_s` (2.5), `speaker_carry_s` (60), `speaker_learn_s` / `speaker_learn_gap_s`, `enrol_voice_s` (30), `speaker_threads` (2), `voice_match` (0.45), `voice_learn` (0.60) |
-| `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log` |
+| `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log`, the introduction's `introduce`, `introduce_gap_s`, `introduce_reply_s`, `rename_s` |
 | `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe, `idle_moves`, `dance_disco`, `dance_camera` (all default true) |
 | `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20); attention (D47): `active_s` (30 s without a prompt → idle), `dance_idle_s` (idle this long with music → dance); presence (D48): `away_minutes` (5: away from the desk this long → nap) |
 | `beat.json` | `auto`, loopback device, `min_confidence`, `styles` (default true: the music picks the dance) |

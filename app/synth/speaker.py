@@ -14,14 +14,20 @@ only said once someone has a voice enrolled. Enrolment (`synth people enrol NAME
 kind "voice"): every utterance of >= 2 s for `seconds` goes into NAME's voice prototypes, then `enrolled` is
 published. Nothing but embeddings is stored.
 
+The introduction (phase C): an unrecognised utterance gets a `voice_id` on `heard`: the same stranger keeps one id while
+their embeddings stay within `voice_same` of each other (ids and their embeddings are held `voice_id_s`); the call core
+asks who it is and, given the name, posts `enrol` kind voice with that `voice_id`, and `enrol_voice_id()` turns the
+held embeddings into NAME's prototypes at once (no 30 s of talking).
+
 Config (in ~/.synth/ears.json): speaker (true), speaker_min_s (2.5), speaker_carry_s (60), speaker_learn_s (3),
-speaker_learn_gap_s (60), enrol_voice_s (30), speaker_threads (2), voice_match (0.45), voice_learn (0.60).
+speaker_learn_gap_s (60), enrol_voice_s (30), speaker_threads (2), voice_match (0.45), voice_learn (0.60),
+voice_same (0.60), voice_id_s (600).
 """
 from __future__ import annotations
 
 import logging
 import threading
-from collections import deque
+import uuid
 from pathlib import Path
 from typing import Callable
 
@@ -30,7 +36,7 @@ import numpy as np
 log = logging.getLogger("synth.speaker")
 DEFAULTS = {"speaker": True, "speaker_min_s": 2.5, "speaker_carry_s": 60.0, "speaker_learn_s": 3.0,
             "speaker_learn_gap_s": 60.0, "enrol_voice_s": 30.0, "speaker_threads": 2,
-            "voice_match": 0.45, "voice_learn": 0.60}
+            "voice_match": 0.45, "voice_learn": 0.60, "voice_same": 0.60, "voice_id_s": 600.0}
 MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
              "wespeaker_en_voxceleb_resnet34_LM.onnx")
 MODEL = Path(__file__).resolve().parents[1] / "models" / "wespeaker" / "wespeaker_en_voxceleb_resnet34_LM.onnx"
@@ -69,7 +75,8 @@ class SpeakerId:
         self.last_at = -1e9
         self.last_learn = -1e9
         self.enrol: tuple[str, float, int] | None = None   # (name, until, prototypes so far)
-        self.recent: deque = deque(maxlen=10)    # embeddings of unrecognised voices (phase C: the introduction)
+        self.strangers: dict[str, dict] = {}     # voice_id -> {"embs", "last"}: unrecognised voices (phase C)
+        self.last_vid: str | None = None         # the voice_id of the last "unknown" label
 
     def label(self, audio: np.ndarray, spoken_s: float, now: float) -> dict:
         """Fields for the `heard` event. {} when speaker identification has nothing to say."""
@@ -83,7 +90,7 @@ class SpeakerId:
             return {}
         if spoken_s < float(self.cfg["speaker_min_s"]):
             if self.last is not None and now - self.last_at <= float(self.cfg["speaker_carry_s"]):
-                return {"speaker": self.last, "speaker_score": None}
+                return {"speaker": self.last, "speaker_score": None, **self._vid()}
             return {"speaker": None, "speaker_score": None}
         emb = self.embed(audio)
         name, score = self.people.match("voice", emb)
@@ -92,11 +99,47 @@ class SpeakerId:
                     and now - self.last_learn >= float(self.cfg["speaker_learn_gap_s"])):
                 self.people.add("voice", name, emb)
                 self.last_learn = now
-            self.last, self.last_at = name, now
+            self.last, self.last_at, self.last_vid = name, now, None
         else:
-            self.recent.append(emb)
+            self.last_vid = self._stranger(emb, now)
             self.last, self.last_at = self.unknown, now
-        return {"speaker": self.last, "speaker_score": round(float(score), 2)}
+        return {"speaker": self.last, "speaker_score": round(float(score), 2), **self._vid()}
+
+    def _vid(self) -> dict:
+        return {"voice_id": self.last_vid} if self.last == self.unknown and self.last_vid else {}
+
+    def _stranger(self, emb: np.ndarray, now: float) -> str:
+        """The id of the unrecognised voice this embedding belongs to: the stranger it is within `voice_same` of,
+        else a new one. Ids not heard for `voice_id_s` are dropped with their embeddings."""
+        keep = float(self.cfg["voice_id_s"])
+        for vid in [v for v, s in self.strangers.items() if now - s["last"] > keep]:
+            del self.strangers[vid]
+        best, who = -1.0, None
+        for vid, s in self.strangers.items():
+            sim = max(float(e @ emb) for e in s["embs"])
+            if sim > best:
+                best, who = sim, vid
+        if who is None or best < float(self.cfg["voice_same"]):
+            who = f"v{uuid.uuid4().hex[:6]}"
+            self.strangers[who] = {"embs": [], "last": now}
+        s = self.strangers[who]
+        s["embs"] = (s["embs"] + [emb])[-8:]
+        s["last"] = now
+        return who
+
+    def enrol_voice_id(self, name: str, voice_id: str, now: float) -> int:
+        """The introduction (phase C): the embeddings held for that unrecognised voice become NAME's prototypes, saved.
+        0 when the id is not held (expired, or never heard)."""
+        from .people import slug
+        s = self.strangers.pop(voice_id, None)
+        if not s:
+            return 0
+        name, n = slug(name), 0
+        for e in s["embs"]:
+            n = self.people.add("voice", name, e, save=False)
+        self.people.save(name)
+        self.last, self.last_at, self.last_vid = name, now, None
+        return n
 
     def enrolling(self, now: float) -> bool:
         """True while a voice enrolment is collecting utterances."""

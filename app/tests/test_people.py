@@ -77,6 +77,22 @@ def test_save_load_forget_and_reload(tmp_path):
     assert again.reload_if_changed() and again.names() == ["brett"]
 
 
+def test_rename_moves_the_file_or_merges_into_an_existing_person(tmp_path):
+    """D49 C: `synth people rename` / "No, it's Sara"."""
+    people = People(tmp_path)
+    people.add("face", "sarah", vec(1))
+    people.add("voice", "sarah", vec(2, 256))
+    assert people.rename("sarah", "Sara") is True
+    assert people.names() == ["sara"] and (tmp_path / "sara.npz").exists() and not (tmp_path / "sarah.npz").exists()
+    assert people.count("sara", "face") == 1 and people.count("sara", "voice") == 1
+    assert people.rename("nobody", "x") is False
+    People(tmp_path).add("face", "brett", vec(3))                                # written by another process
+    assert people.rename("sara", "brett") is True                                # into an existing person: merged
+    assert people.names() == ["brett"] and people.count("brett", "face") == 2 and people.count("brett", "voice") == 1
+    other = People(tmp_path)
+    assert other.names() == ["brett"] and other.count("brett", "voice") == 1
+
+
 def test_person_roundtrip_keeps_meta(tmp_path):
     p = Person("brett")
     p.add("face", vec(8), {"merge": 0.8, "max": 12})

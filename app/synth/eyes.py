@@ -18,7 +18,8 @@ people store (`people.py`, prototypes per person, cosine >= 0.40). `Identity` (p
 whole presence episode (his profile view scores low, the best frame of a second does not), says "unknown" after
 `unknown_after_s` of no match when someone is enrolled, adds a prototype when a frame matches at >= 0.55 (at most one
 per `learn_gap_s`), and runs an `enrol` event's capture: every frame for `seconds` goes into NAME's prototypes, then
-`enrolled` {name, kind, count} is published. Frames never leave this process and nothing but embeddings is written.
+`enrolled` {name, kind, count} is published; `seed: true` (the introduction, D49 C) starts the set from the
+unrecognised frames already held. Frames never leave this process and nothing but embeddings is written.
 Both models are fetched once from the OpenCV zoo into app/models/ (gitignored) through the Windows certificate store
 (AVG re-signs TLS).
 
@@ -191,10 +192,16 @@ class Identity:
                     self.who, changed = self.unknown, True
         return changed
 
-    def start_enrol(self, name: str, seconds: float, now: float) -> str:
+    def start_enrol(self, name: str, seconds: float, now: float, seed: bool = False) -> str:
+        """Capture for `seconds`; `seed` (D49 C): the unrecognised frames already seen start the set."""
         from .people import slug
-        self.enrol = (slug(name), now + seconds, 0)
-        return self.enrol[0]
+        name, n = slug(name), 0
+        if seed:
+            for emb in self.recent:
+                n = self.people.add("face", name, emb, save=False)
+            self.recent.clear()
+        self.enrol = (name, now + seconds, n)
+        return name
 
     def finish_enrol(self, now: float) -> tuple[str, int] | None:
         """(name, prototypes) once the capture window has passed; None otherwise."""
@@ -436,7 +443,7 @@ def run(camera: int | None = None, seconds: float | None = None, test: bool = Fa
         if ident is not None and ev.get("type") == "enrol" and ev.get("kind", "face") == "face":
             secs = float(ev.get("seconds") or cfg["enrol_s"])
             try:
-                name = ident.start_enrol(ev["name"], secs, time.time())
+                name = ident.start_enrol(ev["name"], secs, time.time(), seed=bool(ev.get("seed")))
             except ValueError as e:
                 log.warning("enrol: %s", e)
                 return

@@ -34,8 +34,9 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "summary": ("text",),              # first sentence of Claude's last reply (Stop hook); spoken or not per config
     "session": ("phase",),             # Claude Code session start|end, + session_id, detail
     "snapshot": ("state",),            # bus -> new client: current snapshot
-    "heard": ("text", "utt_id"),       # ears: what Brett said (push-to-talk + Whisper), + ms
-    "transcript": ("role", "text"),    # call core: role user | synth | screen (detail shown, not spoken)
+    "heard": ("text", "utt_id"),       # ears: what was said (+ ms); speaker + speaker_score (D49 B), voice_id of an
+                                       # unrecognised voice (D49 C)
+    "transcript": ("role", "text"),    # call core: role user | synth | screen (detail shown, not spoken) | note (D49 C)
     "interrupt": (),                   # ears: Brett pressed to talk -> voice stops, core cancels
     "shutdown": (),                    # launcher (synth up, Esc): every service closes itself and exits; the bus stays
     "gesture": ("name",),              # robot: play a one-shot clip (GESTURES)
@@ -50,8 +51,10 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "presence": ("present",),          # eyes: someone at the desk (bool; null = camera closed) + since, away_s (D48),
                                        # who: a name / "unknown" / null (D49)
     "watch": ("on",),                  # eyes: camera open / closed (D48); `synth send watch off`
-    "enrol": ("name",),                # cli -> eyes / ears: capture NAME's prototypes for `seconds`; kind face (default) | voice (D49)
-    "enrolled": ("name",),             # eyes: the capture is done, + kind ("face"), count (D49)
+    "enrol": ("name",),                # cli / core -> eyes / ears: capture NAME's prototypes for `seconds`; kind face (default) |
+                                       # voice (D49); voice_id = enrol the held embeddings of that voice, seed = start the
+                                       # face set from the held unrecognised frames (the introduction, D49 C)
+    "enrolled": ("name",),             # eyes / ears: the capture is done, + kind, count (D49)
 }
 
 
@@ -114,6 +117,8 @@ def validate(ev: Any) -> str | None:
         return "enrol: kind must be face or voice"
     if t in ("heard", "transcript") and ev.get("speaker") is not None and not isinstance(ev["speaker"], str):
         return f"{t}: speaker must be a string or null"
+    if t in ("heard", "enrol") and ev.get("voice_id") is not None and not isinstance(ev["voice_id"], str):
+        return f"{t}: voice_id must be a string"
     return None
 
 

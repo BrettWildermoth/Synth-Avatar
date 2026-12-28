@@ -13,7 +13,33 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Who is speaking, phase B built (2026-12-28, D49; v0.12.2) — labels work live ("Brett:" lines); next: C the introduction
+## The introduction, phase C built (2026-12-29, D49; v0.13.0) — Brett to test with the Sarah clips; then plan the to-do prompts
+
+Brett (2026-12-29): "yes, build it, and make the Sarah test clip". **Built (C):** `Introducer` + `parse_name` in
+`app/synth/call.py` (pure, tested). The ears put a `voice_id` on every unrecognised utterance (`SpeakerId._stranger`:
+one id per stranger while the embeddings stay within `voice_same` 0.60, held `voice_id_s` 600 s). The call answers the
+stranger's prompt and adds "I hear someone else. Who is this?" (once per voice per `introduce_gap_s` 600 s); an
+unrecognised face at the desk while mode is active is asked "Hi, I don't think we've met. Who is this?" at a quiet
+moment (`Core.tick()`: bus state idle, no turn; once per 600 s; never in idle mode). The next `heard` within
+`introduce_reply_s` 60 s is read by pattern (anyone may answer: "I'm Sarah", "This is Sarah Jones", "Sarah here",
+"Sarah"); otherwise the model gets a bracket and may lead with `[name: Sarah]` (the splitter strips it; it also works
+for an unprompted "Synth, this is Sarah"). Then "Nice to meet you, Sarah" and `enrol` kind voice with the `voice_id`
+(the ears' `enrol_voice_id` makes prototypes from the held embeddings at once) and / or kind face with `seed` (the
+eyes seed from `Identity.recent`, then capture 20 s) when `who` is unknown; the `enrolled` answers become transcript
+`note` lines (window, console, daily file). "No, it's Sara" within `rename_s` 60 s renames (`People.rename`, a late
+face capture follows; `synth people rename OLD NEW`). Optional event fields only (`heard.voice_id`, `enrol.voice_id`,
+`enrol.seed`): **no bus restart**; ears, eyes, call and the window changed: restart `synth up`. Offline check with the
+real embedder: af_sarah + af_heart share one id, bm_george another, Brett 0.70–0.76, the enrolled id → Sarah 1.0.
+117 tests. **Brett's live test:** restart `synth up`; play `test recordings\sarah_1_hey_synth.wav` (Kokoro af_sarah,
+5 s: "Hey Synth. What are you working on...") from a media player at normal volume → he answers, then "I hear someone
+else. Who is this?"; play `sarah_2_im_sarah.wav` (or say "This is Sarah") → "Nice to meet you, Sarah", transcript notes
+"enrolling Sarah: voice" and "Sarah: N voice prototypes" (his face is recognised, so no face capture); play clip 1 again
+→ the line is labelled **Sarah**; optionally `sarah_3_no_its_sara.wav` within a minute → "Sorry. Sara it is."; then
+`synth people forget sara` (or sarah). Also worth seeing: a real second voice, and the face question for a stranger at
+the desk. Then the last assistant item: focus monitoring + to-do prompts (plan before code: where the list lives, how
+often he may nag).
+
+## Who is speaking, phase B built (2026-12-28, D49; v0.12.2) — judged "labels work"; the section is history
 
 Phase A judged live the same day: Brett enrolled (12 face prototypes), `who` = brett, "he can see me"; then "start phase
 B". **Built (B):** `app/synth/speaker.py` in the ears venv: `WeSpeaker` (ResNet34-LM through sherpa-onnx, 256-d, CPU,
@@ -270,7 +296,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary, `wake` spellings), `~/.synth/call.json` (model,
-  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`, `away_minutes`), `~/.synth/eyes.json` (camera, backend, rate, score, the holds, greet, wave_after_min), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
+  effort, warmup, escalate, escalate_to, sticky, introduce, introduce_gap_s, introduce_reply_s, rename_s), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`, `away_minutes`), `~/.synth/eyes.json` (camera, backend, rate, score, the holds, greet, wave_after_min), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
   `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`, `dance_disco`, `dance_camera`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. (The stale `~/.synth/window.json` / `face.json` and the gitignored LivePortrait leftovers, 13.5 GB,
   were deleted 2026-12-28.)

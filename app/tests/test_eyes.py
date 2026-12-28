@@ -120,6 +120,22 @@ def test_identity_holds_brett_learns_and_calls_a_stranger_unknown(tmp_path):
     assert snap.who is None
 
 
+def test_an_introduction_seeds_the_face_enrolment_with_the_frames_already_seen(tmp_path):
+    """D49 C: `enrol` with seed starts the set from the unrecognised frames the eyes hold, then captures as usual."""
+    people = People(tmp_path)
+    people.add("face", "brett", vec(1))
+    ident = Identity(people, ID_CFG)
+    s = vec(4)
+    for i in range(6):
+        ident.embedding(near(s, 0.9, i), 100.0 + i)
+    assert ident.who == "unknown" and len(ident.recent) == 6
+    assert ident.start_enrol("Sarah", 20.0, 106.0, seed=True) == "sarah" and ident.enrol[2] >= 1
+    assert len(ident.recent) == 0 and not (tmp_path / "sarah.npz").exists()
+    name, count = ident.finish_enrol(127.0)
+    assert name == "sarah" and count >= 1 and ident.who == "sarah" and (tmp_path / "sarah.npz").exists()
+    assert validate(make("enrol", "core", name="sarah", kind="face", seed=True)) is None
+
+
 def test_nobody_enrolled_means_no_identity_and_enrolment_captures(tmp_path):
     people = People(tmp_path)
     ident = Identity(people, ID_CFG)

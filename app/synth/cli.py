@@ -41,9 +41,11 @@ def main(argv: list[str] | None = None) -> None:
     ey.add_argument("--camera", type=int, help="camera index (default from ~/.synth/eyes.json, 0)")
     ey.add_argument("--seconds", type=float, help="stop after this long (tests)")
     ey.add_argument("--test", action="store_true", help="print what it sees, do not use the bus")
-    pe = sub.add_parser("people", help="who Synth knows (D49): `people list`, `people enrol NAME` (20 s guided face capture), `people forget NAME`")
-    pe.add_argument("action", choices=("list", "enrol", "forget"))
-    pe.add_argument("name", nargs="?", help="the person (enrol / forget)")
+    pe = sub.add_parser("people", help="who Synth knows (D49): `people list`, `people enrol NAME` (20 s guided face capture), "
+                                       "`people forget NAME`, `people rename OLD NEW`")
+    pe.add_argument("action", choices=("list", "enrol", "forget", "rename"))
+    pe.add_argument("name", nargs="?", help="the person (enrol / forget / rename)")
+    pe.add_argument("new", nargs="?", help="rename: the new name")
     pe.add_argument("--seconds", type=float, help="enrol: how long the capture runs (default 20 for the face, 30 for the voice)")
     pe.add_argument("--voice", action="store_true", help="enrol: the voice (talk for --seconds) instead of the face")
     pe.add_argument("--wav", nargs="+", metavar="FILE", help="enrol --voice: from wav files instead of the mic (needs sherpa-onnx: use app\\ears\\.venv\\Scripts\\synth)")
@@ -164,6 +166,15 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(str(e))
         if a.action == "forget":
             print(f"forgot {display(name)}" if People().forget(name) else f"{display(name)} was not enrolled")
+            return
+        if a.action == "rename":
+            if not a.new:
+                sys.exit("people rename OLD NEW: the new name is needed")
+            try:
+                new = slug(a.new)
+            except ValueError as e:
+                sys.exit(str(e))
+            print(f"renamed {display(name)} to {display(new)}" if People().rename(name, new) else f"{display(name)} was not enrolled")
             return
         kind = "voice" if a.voice or a.wav else "face"
         secs = a.seconds or (30.0 if kind == "voice" else 20.0)

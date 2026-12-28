@@ -63,7 +63,8 @@ DEFAULTS = {"key": "ctrl_r", "device": None, "model": "small.en", "glossary": GL
             "wake": ["synth", "cynth", "sinth", "cinth", "synths"],      # how Whisper spells his name (D47)
             "wake_poll_s": 2.0, "wake_window_s": 4.0, "wake_tail_s": 5.0,   # idle: listen for the name mid-capture
             "speaker": True, "speaker_min_s": 2.5, "speaker_carry_s": 60.0, "speaker_learn_s": 3.0,   # who is speaking (D49 B)
-            "speaker_learn_gap_s": 60.0, "enrol_voice_s": 30.0, "speaker_threads": 2, "voice_match": 0.45, "voice_learn": 0.60}
+            "speaker_learn_gap_s": 60.0, "enrol_voice_s": 30.0, "speaker_threads": 2, "voice_match": 0.45, "voice_learn": 0.60,
+            "voice_same": 0.60, "voice_id_s": 600.0}                      # unrecognised voices get a voice_id (D49 C)
 ECHO_LAG_MAX = 0.4                                                # s: acoustic + buffer delay searched for the gate
 ECHO_HANG = 0.5                                                   # s: the gate stays strict this long after speech end
 CORR_FRAMES = 16                                                  # 0.5 s window for the envelope correlation
@@ -549,7 +550,7 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
     log.info("Whisper %s ready on %s in %.1f s", cfg["model"], w.device, time.time() - t0)
     speaker = None
     if cfg.get("speaker", True):                                     # who is speaking (D49 B)
-        from .people import People
+        from .people import People, slug
         from .speaker import make_speaker_id
         speaker = make_speaker_id(People(thresholds={"voice": {"match": float(cfg["voice_match"]),
                                                               "learn": float(cfg["voice_learn"])}}), cfg)
@@ -624,9 +625,14 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
         mic.follow(time.time(), capturing)                            # headset plugged in / default mic changed
         if speaker is not None:                                       # voice enrolment + the store on disk (D49 B)
             if what == "bus" and data.get("type") == "enrol" and data.get("kind") == "voice":
-                secs = float(data.get("seconds") or cfg["enrol_voice_s"])
                 try:
-                    log.info("enrolling the voice of %s for %.0f s", speaker.start_enrol(data["name"], secs, t), secs)
+                    if data.get("voice_id"):                              # the introduction (D49 C): from the held embeddings
+                        n = speaker.enrol_voice_id(data["name"], data["voice_id"], t)
+                        log.info("enrolled %s from voice %s: %d prototypes", data["name"], data["voice_id"], n)
+                        publish(make("enrolled", "core", name=slug(data["name"]), kind="voice", count=n))
+                    else:
+                        secs = float(data.get("seconds") or cfg["enrol_voice_s"])
+                        log.info("enrolling the voice of %s for %.0f s", speaker.start_enrol(data["name"], secs, t), secs)
                 except ValueError as e:
                     log.warning("enrol: %s", e)
             capturing = ptt.down is not None or (listener is not None and listener.buf is not None)

@@ -92,6 +92,8 @@ func add(ev: Dictionary) -> void:
 				_append("[color=%s]%s[/color]  [b]Synth[/b]  %s" % [DIM, stamp, body])
 			elif role == "screen":
 				_append("[color=%s]%s  on screen:[/color]\n[code]%s[/code]" % [DIM, stamp, body])
+			elif role == "note":                                   # the call core's notes (D49 C: enrolments, renames)
+				_append("[color=%s]%s  (%s)[/color]" % [DIM, stamp, body])
 		"model":
 			if ev.get("source", "") == "core":
 				_append("[color=%s]%s  model: %s (%s)[/color]" % [DIM, stamp, ev.get("name", ""), ev.get("reason", "")])

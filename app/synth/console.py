@@ -73,6 +73,8 @@ def transcript_line(ev: dict) -> str | None:
     if t == "transcript" and ev.get("role") == "screen":
         body = "\n".join("         " + line for line in ev["text"].splitlines())
         return f"{ts}  [on screen]\n{body}"
+    if t == "transcript" and ev.get("role") == "note":              # the core's notes (D49 C: enrolments, renames)
+        return f"{ts}  ({ev['text']})"
     if t == "interrupt":
         return f"{ts}  (interrupted)"
     if t == "model" and ev.get("source") == "core":

@@ -51,10 +51,11 @@ def test_labels_brett_a_stranger_and_short_utterances(tmp_path):
     assert f["speaker"] == "brett" and people.count("brett", "voice") == 2    # inside the 60 s learn gap
     f = sid.label(clip(1), 1.0, 25.0)                                          # "yes": too short to judge, carried
     assert f == {"speaker": "brett", "speaker_score": None}
-    f = sid.label(clip(9), 4.0, 30.0)                                          # someone else
-    assert f["speaker"] == "unknown" and f["speaker_score"] < 0.45 and len(sid.recent) == 1
+    f = sid.label(clip(9), 4.0, 30.0)                                          # someone else: a voice_id (D49 C)
+    vid = f["voice_id"]
+    assert f["speaker"] == "unknown" and f["speaker_score"] < 0.45 and vid.startswith("v")
     f = sid.label(clip(9), 1.5, 31.0)                                          # their short reply carries "unknown"
-    assert f["speaker"] == "unknown" and f["speaker_score"] is None
+    assert f["speaker"] == "unknown" and f["speaker_score"] is None and f["voice_id"] == vid
     f = sid.label(clip(9), 1.5, 100.0)                                         # too long since the last label: null
     assert f == {"speaker": None, "speaker_score": None}
     ev = make("heard", "core", text="hi", utt_id="h1", ms=100, **sid.label(clip(1, 0.8, 3), 3.0, 200.0))
@@ -81,6 +82,27 @@ def test_voice_enrolment_then_recognition_and_forget(tmp_path):
     sid.refresh()
     assert sid.last is None and sid.people.names() == []
     assert sid.label(clip(3), 4.0, 50.0) == {}                                 # nobody again
+
+
+def test_unrecognised_voices_get_an_id_and_an_introduction_enrols_them(tmp_path):
+    """D49 C: one stranger keeps one voice_id (embeddings within 0.60), another gets a new one; the held embeddings
+    become prototypes when the introduction names them."""
+    people = People(tmp_path)
+    people.add("voice", "brett", vec(1))
+    sid = SpeakerId(people, FakeEmbed(), CFG)
+    a = sid.label(clip(5), 4.0, 0.0)
+    b = sid.label(clip(5, 0.8, 1), 4.0, 10.0)
+    assert a["speaker"] == b["speaker"] == "unknown" and a["voice_id"] == b["voice_id"]
+    c = sid.label(clip(6), 4.0, 20.0)
+    assert c["speaker"] == "unknown" and c["voice_id"] != a["voice_id"] and len(sid.strangers) == 2
+    assert validate(make("heard", "core", text="hi", utt_id="h1", ms=1, speaker="unknown", voice_id=c["voice_id"])) is None
+    assert validate(make("heard", "core", text="hi", utt_id="h1", ms=1, voice_id=7)) is not None
+    assert validate(make("enrol", "core", name="sarah", kind="voice", voice_id=a["voice_id"])) is None
+    assert sid.enrol_voice_id("Sarah", a["voice_id"], 30.0) == 2 and (tmp_path / "sarah.npz").exists()
+    assert sid.label(clip(5, 0.7, 2), 4.0, 40.0)["speaker"] == "sarah"
+    assert "voice_id" not in sid.label(clip(5, 0.7, 2), 1.0, 41.0)             # a short reply carries her name, no id
+    assert sid.enrol_voice_id("Tom", "v000000", 42.0) == 0 and people.names() == ["brett", "sarah"]
+    assert sid.label(clip(6), 4.0, 700.0)["voice_id"] != c["voice_id"]         # ids not heard for 600 s are dropped
 
 
 def test_enrolment_with_no_speech_saves_nothing(tmp_path):

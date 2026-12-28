@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-28, D49 phase B — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2026-12-29, D49 phase C — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode) and **the robot avatar window (R1 mesh + R2 renderer + R3 life)**. The sprite window (phase 2) and the LivePortrait face
 (phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
 before that commit). Phase 7 (D38–D41) and the backplates (D42) followed.
@@ -108,7 +108,23 @@ into the transcript event and the daily file (You / Sarah / Someone) and puts `(
 someone not recognised)` in front of the prompt; the transcript window and the console show it. `synth people
 enrol NAME --voice` asks for 30 s of talk (the ears collect every utterance ≥ 2 s), `--wav FILE...` enrols offline.
 Spike 9 thresholds: Brett ≥ 0.62 against himself, Kokoro ≤ 0.23, real speakers ≤ 0.10, the sung voice 0.30;
-3 s chunks hold, 2 s do not. Next: the introduction (C).
+3 s chunks hold, 2 s do not.
+
+**The introduction (D49, phase C):** `Introducer` in the call core (pure, tested). An utterance the ears cannot
+match carries a `voice_id` on `heard` (`SpeakerId._stranger`: one id per stranger while their embeddings stay
+within `voice_same` 0.60, held `voice_id_s` 600 s); the call answers the prompt and adds "I hear someone else. Who
+is this?", once per voice per `introduce_gap_s` (600 s). An unrecognised face at the desk (`who` "unknown") while
+a conversation is on (mode active) is asked "Hi, I don't think we've met. Who is this?" at the next quiet moment
+(bus state idle, no turn running), once per 600 s, never in idle mode. The next `heard` within
+`introduce_reply_s` (60 s) is read for the name by `parse_name` ("I'm Sarah", "This is Sarah Jones", "Sarah here",
+"Sarah"; a correction in front is skipped; everyday words are not names); anything else goes to the model with a
+bracket in front, and the model may lead with `[name: Sarah]` (stripped by the splitter; also for an unprompted
+"Synth, this is Sarah"). Then "Nice to meet you, Sarah" and `enrol` kind voice with the `voice_id` (the ears'
+`enrol_voice_id` turns the held embeddings into prototypes at once) and / or `enrol` kind face with `seed` (the
+eyes start the set from the unrecognised frames they hold, then capture 20 s) when an unrecognised face is at the
+desk; the `enrolled` answers become transcript `note` lines (window, console, daily file). "No, it's Sara" within
+`rename_s` (60 s) renames (`People.rename`; a face capture that lands later is moved too); `synth people rename
+OLD NEW`. Optional event fields only (`heard.voice_id`, `enrol.voice_id`, `enrol.seed`): no bus restart.
 
 ```mermaid
 stateDiagram-v2
@@ -170,7 +186,7 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 | Layer | Sources | Core | Bus | Displays | Avatar | Voice |
 |---|---|---|---|---|---|---|
 | App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) · Eyes (`synth eyes`, D48/D49): webcam → YuNet faces + motion → `presence`; SFace → `who` (people store) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41), active / idle attention + music-dance gate (D47), presence → idle at once / nap after 5 min away / wake (D48) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 7 locations + backplates, fullscreen (F), a wave when Brett is back after 10 min (D48), 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
-| App · phase 4 · call (`synth call`, ears venv) | Ears (VAD + Whisper): always listening (Silero, 0.08 ms/frame), barge-in by voice behind an echo gate, hold Right Ctrl = PTT, tap = ears off; idle mode: "Hey Synth" first (D47); small.en int8 0.12–0.16 s; who is speaking: a WeSpeaker embedding per utterance ≥ 2.5 s beside Whisper (+ 50 ms), `speaker` on `heard` (D49 B); own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen; model switching: spoken / `model` event / MCP, [escalate] → Opus for one turn (D39) | Transcript: a second native window from the robot process (Tab), You / Synth / on screen / model, + console --transcript and a daily .md file (D40) | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
+| App · phase 4 · call (`synth call`, ears venv) | Ears (VAD + Whisper): always listening (Silero, 0.08 ms/frame), barge-in by voice behind an echo gate, hold Right Ctrl = PTT, tap = ears off; idle mode: "Hey Synth" first (D47); small.en int8 0.12–0.16 s; who is speaking: a WeSpeaker embedding per utterance ≥ 2.5 s beside Whisper (+ 50 ms), `speaker` on `heard` (D49 B); own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen; model switching: spoken / `model` event / MCP, [escalate] → Opus for one turn (D39); the introduction: "who is this?" for an unrecognised voice / face, the name by pattern or [name: X], `enrol` by voice_id / seed, rename (D49 C) | Transcript: a second native window from the robot process (Tab), You / Synth / on screen / model, + console --transcript and a daily .md file (D40) | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
 | Robot · R1 mesh + R2 renderer + R3 life | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 54 parts, 50k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Godot project app/robot: bus.gd · look.gd · face.gd · main.gd · scenes.gd (7 locations) | Screen face SubViewport + lights + antenna | gestures.gd: clip tables + procedural layers, `gesture` + `dance` events, demo mode |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
 
@@ -218,6 +234,14 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   so captures ran to 30 s). Brett, live (2026-12-19), after the fix: "it all good", "we are good, with the
   movements and the process". Open only if it shows: a spelling of his name Whisper uses that is not in `wake` (the
   ears log "not for me" with the text it heard).
+- **The introduction (D49 C, 2026-12-29):** checked offline in the ears venv with the real embedder: two Kokoro
+  female voices (af_sarah, af_heart) share one voice_id, a male one gets another, Brett labels at 0.70–0.76
+  beside them, and after `enrol_voice_id` the same clip labels Sarah at 1.0; 117 tests cover the question, the
+  reply, the model's tag, the gate and the rename. **To see live:** Brett plays the Kokoro clips in
+  `test recordings/` (`sarah_1_hey_synth.wav` → the answer + "Who is this?"; `sarah_2_im_sarah.wav` → "Nice to
+  meet you, Sarah" + the voice enrolled; `sarah_3_no_its_sara.wav` → renamed), then a real second voice; whether
+  the face question fires for a stranger at the desk (it needs an enrolled face to compare with, mode active and
+  a quiet moment); whether 10 min is the right gap.
 - **Who is speaking (D49 B, 2026-12-28):** checked offline in the ears venv: Brett's held-out spike recording
   labels brett at 1.0 against the eight prototypes from the other ten, three Kokoro voices come back unknown at
   0.11–0.31, a turn costs ≈ 50 ms more. **Live (2026-12-28):** his transcript lines read **Brett** from the
@@ -253,10 +277,6 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
 
 ## Designed, not built yet
 
-Nothing from the design spec. Of Brett's assistant direction (2026-12-19): desk presence is built (D48), who is at
-the desk by face (D49 A) and who is speaking (D49 B) are built; to build from the D49 plan: C, the introduction (an
-unknown face while present, or an unknown voice in active mode, is asked "Hi, I don't think we've met. Who is
-this?" once per unknown per 10 min, never mid-answer, never in idle mode without the wake word; the reply's voice
-must match the unknown voice; the name is parsed by pattern then by the model; "Nice to meet you, Sarah"; face
-crops for 20 s + that voice clip enrolled; "no, it's Sara" within a minute renames). Then focus monitoring with
-prompts from Brett's to-do list (where the list lives, how often he may nag): a planning conversation.
+Nothing from the design spec. Of Brett's assistant direction (2026-12-19): desk presence (D48), who is at the desk
+by face (D49 A), who is speaking (D49 B) and the introduction (D49 C) are built. Left: focus monitoring with prompts
+from Brett's to-do list (where the list lives, how often he may nag): a planning conversation first.

@@ -3,6 +3,30 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.13.0] - 2026-12-29
+
+### Added
+- **The introduction (D49 phase C).** Synth asks who an unrecognised person is and enrols them from the answer.
+  An utterance the ears cannot match now carries a `voice_id` on `heard` (the same stranger keeps one id while
+  their embeddings stay within 0.60, held 10 min); the call answers the prompt and adds "I hear someone else. Who
+  is this?", once per voice per 10 min. An unrecognised face at the desk while a conversation is on (mode active)
+  is asked "Hi, I don't think we've met. Who is this?" at the next quiet moment (bus state idle, no turn running),
+  once per 10 min; never in idle mode. The next utterance within 60 s is read for the name by pattern ("I'm
+  Sarah", "This is Sarah Jones", "Sarah here", "Sarah"; anyone may answer); anything else goes to the model with a
+  bracket and the model may lead with a `[name: Sarah]` tag (stripped, never spoken; it also works for an
+  unprompted "Synth, this is Sarah"). Then "Nice to meet you, Sarah": `enrol` kind voice with the `voice_id` (the
+  ears turn the held embeddings into prototypes at once, no 30 s of talking) and / or `enrol` kind face with
+  `seed` (the eyes start the set from the unrecognised frames already seen, then capture 20 s) when an
+  unrecognised face is at the desk. The `enrolled` answers become transcript notes ("Sarah: 2 voice prototypes";
+  a new `note` role in the transcript window, the console and the daily file). "No, it's Sara" within a minute
+  renames (a face capture landing later follows); `synth people rename OLD NEW` does it by hand (`People.rename`
+  merges into an existing person). `Introducer` + `parse_name` in `call.py` (pure, tested); call.json: `introduce`
+  (true), `introduce_gap_s` (600), `introduce_reply_s` (60), `rename_s` (60); ears.json: `voice_same` (0.60),
+  `voice_id_s` (600). Optional event fields only (`heard.voice_id`, `enrol.voice_id`, `enrol.seed`): no bus
+  restart. Checked offline in the ears venv: two Kokoro female voices share one id, a male one gets another, Brett
+  labels at 0.70–0.76 beside them, and the enrolled id labels Sarah at 1.0 afterwards. Three Kokoro test clips in
+  `test recordings/` (gitignored) for the live test. 117 tests.
+
 ## [0.12.2] - 2026-12-28
 
 ### Fixed
@@ -321,6 +345,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.13.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.2...v0.12.0

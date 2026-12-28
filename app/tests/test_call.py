@@ -2,11 +2,13 @@
 import asyncio
 import time
 
+import numpy as np
 import pytest
 
-from synth.call import Core, SentenceSplitter
+from synth.call import Core, SentenceSplitter, parse_name
 from synth.console import transcript_line
 from synth.events import validate
+from synth.people import People, unit
 
 
 def test_splitter_sentences_and_tag():
@@ -236,6 +238,137 @@ async def test_speaker_line_and_transcript_label(tmp_path):
     assert "speaker" not in [e for e in events if e["type"] == "transcript" and e["role"] == "user"][-1]
     text = next(tmp_path.glob("*.md")).read_text(encoding="utf-8")
     assert "**Sarah:** Hi Synth." in text and "**Someone:** Who am I?" in text and "**You:** Plain." in text
+
+
+# -- the introduction (D49 C) --------------------------------------------------------------------------------------
+def test_parse_name():
+    said = {"I'm Sarah.": "Sarah", "This is Sarah Jones.": "Sarah Jones", "It's Tom": "Tom", "My name is Priya.": "Priya",
+            "Sarah here.": "Sarah", "Sarah.": "Sarah", "No, it's Sara.": "Sara", "no, not Sarah, Sara": "Sara",
+            "it's tom": "Tom", "That's my wife, Jane.": None, "I'm not sure.": None, "Who's asking?": None,
+            "Nobody.": None, "What's the time?": None, "Hello there.": None, "This is my friend Sarah.": None,
+            "It's me.": None, "No.": None}
+    for text, name in said.items():
+        assert parse_name(text) == name, text
+
+
+def test_name_tag_is_held_back_and_stripped():
+    sp = SentenceSplitter()
+    assert sp.feed("[name: Sar") == [] and sp.feed("ah Jones] Nice to meet you, Sarah. Welc") == ["Nice to meet you, Sarah."]
+    assert sp.name == "Sarah Jones" and sp.emotion is None
+    sp = SentenceSplitter()
+    assert sp.feed("[happy] Hi.") == ["Hi."] and sp.name is None and sp.emotion == "happy"
+
+
+async def test_unknown_voice_is_asked_who_it_is_and_the_reply_enrols_them(tmp_path):
+    """D49 C: a stranger's prompt gets its answer plus the question; "I'm Sarah" enrols the held voice (and the
+    unrecognised face at the desk) under her name; the same voice is not asked again for 10 min."""
+    chat = FakeChat("The build passed.")
+    events: list[dict] = []
+    clock = {"t": 1000.0}
+    core = Core(events.append, chat, now=lambda: clock["t"], log_dir=None, people=People(tmp_path))
+    await core.handle({"type": "snapshot", "state": "idle", "mode": "active", "present": True, "present_since": 900.0,
+                       "who": "unknown", "watching": True})
+    await core.turn("Did the build pass?", "h1", speaker="unknown", voice_id="v1")
+    says = [e["text"] for e in events if e["type"] == "say"]
+    assert says == ["The build passed.", "I hear someone else. Who is this?"]
+    assert [e for e in events if e["type"] == "transcript" and e["role"] == "synth"][-1]["text"].endswith("Who is this?")
+    assert chat.asked[-1][1].startswith("(camera: someone not recognised at the desk for 1 min) (speaker: someone not recognised) Did")
+    events.clear()
+    clock["t"] += 5
+    await core.turn("I'm Sarah.", "h2", speaker="unknown", voice_id="v1")
+    assert len(chat.asked) == 1                                                 # the reply never reached the model
+    says = [e for e in events if e["type"] == "say"]
+    assert says[0]["text"] == "Nice to meet you, Sarah." and says[0]["emotion"] == "happy"
+    enrols = [e for e in events if e["type"] == "enrol"]
+    assert [(e["kind"], e["name"]) for e in enrols] == [("voice", "sarah"), ("face", "sarah")]
+    assert enrols[0]["voice_id"] == "v1" and enrols[1]["seed"] is True and all(validate(e) is None for e in enrols)
+    notes = [e["text"] for e in events if e["type"] == "transcript" and e["role"] == "note"]
+    assert notes == ["enrolling Sarah: voice and face"]
+    events.clear()
+    await core.handle({"type": "enrolled", "source": "core", "name": "sarah", "kind": "voice", "count": 2})
+    assert events[-1]["role"] == "note" and events[-1]["text"] == "Sarah: 2 voice prototypes"
+    assert transcript_line(events[-1]).endswith("(Sarah: 2 voice prototypes)")
+    events.clear()
+    clock["t"] += 5
+    await core.turn("More?", "h3", speaker="unknown", voice_id="v1")           # still labelled unknown: not asked again
+    assert [e["text"] for e in events if e["type"] == "say"] == ["The build passed."]
+    clock["t"] += 700
+    await core.turn("More?", "h4", speaker="unknown", voice_id="v1")
+    assert [e["text"] for e in events if e["type"] == "say"][-1] == "I hear someone else. Who is this?"
+
+
+async def test_brett_names_the_voice_and_corrects_the_name(tmp_path):
+    """D49 C: anyone may answer; "No, it's Sara" within a minute renames, and a face capture landing later follows."""
+    people = People(tmp_path)
+    events: list[dict] = []
+    clock = {"t": 1000.0}
+    core = Core(events.append, FakeChat("Hello."), now=lambda: clock["t"], log_dir=None, people=people)
+    await core.turn("Hello.", "h1", speaker="unknown", voice_id="v2")
+    clock["t"] += 3
+    await core.turn("This is Sarah.", "h2")                                    # Brett (no speaker label) names the voice
+    enrol = [e for e in events if e["type"] == "enrol"]
+    assert len(enrol) == 1 and enrol[0]["kind"] == "voice" and enrol[0]["voice_id"] == "v2"   # no unrecognised face: voice only
+    People(tmp_path).add("voice", "sarah", unit(np.ones(256)))                 # the ears saved her
+    clock["t"] += 10
+    await core.turn("No, it's Sara.", "h3")
+    assert [e["text"] for e in events if e["type"] == "say"][-1] == "Sorry. Sara it is."
+    assert people.names() == ["sara"] and [e for e in events if e.get("role") == "note"][-1]["text"] == "renamed Sarah to Sara"
+    People(tmp_path).add("face", "sarah", unit(np.ones(128)))                  # a face capture lands under the old name
+    await core.handle({"type": "enrolled", "source": "core", "name": "sarah", "kind": "face", "count": 5})
+    assert people.names() == ["sara"] and people.count("sara", "face") == 1
+    assert [e for e in events if e.get("role") == "note"][-1]["text"] == "Sara: 5 face prototypes"
+    clock["t"] += 120
+    await core.turn("No, stop that.", "h4")                                    # a minute later a "no" is just a no
+    assert people.names() == ["sara"] and events[-1]["text"] == "Hello."
+
+
+async def test_the_model_reads_the_name_when_the_pattern_does_not(tmp_path):
+    """D49 C: an awkward reply goes to the model with a bracket; its [name: X] tag enrols and is not spoken."""
+    chat = FakeChat("Hello.")
+    events: list[dict] = []
+    clock = {"t": 1000.0}
+    core = Core(events.append, chat, now=lambda: clock["t"], log_dir=None, people=People(tmp_path))
+    await core.turn("Hi.", "h1", speaker="unknown", voice_id="v3")
+    clock["t"] += 3
+    chat.reply = "[name: Priya] Nice to meet you, Priya."
+    await core.turn("This is my colleague Priya from the lab.", "h2")
+    assert chat.asked[-1][1].startswith("(you just asked who the unrecognised person is;")
+    says = [e["text"] for e in events if e["type"] == "say"]
+    assert says[-1] == "Nice to meet you, Priya."
+    enrol = [e for e in events if e["type"] == "enrol"][-1]
+    assert enrol["name"] == "priya" and enrol["kind"] == "voice" and enrol["voice_id"] == "v3"
+    clock["t"] += 3
+    chat.reply = "Noted."
+    await core.turn("Thanks.", "h3")
+    assert chat.asked[-1][1] == "Thanks."                                     # the question is closed: no bracket
+
+
+async def test_unrecognised_face_is_asked_at_a_quiet_moment_in_a_conversation(tmp_path):
+    """D49 C: in active mode, bus state idle, no turn running; never in idle mode; once per 10 min."""
+    events: list[dict] = []
+    clock = {"t": 1000.0}
+    core = Core(events.append, FakeChat("ok."), now=lambda: clock["t"], log_dir=None, people=People(tmp_path))
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
+    assert not [e for e in events if e["type"] == "say"]                        # idle mode: never
+    await core.handle({"type": "mode", "mode": "active"})
+    assert [e["text"] for e in events if e["type"] == "say"] == ["Hi, I don't think we've met. Who is this?"]
+    await core.handle({"type": "state", "state": "speaking"})
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
+    await core.handle({"type": "state", "state": "idle"})
+    assert len([e for e in events if e["type"] == "say"]) == 1                 # the question is open
+    clock["t"] += 700
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
+    assert len([e for e in events if e["type"] == "say"]) == 2
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "brett"})
+    clock["t"] += 700
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "brett"})
+    assert len([e for e in events if e["type"] == "say"]) == 2                 # Brett is not asked
+    core.cfg["introduce"] = False
+    core.intro.cfg["introduce"] = False
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
+    clock["t"] += 700
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
+    assert len([e for e in events if e["type"] == "say"]) == 2                 # introduce: false
 
 
 def test_spoken_dance_requests():
