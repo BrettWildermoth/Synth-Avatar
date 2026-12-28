@@ -13,7 +13,7 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Desk presence built (2026-12-28, D48; v0.10.0) — Brett to judge live; next: who is at the desk, then focus / to-do prompts
+## Desk presence built (2026-12-28, D48; v0.10.1) — Brett to judge live; next: who is at the desk, then focus / to-do prompts
 
 First step of Brett's assistant direction (2026-12-19: camera ID of him and others, know when he is at the desk, prompt a
 to-do item when he looks idle; "the movements first"). 2026-12-28, movements done: "clean up now. then the desk presence";
@@ -23,9 +23,13 @@ plan agreed and spiked (`spike/08_presence/`, RESULTS §8). `app/synth/eyes.py` 
 camera. Bus: away → `mode idle` at once (attention.py), away `away_minutes` 5 → nap, back → wake (quiet.py). Window: a wave
 when back after 10 min, transcript lines, console `PRESENCE`. Costs: OpenCV pinned to one thread (its DNN pool spun 35–47 %
 of a core between frames) and the camera thread sleeps to its 5 fps slot (DirectShow grab() never waits; grabbing every
-frame spun a core): ≈ 10 % of one core, no GPU. 93 tests. **Brett's next step:** restart `synth up` after
-`uv sync --group voice --group call --group beat --group eyes` (stop synth first) and `synth bus --restart`; judge idle on
-leaving, the nap, the wave on return, false arrivals from the bright window. Then plan face identification (enrol /
+frame spun a core): ≈ 10 % of one core, no GPU. Call (v0.10.1): the system prompt describes the camera and every prompt
+to the model starts with a camera line from the bus (`(camera: Brett at the desk for 12 min)` / `not seen for N min` /
+`off`; nothing without eyes) — first live try he said he could not see Brett. 94 tests. First live start (2026-12-28):
+the v0.10.0 lock had been written offline without the OpenCV entry, `uv sync` installed nothing and the eyes died on
+`import cv2` (re-locked online, `133f781`); then a second `synth up` was started while the first still ran and the
+first one's `shutdown` closed everything (one `synth up` at a time). **Brett's next step:** restart `synth up`; judge
+idle on leaving, the nap, the wave on return, false arrivals from the bright window, and "can you see me?". Then plan face identification (enrol /
 forget, unknown faces) and the focus / to-do prompts (where the list lives, how often he may nag) — plan before code.
 
 ## Active / idle attention built (2026-12-19, D47; v0.9.1) — Brett: "it all good"

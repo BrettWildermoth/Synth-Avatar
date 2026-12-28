@@ -3,6 +3,17 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.10.1] - 2026-12-28
+
+### Fixed
+- **The call knows about the camera (D48).** Asked "can you see me?" he said no: the call core had never heard of
+  the eyes. The system prompt now describes the camera (a face detector: he knows present / away and for how
+  long, never an image) and every prompt to the model starts with a camera line built from the bus's
+  `snapshot`, `presence` and `watch` events: "(camera: Brett at the desk for 12 min)", "(camera: Brett not
+  seen for 3 min)", "(camera: off)"; nothing when the eyes are not running. The line is for the model only:
+  the transcript keeps what Brett said. Also the v0.10.0 lock had been written offline without the OpenCV
+  entry, so `uv sync --group eyes` installed nothing and the eyes died on `import cv2`; re-locked online.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added
@@ -237,6 +248,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.10.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.2...v0.9.0

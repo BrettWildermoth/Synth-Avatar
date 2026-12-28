@@ -194,6 +194,26 @@ def test_model_transcript_line():
     assert transcript_line({"type": "model", "name": "opus", "source": "cli", "ts": 0}) is None
 
 
+async def test_camera_line_in_front_of_the_prompt():
+    """D48: the model is told what the eyes know; the transcript and the spoken text are not."""
+    chat = FakeChat("Yes, you are there.")
+    events: list[dict] = []
+    core = Core(events.append, chat, now=lambda: 1000.0, log_dir=None)
+    await core.turn("Can you see me?", "h1")
+    assert chat.asked[-1][1] == "Can you see me?"                 # no eyes: nothing added
+    await core.handle({"type": "snapshot", "present": True, "present_since": 1000.0 - 310, "watching": True})
+    await core.turn("Can you see me?", "h2")
+    assert chat.asked[-1][1] == "(camera: Brett at the desk for 5 min) Can you see me?"
+    await core.handle({"type": "presence", "source": "eyes", "present": False, "since": 1000.0 - 65, "away_s": 65.0})
+    await core.turn("Still there?", "h3")
+    assert chat.asked[-1][1] == "(camera: Brett not seen for 1 min) Still there?"
+    await core.handle({"type": "watch", "source": "cli", "on": False})
+    await core.turn("And now?", "h4")
+    assert chat.asked[-1][1] == "(camera: off) And now?"
+    heard = [e for e in events if e["type"] == "say"]
+    assert heard and "camera" not in heard[-1]["text"]
+
+
 def test_spoken_dance_requests():
     from synth.call import DANCE, DANCE_STOP, DANCE_WORDS
     said = {"Do the twist.": "twist", "Synth, can you do the chicken dance?": "chicken", "dance the Charleston": "charleston",

@@ -61,6 +61,9 @@ DANCE_S = 30.0
 SYSTEM = (
     "You are Synth, Claude speaking aloud through an animated avatar on Brett's monitor, like a video call. "
     "Brett is a senior embedded engineer; skip the basics and be direct. "
+    "A webcam on the monitor runs a face detector, so you know whether Brett is at the desk and for how long; "
+    "no image ever reaches you, so you cannot see what he looks like or what he is doing. Each prompt starts "
+    "with a bracketed camera line giving that status: it is context, not something he said. "
     "Reply in one or two short spoken sentences. Plain conversational text only: no markdown, lists, code, "
     "file paths or emoji in the spoken part. "
     "If something genuinely needs detail (a list, numbers, code), say so in a sentence, then put a line containing "
@@ -216,6 +219,9 @@ class Core:
         self.last_utt: str | None = None                             # idle again once this utterance has been spoken
         self.stopping = False                                        # `shutdown` from the bus: run() closes the SDK
         self.home = getattr(chat, "model", self.cfg["model"])        # the model to drop back to after an escalation
+        self.present: bool | None = None                             # eyes (D48): at the desk / away / no camera
+        self.present_since: float | None = None
+        self.watching = True
         self.log = TranscriptLog(log_dir if log_dir is not None else (LOG_DIR if self.cfg["log"] else None))
 
     async def handle(self, ev: dict) -> None:
@@ -235,6 +241,24 @@ class Core:
         elif t == "model" and ev.get("source") != "core" and ev.get("name") in MODELS:
             await self.switch(ev["name"], "asked")
             self.home = ev["name"]
+        elif t == "snapshot":
+            self.present, self.present_since = ev.get("present"), ev.get("present_since")
+            self.watching = ev.get("watching", True)
+        elif t == "presence":
+            self.present, self.present_since = ev["present"], ev.get("since")
+        elif t == "watch":
+            self.watching = bool(ev["on"])
+
+    def context(self) -> str:
+        """The camera line in front of each prompt (D48): what the eyes know, nothing more. "" without eyes."""
+        if not self.watching:
+            return "(camera: off) "
+        if self.present is None:
+            return ""
+        mins = int((self.now() - self.present_since) // 60) if self.present_since else 0
+        if self.present:
+            return f"(camera: Brett at the desk for {mins} min) "
+        return f"(camera: Brett not seen for {mins} min) "
 
     async def switch(self, name: str, reason: str) -> None:
         if name != self.chat.model:
@@ -293,11 +317,12 @@ class Core:
             return {"spoken": [line], "screen": None, "emotion": None, "n": 1, "model": self.chat.model,
                     "first_sentence_s": 0.0, "total_s": self.now() - t0}
         self.publish(make("state", "core", state="thinking"))
+        prompt = self.context() + text                               # the camera line is for the model only
         sp, spoken, n, t_first = SentenceSplitter(), [], 0, None
         escalated = False
         try:
             up = self.cfg["escalate"] and self.chat.model != self.cfg["escalate_to"]
-            async for delta in self.chat.ask(text):                   # drained to the end even on [escalate]: leaving
+            async for delta in self.chat.ask(prompt):                 # drained to the end even on [escalate]: leaving
                 for s in sp.feed(delta):                             # the stream early breaks the next SDK response
                     n = self._say(s, heard_id, n, sp.emotion, spoken)
                     t_first = t_first or self.now()
@@ -308,7 +333,7 @@ class Core:
             if escalated:
                 await self.switch(self.cfg["escalate_to"], "escalated")
                 sp = SentenceSplitter()
-                async for delta in self.chat.ask(text):
+                async for delta in self.chat.ask(prompt):
                     for s in sp.feed(delta):
                         n = self._say(s, heard_id, n, sp.emotion, spoken)
             rest = sp.flush()

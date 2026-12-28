@@ -85,8 +85,10 @@ YuNet (OpenCV, 230 KB, 13 ms on one CPU thread) and scores motion on an 80×45 t
 present / away (2 s of faces to arrive; held 20 s past the last face or 60 s on motion after one) and publishes
 `presence` on change and every 10 s. The bus idles him the moment he leaves, naps him after 5 min away and wakes
 him when he is back; the window waves when he returns after 10 min; the transcript notes it. `synth send watch
-off` closes the camera. About 10 % of one core, no GPU; frames stay in the process. First step of Brett's
-assistant direction (then: who is at the desk, focus / to-do prompts).
+off` closes the camera. About 10 % of one core, no GPU; frames stay in the process. The call core tells the
+model about the camera (system prompt) and puts a camera line in front of every prompt — "(camera: Brett at
+the desk for 12 min)", "not seen for N min", "off" — so "can you see me?" gets a true answer (v0.10.1).
+First step of Brett's assistant direction (then: who is at the desk, focus / to-do prompts).
 
 ```mermaid
 stateDiagram-v2
