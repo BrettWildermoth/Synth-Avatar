@@ -3,6 +3,14 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.11.2] - 2026-12-28
+
+### Fixed
+- **CLI imports.** The v0.11.1 enrol block imported `json`, `time` and `uuid` inside `main()`, which made them locals
+  for the whole function: `synth people enrol` crashed at the first spoken prompt (`uuid`) and `synth status` at its
+  print (`json`). The three are module-level imports now. Brett's crashed run had already posted the event, so the
+  eyes enrolled him anyway: 12 face prototypes, `who` = brett on the bus.
+
 ## [0.11.1] - 2026-12-28
 
 ### Fixed
@@ -274,6 +282,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.11.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.10.0...v0.10.1

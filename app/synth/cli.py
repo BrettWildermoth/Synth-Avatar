@@ -1,6 +1,8 @@
 """`synth` command: bus | console | mcp | status | robot | voice | say | send | call | ears | up."""
 from __future__ import annotations
 
+import time
+import uuid
 import argparse
 import asyncio
 import json
@@ -129,7 +131,6 @@ def main(argv: list[str] | None = None) -> None:
         from .voice import run as voice_run
         voice_run(a.test)
     elif a.cmd == "say":
-        import uuid
         from .bus import ensure_running, post
         from .events import make
         if not ensure_running():
@@ -162,8 +163,6 @@ def main(argv: list[str] | None = None) -> None:
         if a.action == "forget":
             print(f"forgot {display(name)}" if People().forget(name) else f"{display(name)} was not enrolled")
             return
-        import json
-        import time
         from websockets.sync.client import connect
         from .bus import HOST, PORT, ensure_running, post
         from .events import make
