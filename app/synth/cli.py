@@ -202,12 +202,13 @@ def main(argv: list[str] | None = None) -> None:
             t0 = time.time()
             if kind == "voice":
                 steps = [(0.0, f"Talk to me for {secs:.0f} seconds. Read anything aloud, in your normal voice."),
-                         (secs / 2, "Keep going, halfway there.")]
+                         (secs / 2, "Keep going, halfway there."), (secs, "That's enough, thank you.")]
             else:
                 steps = [(0.0, "Look at the camera."), (secs / 3, "Now turn a little to your left."),
                          (2 * secs / 3, "And a little to your right.")]
             done = None
-            while time.time() < t0 + secs + 8.0 and done is None:
+            tail = 20.0 if kind == "voice" else 8.0                     # the ears wait for the last utterance to end
+            while time.time() < t0 + secs + tail and done is None:
                 if steps and time.time() >= t0 + steps[0][0]:
                     _, text = steps.pop(0)
                     print(text)

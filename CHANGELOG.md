@@ -3,6 +3,17 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.12.2] - 2026-12-28
+
+### Fixed
+- **Voice enrolment, second miss.** Brett's second `--voice` run (in active mode this time) still reported nothing:
+  he read aloud without a pause, so the one capture outlived the 30 s window and its embedding arrived after the
+  ears had already answered count 0. The ears now hold the enrolment open until the running utterance has landed,
+  the CLI says "That's enough, thank you" at the end and waits up to 20 s more. Also: utterances collected for an
+  enrolment are no longer sent to the call as prompts (Synth was answering his reading), and the eyes ignore an
+  `enrol` of kind voice (they had run a face capture beside it). Third run: 8 voice prototypes; his lines in the
+  transcript read **Brett** from the spike-recording prototypes alone.
+
 ## [0.12.1] - 2026-12-28
 
 ### Fixed
@@ -310,6 +321,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.12.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.11.1...v0.11.2

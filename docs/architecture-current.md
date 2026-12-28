@@ -220,9 +220,10 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   ears log "not for me" with the text it heard).
 - **Who is speaking (D49 B, 2026-12-28):** checked offline in the ears venv: Brett's held-out spike recording
   labels brett at 1.0 against the eight prototypes from the other ten, three Kokoro voices come back unknown at
-  0.11–0.31, a turn costs ≈ 50 ms more. **Brett to judge live:** the labels in the transcript window while he
-  talks (and after a `--voice` enrolment on the live mic if the recordings' mic differs), what a second voice in
-  the room is called, and whether short replies keep his label. Phase A was judged the same day: enrolled, `who`
+  0.11–0.31, a turn costs ≈ 50 ms more. **Live (2026-12-28):** his transcript lines read **Brett** from the
+  recording prototypes alone; the mic enrolment landed on the third try (8 prototypes; v0.12.1 / v0.12.2 fixed the
+  idle-mode drop and an unbroken utterance outliving the window). **Still to see:** a second voice in the room as
+  "Someone", and whether short replies keep his label. Phase A was judged the same day: enrolled, `who`
   = brett, "he can see me"; still to watch: recognition in profile over a long session.
 - **Desk presence (D48, 2026-12-28):** spike at Brett's desk (a face in 50 % of frames backlit and in profile, 100 %
   facing the screen; the empty desk 57 s clean), the service checked for 20 s in `--test` mode (arrival after 2 s,

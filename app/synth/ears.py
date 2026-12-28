@@ -128,6 +128,12 @@ def hear(publish: Callable[[dict], None], transcribe: Callable[[np.ndarray], str
     """Whisper -> `heard` (or `state idle` when nothing came out). `speaker` (D49 B): a SpeakerId that labels the
     utterance (speaker, speaker_score) in a thread beside Whisper."""
     t = time.time()
+    if speaker is not None and speaker.enrolling(t):                  # a voice enrolment: collect, no prompt (D49 B)
+        spoken = len(audio) / SR if spoken_s is None else spoken_s
+        _label(speaker, audio, spoken, t, {})
+        log.info("enrol: %.1f s of speech collected", spoken)
+        publish(make("state", "core", state="idle"))
+        return None
     fields: dict = {}
     th = None
     if speaker is not None:
@@ -623,7 +629,8 @@ def run(wav: str | None = None, test: bool = False, mode: str | None = None) -> 
                     log.info("enrolling the voice of %s for %.0f s", speaker.start_enrol(data["name"], secs, t), secs)
                 except ValueError as e:
                     log.warning("enrol: %s", e)
-            done = speaker.finish_enrol(time.time())
+            capturing = ptt.down is not None or (listener is not None and listener.buf is not None)
+            done = None if capturing else speaker.finish_enrol(time.time())   # let a running utterance land first
             if done is not None:
                 log.info("enrolled %s: %d voice prototypes", *done)
                 publish(make("enrolled", "core", name=done[0], kind="voice", count=done[1]))

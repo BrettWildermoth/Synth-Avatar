@@ -433,7 +433,7 @@ def run(camera: int | None = None, seconds: float | None = None, test: bool = Fa
 
     def handle(ev: dict) -> None:
         pres.handle(ev)
-        if ident is not None and ev.get("type") == "enrol":
+        if ident is not None and ev.get("type") == "enrol" and ev.get("kind", "face") == "face":
             secs = float(ev.get("seconds") or cfg["enrol_s"])
             try:
                 name = ident.start_enrol(ev["name"], secs, time.time())

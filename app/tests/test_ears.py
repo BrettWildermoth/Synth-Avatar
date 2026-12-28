@@ -25,7 +25,12 @@ def test_ptt_press_release_publishes_heard():
 def test_hear_labels_the_speaker_beside_whisper():
     """D49 B: a SpeakerId's fields ride on the heard event; Whisper and the embedding run side by side."""
     class Sid:
+        enrol = False
+        got = []
+        def enrolling(self, now):
+            return self.enrol
         def label(self, audio, spoken_s, now):
+            self.got.append(round(spoken_s, 1))
             return {"speaker": "brett", "speaker_score": 0.71} if spoken_s >= 2.5 else {"speaker": None, "speaker_score": None}
     events = []
     ptt = PushToTalk(events.append, lambda a: "hello there", min_hold=0.3, speaker=Sid())
@@ -36,6 +41,10 @@ def test_hear_labels_the_speaker_beside_whisper():
     ptt.press(10.0)
     ptt.release(11.0, np.zeros(SR, np.float32))
     assert events[-1]["type"] == "heard" and events[-1]["speaker"] is None
+    ptt.speaker.enrol = True                                           # a voice enrolment: collected, not a prompt
+    ptt.press(20.0)
+    ptt.release(24.0, np.zeros(4 * SR, np.float32))
+    assert events[-1]["type"] == "state" and Sid.got[-1] == 4.0
 
 
 def test_ptt_short_press_and_silence_go_idle():
