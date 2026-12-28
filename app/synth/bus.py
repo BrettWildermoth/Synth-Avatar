@@ -12,6 +12,7 @@ Keeps quiet hours and the long-idle nap (synth.quiet, D41): a clock task every T
 source bus with `by: quiet`.
 Keeps the attention mode (synth.attention, D47): a press or a wake-phrase `heard` -> `mode active`, 30 s without a
 prompt -> `mode idle`; a `dance` from the music listener is dropped unless he has been idle 30 s.
+The eyes' `presence` (D48): leaving the desk -> idle at once; coming back changes nothing until he speaks.
 """
 from __future__ import annotations
 

@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-19, D47 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2026-12-28, D48 — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode) and **the robot avatar window (R1 mesh + R2 renderer + R3 life)**. The sprite window (phase 2) and the LivePortrait face
 (phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
 before that commit). Phase 7 (D38–D41) and the backplates (D42) followed.
@@ -80,6 +80,14 @@ dances are dropped by the bus until he has been idle 30 s; asked-for dances pass
 pauses, so a running capture is Whispered every 2 s for his name (v0.9.1). `quiet.json` `active_s`,
 `dance_idle_s`; `ears.json` `wake`, `wake_poll_s`, `wake_window_s`, `wake_tail_s`; `synth send mode active|idle`.
 
+**Desk presence (D48, phase 8):** `synth eyes` (in `synth up`) reads the webcam five times a second, finds faces with
+YuNet (OpenCV, 230 KB, 13 ms on one CPU thread) and scores motion on an 80×45 thumbnail; `Presence` makes that
+present / away (2 s of faces to arrive; held 20 s past the last face or 60 s on motion after one) and publishes
+`presence` on change and every 10 s. The bus idles him the moment he leaves, naps him after 5 min away and wakes
+him when he is back; the window waves when he returns after 10 min; the transcript notes it. `synth send watch
+off` closes the camera. About 10 % of one core, no GPU; frames stay in the process. First step of Brett's
+assistant direction (then: who is at the desk, focus / to-do prompts).
+
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
@@ -139,7 +147,7 @@ over the desktop's 1.8 GB (measured 2026-12-12). 35 tests.
 
 | Layer | Sources | Core | Bus | Displays | Avatar | Voice |
 |---|---|---|---|---|---|---|
-| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41), active / idle attention + music-dance gate (D47) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 7 locations + backplates, fullscreen (F), 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
+| App · phases 1–3 (`app/synth`, Python 3.11) | Claude Code hooks: http → POST /hook, no process per hook (D22) · Eyes (`synth eyes`, D48): webcam → YuNet faces + motion → `presence` | MCP server: speak · set_state · caption · mute · dance · set_scene · set_model · status (stdio, .mcp.json) | Event bus: own process (D21), ws 8765, http 8766, snapshot, TTL revert, quiet hours + nap keeper (D41), active / idle attention + music-dance gate (D47), presence → idle at once / nap after 5 min away / wake (D48) | Console display: one line per event + status-light colour hint | Robot window (`synth robot`, Godot 4.8): body + screen face + lights, 7 locations + backplates, fullscreen (F), a wave when Brett is back after 10 min (D48), 60 fps | Voice (Kokoro): say → chunks → audio, 30 Hz mouth, speech start/end, summaries |
 | App · phase 4 · call (`synth call`, ears venv) | Ears (VAD + Whisper): always listening (Silero, 0.08 ms/frame), barge-in by voice behind an echo gate, hold Right Ctrl = PTT, tap = ears off; idle mode: "Hey Synth" first (D47); small.en int8 0.12–0.16 s, own venv | Call core (Agent SDK): Haiku, low, warm-up 3.8 s, tools off; sentence → say, [mood] tag, --- screen; model switching: spoken / `model` event / MCP, [escalate] → Opus for one turn (D39) | Transcript: a second native window from the robot process (Tab), You / Synth / on screen / model, + console --transcript and a daily .md file (D40) | Interrupt · synth up: every press → stream abort ≈ 25 ms; one terminal, Esc → clean shutdown | Music listener (`synth beat`): WASAPI loopback → onsets → tempo + phase; lock ≈ 5 s; `beat` + `dance` events | |
 | Robot · R1 mesh + R2 renderer + R3 life | Parts sheet (1000 mm, pivots, materials) | build_synth.py: primitives + bevels + booleans, 54 parts, 50k faces, 10 s | synth.glb: node hierarchy, origin = pivot, no armature | Godot project app/robot: bus.gd · look.gd · face.gd · main.gd · scenes.gd (7 locations) | Screen face SubViewport + lights + antenna | gestures.gd: clip tables + procedural layers, `gesture` + `dance` events, demo mode |
 | Spike · kept (`spike/`, RESULTS.md) | 02 Whisper: small.en int8 + glossary 0.15 s, WER 2 % (D18) | 04 Agent SDK: Haiku 0.95 s to first sentence, warm-up turn (D20) | | | | 03 Kokoro: GPU, TF32 off, 0.20 s to first audio (D16/D17) |
@@ -188,6 +196,10 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   so captures ran to 30 s). Brett, live (2026-12-19), after the fix: "it all good", "we are good, with the
   movements and the process". Open only if it shows: a spelling of his name Whisper uses that is not in `wake` (the
   ears log "not for me" with the text it heard).
+- **Desk presence (D48, 2026-12-28):** spike at Brett's desk (a face in 50 % of frames backlit and in profile, 100 %
+  facing the screen; the empty desk 57 s clean), the service checked for 20 s in `--test` mode (arrival after 2 s,
+  heartbeats). **Brett to judge live:** idle at once when he leaves, the nap after 5 min, the wave on return,
+  false arrivals from the window behind the chair; `eyes.json` `face_hold_s` / `motion_hold_s` if he flickers.
   Known limits: only key poses are collision-checked, feet can slide, loops are forced closed.
 - **Music (D36):** Brett to try `synth beat` with real music (Spotify / YouTube); half-time locks on slow songs and the
   8 s window after a tempo change are the known limits; `min_confidence` in `beat.json` if it locks on speech or noise.
@@ -212,5 +224,7 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
 
 ## Designed, not built yet
 
-Nothing: phase 7, the Gemini backplates (D42), fullscreen (D43) and the mocap dances (D44) are built. Next is
-whatever Brett picks.
+Nothing from the design spec. Of Brett's assistant direction (2026-12-19) the first step, desk presence, is built
+(D48); the next two are planning conversations: who is at the desk (face identification on the same detector's
+crops; enrol / forget, what he does with an unknown face) and focus monitoring with prompts from Brett's to-do
+list (where the list lives, how often he may nag).

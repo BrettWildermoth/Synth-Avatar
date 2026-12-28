@@ -25,6 +25,9 @@ mirrors what Claude Code is doing while you work. Everything runs locally except
 - **Model switching** by voice ("use Opus"), escalation of hard questions from Haiku to Opus, a transcript window
   and a daily transcript file, quiet hours and an idle nap, and a music listener that makes Synth dance to whatever
   the PC is playing, in a style picked from its tempo and energy.
+- **Desk presence.** With a webcam, Synth knows when you are at the desk (a face detector and a motion score, on
+  the CPU, frames never leave the process): he goes idle the moment you leave, naps after five minutes away and
+  waves when you are back after ten.
 
 ![The robot mesh](assets/robot/previews/strip.png)
 
@@ -65,8 +68,10 @@ terminal. The full picture, with measured numbers, is in
 | Disk | about 5 GB: two Python environments with CUDA wheels (≈ 3 GB), Kokoro models (≈ 330 MB), Whisper small.en (≈ 480 MB), Godot (≈ 150 MB) | |
 | Audio | A microphone and speakers or a headset. The echo gate was tuned on laptop speakers; a headset makes barge-in trivial | Laptop mic and speakers |
 | Display | Any monitor. The window is 480 × 800 portrait; fullscreen uses 16:9 backplates | 1920 × 1080 |
+| Camera | Optional: any webcam OpenCV opens through DirectShow, for desk presence (`synth eyes`; without one, `synth up --no-eyes`) | USB FHD webcam at 640 × 480 |
 
-The music listener (`synth beat`) needs a WASAPI output device (any Windows sound card).
+The music listener (`synth beat`) needs a WASAPI output device (any Windows sound card). The eyes (`synth eyes`) run on
+the CPU (about 10 % of one core) and fetch their 230 KB face-detector model from the OpenCV zoo on first run.
 
 ## Software requirements
 
@@ -98,7 +103,7 @@ cd Synth-Avatar
 :: 1. the app environment: bus, hooks, MCP, console, voice, call core, launcher, music listener
 cd app
 set UV_SYSTEM_CERTS=1
-uv sync --group voice --group call --group beat
+uv sync --group voice --group call --group beat --group eyes
 
 :: 2. the ears environment (faster-whisper with CUDA 12 wheels; kept apart from the voice's CUDA 13 onnxruntime)
 cd ears
@@ -110,7 +115,7 @@ cd ..\..
 :: 4. Kokoro: put kokoro-v1.0.onnx and voices-v1.0.bin in app\models\kokoro\
 
 :: 5. check
-app\.venv\Scripts\python -m pytest -q app\tests        # 78 tests, no GPU needed
+app\.venv\Scripts\python -m pytest -q app\tests        # 93 tests, no GPU or camera needed
 app\.venv\Scripts\synth voice --test "Hello"            # speaks one line (GPU or CPU)
 app\.venv\Scripts\synth robot --screenshot r.png        # renders the window to a PNG and quits
 ```
@@ -152,7 +157,9 @@ app\.venv\Scripts\synth up            # bus + robot window + voice + call core +
 Press Right Ctrl or say "Hey Synth" to get his attention (dim ear rings = idle), then just talk; he stays
 attentive until 30 s pass without a prompt. Speech ends after 0.7 s of silence; talking over Synth cuts him off. `synth up --windows` gives each
 service its own console; Esc in the robot window, or `q` / Ctrl-C in the terminal, stops everything cleanly (the bus
-stays up for Claude Code).
+stays up for Claude Code). With a webcam, `synth eyes` watches the desk: leaving puts him idle at once, five minutes
+away sends him to his nap, and coming back after ten minutes gets a wave (`synth up --no-eyes` skips it,
+`synth send watch off` closes the camera while it runs).
 
 | Key (robot window) | |
 |---|---|
@@ -183,6 +190,8 @@ app\.venv\Scripts\synth send mute true                   # silence; `synth send 
 app\.venv\Scripts\synth robot --demo                     # every state, mood and gesture, 3 s each
 app\.venv\Scripts\synth robot --fullscreen --scene city
 app\.venv\Scripts\synth status                           # the bus snapshot
+app\.venv\Scripts\synth eyes --test --seconds 20          # what the camera sees, no bus; --list shows the cameras
+app\.venv\Scripts\synth send watch off                   # camera off (presence unknown); `on` reopens it
 ```
 
 The complete command reference is in [app/README.md](app/README.md).
@@ -197,8 +206,9 @@ Everything lives in `~/.synth/` as JSON and is created with defaults on first us
 | `ears.json` | push-to-talk key, mic `device` (unset = the Windows default mic, followed when it changes), Whisper model, glossary, `mode` (auto / ptt), VAD and echo-gate knobs, `wake` (how Whisper spells his name), `wake_poll_s` / `wake_window_s` / `wake_tail_s` (listening for the name while music keeps the VAD busy) |
 | `call.json` | model, effort, warm-up, `escalate`, `escalate_to`, `sticky`, transcript `log` |
 | `robot.json` | window position, `top`, `borderless`, `fullscreen`, `backplates`, `scene`, `camera` {distance, aim, height, fov}, `transcript` window, `godot` exe, `idle_moves`, `dance_disco`, `dance_camera` (all default true) |
-| `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20); attention (D47): `active_s` (30 s without a prompt → idle), `dance_idle_s` (idle this long with music → dance) |
+| `quiet.json` | `enabled`, `from`, `to` (22:00–07:00), `idle_minutes` (20); attention (D47): `active_s` (30 s without a prompt → idle), `dance_idle_s` (idle this long with music → dance); presence (D48): `away_minutes` (5: away from the desk this long → nap) |
 | `beat.json` | `auto`, loopback device, `min_confidence`, `styles` (default true: the music picks the dance) |
+| `eyes.json` | `camera` (0), `backend` (dshow), `rate` (5 fps), `score` (0.6), `arrive_s` (2), `face_hold_s` (20), `motion_hold_s` (60), `heartbeat_s` (10), `wave_after_min` (10), `greet` (false: a spoken "Welcome back.") |
 | `up.json` | ears exe, services to skip |
 
 ## Repository layout

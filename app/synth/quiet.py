@@ -11,6 +11,8 @@ Quiet hours (`~/.synth/quiet.json`: enabled, from "22:00", to "07:00", idle_minu
   `quiet` {on} event: `synth send quiet off` disables the schedule (and wakes her), `on` re-enables it.
 Nap: outside quiet hours, `idle_minutes` with no heard / say / state change / session / speech -> state sleeping; ears
 stay open and nothing is muted, so the next event of those kinds wakes her (state idle if it did not bring a state).
+Eyes (D48): `presence` present=false for `away_minutes` -> the same nap; present=true wakes her and counts as
+activity (no idle nap while Brett sits at the desk). Presence does nothing during quiet hours.
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from pathlib import Path
 from .events import make
 
 CFG = Path.home() / ".synth" / "quiet.json"
-DEFAULTS = {"enabled": True, "from": "22:00", "to": "07:00", "idle_minutes": 20}
+DEFAULTS = {"enabled": True, "from": "22:00", "to": "07:00", "idle_minutes": 20, "away_minutes": 5}
 ACTIVITY = ("heard", "say", "session", "speech", "gesture", "dance")
 BY = "quiet"
 
@@ -46,6 +48,8 @@ class Keeper:
         self.enabled = bool(c["enabled"])
         self.start, self.end = _minutes(c["from"]), _minutes(c["to"])
         self.idle_s = float(c["idle_minutes"]) * 60
+        self.away_s = float(c["away_minutes"]) * 60                  # D48: away from the desk this long -> nap
+        self.away_since: float | None = None
         self.quiet = False                                           # inside the window and enforcing it
         self.napping = False
         self.awake_override = False                                  # Brett woke her inside the window
@@ -102,6 +106,19 @@ class Keeper:
                 self.awake_override = True
                 out += self._wake(snap, now, keep_state=t != "listen")
             return out
+        if t == "presence":                                          # the eyes (D48)
+            present = ev.get("present")
+            if present is False:
+                if self.away_since is None:
+                    self.away_since = now
+                return out
+            self.away_since = None
+            if present:                                              # at the desk: no idle nap while he sits there
+                self.last_activity = now
+                if self.napping:
+                    self.napping = False
+                    out.append(self._ev("state", state="idle"))
+            return out
         if t in ACTIVITY or (t == "state" and ev.get("state") != "sleeping") or (t == "listen" and ev.get("open")):
             self.last_activity = now
             if self.napping:
@@ -121,6 +138,10 @@ class Keeper:
             out += [self._ev("mute", muted=True), self._ev("listen", open=False), self._ev("state", state="sleeping")]
         elif self.quiet and not inside:
             out += self._wake(snap, now)
+        elif not self.quiet and not self.napping and self.away_s > 0 and self.away_since is not None \
+                and now - self.away_since >= self.away_s:
+            self.napping = True                                      # nobody at the desk (D48)
+            out.append(self._ev("state", state="sleeping"))
         elif not self.quiet and not self.napping and self.idle_s > 0 and now - self.last_activity >= self.idle_s \
                 and getattr(snap, "state", "idle") == "idle":
             self.napping = True

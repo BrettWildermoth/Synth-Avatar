@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> None:
     u.add_argument("--no-window", action="store_true", help="without the avatar window")
     u.add_argument("--no-transcript", action="store_true", help="without the transcript console")
     u.add_argument("--no-beat", action="store_true", help="without the music listener")
+    u.add_argument("--no-eyes", action="store_true", help="without the webcam presence")
     e = sub.add_parser("ears", help="always listening (VAD, barge-in) or push-to-talk + Whisper; run from app/ears/.venv")
     e.add_argument("--wav", metavar="FILE", help="transcribe a 16 kHz wav and publish it as `heard` (no mic)")
     e.add_argument("--test", action="store_true", help="print transcripts locally, do not use the bus")
@@ -33,6 +34,11 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--device", help="loopback device name substring (default: the default output)")
     b.add_argument("--no-auto", dest="auto", action="store_false", default=None, help="publish beats only, no dance")
     b.add_argument("--seconds", type=float, help="stop after this long (tests)")
+    ey = sub.add_parser("eyes", help="desk presence: webcam -> face detector + motion -> `presence` events (D48)")
+    ey.add_argument("--list", action="store_true", help="which camera indices open, and their size")
+    ey.add_argument("--camera", type=int, help="camera index (default from ~/.synth/eyes.json, 0)")
+    ey.add_argument("--seconds", type=float, help="stop after this long (tests)")
+    ey.add_argument("--test", action="store_true", help="print what it sees, do not use the bus")
     sub.add_parser("mcp", help="MCP server for Claude Code (stdio); starts the bus if needed")
     sub.add_parser("status", help="print the bus snapshot")
     ro = sub.add_parser("robot", help="the avatar window: Synth the robot in Godot (R2)")
@@ -65,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--style", help="a dance style (see --list); without it the music listener picks, else the hand-made dance")
     d.add_argument("--list", action="store_true", help="print the dance styles and quit")
     d.add_argument("--stop", action="store_true")
-    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`, `synth send quiet off`, `synth send mode active`")
+    s = sub.add_parser("send", help="publish one event, e.g. `synth send state thinking`, `synth send say \"Hi\"`, `synth send listen off`, `synth send quiet off`, `synth send mode active`, `synth send watch off`")
     s.add_argument("type")
     s.add_argument("value", nargs="?")
     s.add_argument("--ttl", type=int, help="ttl_ms for state / emotion / caption")
@@ -94,7 +100,8 @@ def main(argv: list[str] | None = None) -> None:
             pass
     elif a.cmd == "up":
         from .up import main as up_main
-        skip = tuple(s for s, off in (("robot", a.no_window), ("transcript", a.no_transcript), ("beat", a.no_beat)) if off)
+        skip = tuple(s for s, off in (("robot", a.no_window), ("transcript", a.no_transcript), ("beat", a.no_beat),
+                                      ("eyes", a.no_eyes)) if off)
         up_main(windows=a.windows, skip=skip)
     elif a.cmd == "ears":
         from .ears import run as ears_run
@@ -126,6 +133,15 @@ def main(argv: list[str] | None = None) -> None:
         if a.emotion:
             ev["emotion"] = a.emotion
         print(post("/event", ev))
+    elif a.cmd == "eyes":
+        from .eyes import list_cameras, run as eyes_run
+        if a.list:
+            list_cameras()
+        else:
+            try:
+                eyes_run(camera=a.camera, seconds=a.seconds, test=a.test)
+            except KeyboardInterrupt:
+                pass
     elif a.cmd == "beat":
         from .beat import run as beat_run
         try:
@@ -152,7 +168,7 @@ def main(argv: list[str] | None = None) -> None:
         from .events import make
         key = {"state": "state", "emotion": "emotion", "caption": "text", "say": "text", "summary": "text",
                "mute": "muted", "notify": "kind", "gesture": "name", "dance": "seconds", "scene": "name",
-               "listen": "open", "model": "name", "quiet": "on", "mode": "mode"}.get(a.type)
+               "listen": "open", "model": "name", "quiet": "on", "mode": "mode", "watch": "on"}.get(a.type)
         if key == "seconds" and a.value is not None:
             a.value = float(a.value)
         fields = {}

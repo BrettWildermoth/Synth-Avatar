@@ -49,6 +49,11 @@ def fmt(ev: dict) -> str:
         return f"{ts} [{src}] {ev['role']}: {ev['text']!r}"
     if t == "interrupt":
         return f"{ts} [{src}] INTERRUPT"
+    if t == "presence":
+        p = ev.get("present")
+        who = "at the desk" if p else ("away" if p is False else "camera off")
+        back = f" (after {ev['away_s']:.0f} s away)" if ev.get("away_s") else ""
+        return f"{ts} [{src}] PRESENCE {who}{back}"
     rest = {k: v for k, v in ev.items() if k not in ("v", "type", "ts", "source")}
     return f"{ts} [{src}] {t} {json.dumps(rest)}"
 

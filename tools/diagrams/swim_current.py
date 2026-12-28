@@ -95,6 +95,7 @@ box("B", 1, "Call core (Agent SDK)", "Haiku · low · tools off · sentence → 
 box("C", 1, "Transcript", "window from the robot (Tab) · console\nYou · Synth · screen · model · daily .md")
 box("E", 1, "Music listener (beat)", "WASAPI loopback → tempo + energy\nbeat + dance events · style (D44)")
 box("D", 1, "Interrupt · synth up", "voice or press → stream abort ≈ 25 ms\none terminal · Esc → clean shutdown")
+box("F", 1, "Eyes (webcam, D48)", "5 fps · YuNet faces + motion · 10 % CPU\npresence → idle · nap 5 min · wave back", dot=True)
 arrow((cols["A"] + BW / 2, lane_y[1]), (cols["B"] - BW / 2, lane_y[1]), "heard", ly=1.0)
 arrow((cols["B"] + BW / 2, lane_y[1]), (cols["C"] - BW / 2, lane_y[1]), "transcript", ly=1.0)
 arrow((cols["B"] + 4.5, lane_y[1] + h), (cols["C"] - BW / 2 + 0.8, lane_y[0] - h), "say · state", lx=2.8, ly=0.1)
@@ -166,9 +167,9 @@ for lw, a in [(9, 0.10), (5, 0.25), (2, 1.0)]:
 tx = 11.6
 t_title = ax.text(tx, BY0 + 6.5, "Project Synth", fontsize=26, weight="bold", color="white", va="center")
 bb = t_title.get_window_extent(renderer=fig.canvas.get_renderer()).transformed(ax.transData.inverted())
-ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 · robot · music · locations · mocap dances · attention (D47)", fontsize=12.5, color="#b9c6e4", va="center")
+ax.text(bb.x1 + 1.6, BY0 + 6.35, "phases 1–4 + 7 · robot · music · dances · attention (D47) · presence (D48)", fontsize=12.5, color="#b9c6e4", va="center")
 ax.text(tx, BY0 + 3.5, "Always listening (VAD) → Whisper → Agent SDK → Kokoro, over a local event bus", fontsize=11.5, color="#dfe6f5", va="center")
-ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-19", fontsize=10.5, color="#9aa8c7", va="center")
+ax.text(tx, BY0 + 1.7, "RTX 4070 Laptop GPU (8 GB) · Windows · Gemini avatar + its renderers removed (D31) · 2026-12-28", fontsize=10.5, color="#9aa8c7", va="center")
 # call-mode latency bar: heard → speech start
 bx, by, bw, bh = 61, BY0 + 2.7, 37, 1.9
 ax.text(bx, by + bh + 1.2, "Call turn: key release → Synth speaking (measured over the bus)", fontsize=10.5, color="#dfe6f5", va="center")
@@ -221,12 +222,12 @@ lab(AX_, 8.3, "the music stops or the beat is lost: the 4 s dance refreshes laps
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: Whisper's spellings of his name (ears.json wake) · [escalate] · SessionStart hook · \"do the twist\" said in a call", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: desk presence live (D48) · Whisper's spellings of his name (ears.json wake) · [escalate] · SessionStart hook · \"do the twist\" said in a call", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
 ax.text(91.2, 1.6, "designed only", fontsize=9.8, color=INK, va="center")
-ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  87 tests",
+ax.text(98.5, 10.9, "call mode: heard → speech start 1.9–2.0 s  |  robot window 60 fps, 0.13 ms script  |  93 tests",
         fontsize=9.5, color=MUTED, va="center", ha="right")
 
 fig.savefig(OUT / "avatar-architecture-current.png", dpi=110, facecolor="white")

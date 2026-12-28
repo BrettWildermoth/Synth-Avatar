@@ -106,3 +106,17 @@ async def test_quiet_off_round_trip_through_the_bus(bus):
         await ws.send(json.dumps({"v": 0, "type": "quiet", "ts": 0, "source": "cli", "on": False}))
         await asyncio.sleep(0.1)
     assert bus.keeper.enabled is False and bus.snapshot.quiet_hours is False
+
+
+def test_away_from_the_desk_naps_her_and_coming_back_wakes_her():
+    """D48: the eyes' presence. Away 5 min -> nap; back -> idle; at the desk, heartbeats keep the idle nap away."""
+    k = Keeper({"idle_minutes": 20, "away_minutes": 5}, now=at(10))
+    assert k.observe({"type": "presence", "present": False, "since": at(10, 1), "source": "core"}, snap(), at(10, 1)) == []
+    assert k.tick(at(10, 5), snap()) == []
+    assert kinds(k.tick(at(10, 6), snap())) == [("state", "sleeping")] and k.asleep == "nap"
+    evs = k.observe({"type": "presence", "present": True, "since": at(10, 8), "away_s": 420, "source": "core"},
+                    snap("sleeping"), at(10, 8))
+    assert kinds(evs) == [("state", "idle")] and k.asleep is None
+    k.observe({"type": "presence", "present": True, "since": at(10, 8), "source": "core"}, snap(), at(10, 30))
+    assert k.tick(at(10, 40), snap()) == []                                     # 10 min since the last heartbeat
+    assert kinds(k.tick(at(10, 51), snap())) == [("state", "sleeping")]         # ... 21 min: the idle nap as before

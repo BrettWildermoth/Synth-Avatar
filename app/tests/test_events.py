@@ -25,6 +25,10 @@ def test_validate():
     assert validate(make("scene", "cli", name="mars")) == "unknown scene 'mars'"
     assert validate(make("mode", "bus", mode="active")) is None
     assert validate(make("mode", "cli", mode="asleep")) == "unknown mode 'asleep'"
+    assert validate(make("presence", "core", present=True, since=1.0, away_s=30)) is None
+    assert validate(make("presence", "core", present=None)) is None
+    assert validate(make("presence", "core", present="yes")) == "presence: present must be a bool or null"
+    assert validate(make("watch", "cli", on=False)) is None
     assert validate("nope")
 
 
@@ -55,3 +59,14 @@ def test_snapshot_keeps_the_attention_mode():
     s.apply(make("mode", "bus", mode="active"), now=20.0)
     assert s.mode_since == 10.0
     assert s.current()["mode"] == "active"
+
+
+def test_snapshot_keeps_presence_and_the_camera_switch():
+    s = Snapshot()
+    assert s.present is None and s.watching
+    s.apply(make("presence", "core", present=True, since=5.0), now=5.0)
+    assert s.present is True and s.present_since == 5.0
+    s.apply(make("presence", "core", present=True, since=5.0), now=15.0)       # heartbeat: unchanged
+    assert s.present_since == 5.0
+    s.apply(make("watch", "cli", on=False), now=20.0)
+    assert s.watching is False

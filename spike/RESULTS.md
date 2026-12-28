@@ -317,6 +317,25 @@ ms; the fps window is key release → end of sentence 1. Raw: `results/together.
   first-clause rule would trim the 0.5 s TTS cases.
 - Harness shutdown was noisy (socket resets after `quit`); tidied in the committed version.
 
+### 8. Desk presence — OpenCV 5.1 (opencv-python-headless) + YuNet face detector — 2026-12-28
+
+`spike/08_presence/presence_spike.py` (own venv; `--list`, `--camera N`, `--seconds S`, `--snap x.jpg`). Question: can a
+cheap CPU detector tell "Brett at the desk" from an empty chair at his distance and lighting, and what does it cost?
+
+- Cameras: index 0 (USB2.0 FHD UVC WebCam) opens through DirectShow at 640×480 YUY2 (a 640×360 request is ignored);
+  the Media Foundation backend and the IR camera do not open.
+- At the desk, 60 s, 279 frames (4.7/s): a face in 50 % of frames, 100 % in the first 5 s facing the screen; the misses
+  are Brett in profile, backlit by the window behind him (the detector still scored 0.67 on that frame). Best score
+  0.85, face 90–130 px wide. Detect 6.1 ms mean, 7.8 ms p95.
+- Away, 57 s: no face, no motion; Brett re-entering in the last 3 s gave 6 face frames at 0.89. No false arrivals from
+  the bright window or the empty chair.
+- Cost: the spike decoded every frame the camera delivered (`read()` at 30 fps) for 30–40 % of a core. In the service
+  the camera thread sleeps to its 5 fps slot (DirectShow `grab()` returns at once, so grabbing every frame spun a
+  whole core) and OpenCV is pinned to one thread (its DNN pool spun 35–47 % between frames; one thread: 13 ms a
+  detect): ≈ 10 % of one core, no GPU memory. Camera pipeline alone at 5 grabs/s: 3 %.
+- Decision (D48): YuNet + a 20 s face hold and a 60 s motion hold; a face is needed to arrive, so a back to the
+  camera reads as away after a minute of stillness. Snapshots in the scratchpad only (nothing from the camera is kept).
+
 ## Recommendation
 
 All eleven measures pass (2026-12-09). The design in `docs/01-design-spec.md` holds as drawn, with these locked in:

@@ -49,3 +49,12 @@ def test_a_mode_event_from_the_cli_is_taken_as_is():
     assert a.observe(make("mode", "cli", mode="active"), snap(), 1.0) == [] and a.mode == "active"
     assert a.observe(make("mode", "cli", mode="idle"), snap(), 2.0) == [] and a.mode == "idle"
     assert a.observe(make("mode", "bus", mode="active"), snap(), 3.0) == [] and a.mode == "idle"   # our own echo
+
+
+def test_leaving_the_desk_idles_him_at_once():
+    a = Attention({}, now=0.0)
+    a.observe(make("interrupt", "core"), snap(), 1.0)
+    assert a.mode == "active"
+    out = a.observe(make("presence", "core", present=False, since=5.0), snap(), 5.0)
+    assert [e["mode"] for e in out] == ["idle"]
+    assert a.observe(make("presence", "core", present=True, since=9.0, away_s=4), snap(), 9.0) == [] and a.mode == "idle"

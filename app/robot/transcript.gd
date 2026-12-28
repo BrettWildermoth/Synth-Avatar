@@ -93,6 +93,17 @@ func add(ev: Dictionary) -> void:
 				_append("[color=%s]%s  model: %s (%s)[/color]" % [DIM, stamp, ev.get("name", ""), ev.get("reason", "")])
 		"interrupt":
 			_append("[color=%s]%s  (interrupted)[/color]" % [DIM, stamp])
+		"presence":                                            # the eyes (D48): only changes reach this window
+			if ev.get("present") == true:
+				var away := float(ev.get("away_s", 0.0))
+				var after := ""
+				if away >= 90.0:
+					after = " after %d min" % int(round(away / 60.0))
+				elif away > 0.0:
+					after = " after %d s" % int(round(away))
+				_append("[color=%s]%s  (you are back%s)[/color]" % [DIM, stamp, after])
+			elif ev.get("present") == false:
+				_append("[color=%s]%s  (you have left the desk)[/color]" % [DIM, stamp])
 		"state":
 			if ev.get("state", "") == "error":
 				_append("[color=#ff7777]%s  error: %s[/color]" % [stamp, _esc(str(ev.get("detail", "")))])

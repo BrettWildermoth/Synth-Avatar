@@ -168,6 +168,7 @@ The STM32F469I-DISCO desk companion (USB CDC bridge + sprite firmware) is no lon
 {"v":0,"type":"summary","text":"Build passed, flashing now."}                     // Stop hook
 {"v":0,"type":"session","phase":"start","session_id":"…"}
 {"v":0,"type":"snapshot","state":"idle","emotion":"neutral","muted":false,"speaking":null,"clients":2}  // bus → new client
+{"v":0,"type":"presence","present":true,"since":1798438140.0,"away_s":622}   // the eyes (D48): on change + every 10 s; null = camera off
 ```
 
 Every event also carries `ts` (wall seconds) and `source` (`hook`, `mcp`, `core`, `display`, `cli`, `bus`); hook
@@ -207,6 +208,9 @@ LivePortrait spike folders 01 / 01b / 05 / 06 / 07 and `synth face`. Git history
      captions, `synth up` starts it (`synth robot`); measured fps, GPU time, VRAM, STT/TTS beside it.
    - R3 **life**: gesture clips + procedural idle / look-at / speech layers, moods on the lids; Brett's live call.
    - R4 **voice**: genderless voice A/B (O8).
+9. **Assistant direction** (Brett, 2026-12-19): desk presence from the webcam → who is at the desk → focus and
+   to-do prompts. ~~Desk presence (`synth eyes`, `presence` events, idle / nap / wave on return).~~ Built
+   2026-12-28 (D48). Face identification and the to-do prompts: to plan.
 
 ## 7. Risks
 

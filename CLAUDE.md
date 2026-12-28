@@ -13,7 +13,22 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## Active / idle attention built (2026-12-19, D47; v0.9.1) — Brett: "it all good"; next: whatever Brett picks
+## Desk presence built (2026-12-28, D48; v0.10.0) — Brett to judge live; next: who is at the desk, then focus / to-do prompts
+
+First step of Brett's assistant direction (2026-12-19: camera ID of him and others, know when he is at the desk, prompt a
+to-do item when he looks idle; "the movements first"). 2026-12-28, movements done: "clean up now. then the desk presence";
+plan agreed and spiked (`spike/08_presence/`, RESULTS §8). `app/synth/eyes.py` = `synth eyes`, part of `synth up`
+(`--no-eyes`): webcam (camera 0, DirectShow; the IR camera and MSMF do not open) → 5 fps → YuNet faces + a motion score →
+`Presence` (pure, tested) → `presence` {present, since, away_s} on change + every 10 s; `watch` {on} closes / opens the
+camera. Bus: away → `mode idle` at once (attention.py), away `away_minutes` 5 → nap, back → wake (quiet.py). Window: a wave
+when back after 10 min, transcript lines, console `PRESENCE`. Costs: OpenCV pinned to one thread (its DNN pool spun 35–47 %
+of a core between frames) and the camera thread sleeps to its 5 fps slot (DirectShow grab() never waits; grabbing every
+frame spun a core): ≈ 10 % of one core, no GPU. 93 tests. **Brett's next step:** restart `synth up` after
+`uv sync --group voice --group call --group beat --group eyes` (stop synth first) and `synth bus --restart`; judge idle on
+leaving, the nap, the wave on return, false arrivals from the bright window. Then plan face identification (enrol /
+forget, unknown faces) and the focus / to-do prompts (where the list lives, how often he may nag) — plan before code.
+
+## Active / idle attention built (2026-12-19, D47; v0.9.1) — Brett: "it all good"
 
 Brett's process once the dance camera worked: **PTT or "Hey Synth" → active → 30 s without a prompt → idle → idle 30 s
 & music → dance**; in active mode every utterance is a prompt and the clock restarts at the end of each answer.
@@ -176,9 +191,9 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
 
 ## Pick up here (2026-12-12, after D31)
 
-- Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + robot window + voice + call + ears + beat + transcript; Esc in
+- Call mode: `app\.venv\Scripts\synth up` (one terminal: bus + robot window + voice + call + ears + beat + eyes + transcript; Esc in
   the window or the terminal, q or Ctrl-C stops all cleanly, the bus stays; `--windows` for a console each;
-  `--no-window`, `--no-transcript` for the console one; **Tab** in the robot window toggles the transcript window, **P** the backplates, **F** fullscreen), or separate terminals: `synth robot`, `synth voice`, `synth call`
+  `--no-window`, `--no-transcript` for the console one, `--no-eyes` without a camera; **Tab** in the robot window toggles the transcript window, **P** the backplates, **F** fullscreen), or separate terminals: `synth robot`, `synth voice`, `synth call`
   (`app\.venv\Scripts\synth`) and `app\ears\.venv\Scripts\synth ears`; optionally `synth console --transcript`.
   `synth robot --screenshot r.png --bench 300` checks the window headlessly; `synth robot --demo` cycles every state,
   mood and clip; posed stills: `--state thinking --gesture wave --at 0.5` (+ `--yaw=90` after `--` for a side view when
@@ -188,14 +203,14 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   helmet distance field) and `pose_check.py check '<json>'` (Godot world boxes, overlap report) — hand-derived Euler poses failed every time.
   Just talk (always listening, D38): speech ends after 0.7 s of silence; talking over Synth cuts her off. Hold **Right
   Ctrl** to push-to-talk instead, tap it to close / open the ears (`synth send listen off`); `--mode ptt` = hold only. `synth say "Hello Brett" --emotion happy` works for the voice alone.
-- Deps: `cd app && uv sync --group voice --group call --group beat` (stop any running `synth` first, the launcher is replaced), then
+- Deps: `cd app && uv sync --group voice --group call --group beat --group eyes` (stop any running `synth` first, the launcher is replaced), then
   `cd ears && uv sync` for the Whisper venv (CUDA 12 wheels; `UV_SYSTEM_CERTS=1`). Robot mesh: `cd tools/robot && uv
   sync` (bpy 4.2, ~300 MB) then `.venv\Scripts\python build_synth.py` (10 s + 8 s of Cycles stills; `--no-render`).
   Diagram: `python tools/diagrams/swim_current.py` needs matplotlib + Pillow (the `tools/robot/.venv` has Pillow and
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary, `wake` spellings), `~/.synth/call.json` (model,
-  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
+  effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`, `away_minutes`), `~/.synth/eyes.json` (camera, backend, rate, score, the holds, greet, wave_after_min), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
   `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`, `dance_disco`, `dance_camera`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. (The stale `~/.synth/window.json` / `face.json` and the gitignored LivePortrait leftovers, 13.5 GB,
   were deleted 2026-12-28.)
@@ -268,7 +283,7 @@ tools/robot/              build_synth.py: the robot mesh from the parts sheet (b
 tools/godot/              Godot 4.8 exe (gitignored; download from godotengine releases)
 assets/robot/             synth.glb (built) + previews/ (Cycles stills)
 spike/                    benchmark spike (done; RESULTS.md; 02 Whisper, 03 Kokoro, 04 Agent SDK, common)
-app/                      the app: package `synth` (bus, hooks, MCP, console, robot, voice, ears, call, up), tests, README
+app/                      the app: package `synth` (bus, hooks, MCP, console, robot, voice, ears, call, beat, eyes, up), tests, README
                           own venv: app/ears/ (Whisper, CUDA 12); app/robot/ = the Godot 4.8 project (GDScript)
 .claude/settings.json     Claude Code http hooks → bus      .mcp.json   `synth` MCP server (project scope)
 ```

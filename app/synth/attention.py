@@ -57,6 +57,11 @@ class Attention:
             return []
         if src == "beat" or t in ("beat", "mouth", "snapshot"):
             return []                                 # music, mouth levels: not Brett, not Claude
+        if t == "presence":                           # the eyes (D48): leaving the desk idles him at once
+            if ev.get("present") is False and self.active:
+                self.active, self.since = False, now
+                return [self._ev(mode="idle")]
+            return []
         if ev.get("by") == "quiet" and t == "state" and ev.get("state") == "sleeping":
             return []                                 # the nap / quiet hours falling: not activity either
         if t in QUIET_RESETS:

@@ -33,6 +33,8 @@ var scene := ""                    # `scene` event: location preset wanted (O10)
 var ears_open := true              # `listen` event: the ears are listening (D38); closed = dim ear rings
 var mode := "idle"                 # attention (D47): active = every word is a prompt; idle = "Hey Synth" first, dim rings
 var dance_cut := false             # the dance was stopped by Brett (a press, his name), not by a lapse of the music
+var present := -1                  # the eyes (D48): 1 at the desk, 0 away, -1 unknown (no eyes / camera closed)
+const WAVE_AFTER_S := 600.0        # back after this long away: the hello wave
 var lines: Array[Dictionary] = []  # heard / transcript / model / interrupt / error events for the transcript window (D40)
 
 
@@ -84,6 +86,14 @@ func handle(ev: Dictionary, now: float) -> void:
 			caption_until = -1.0 if ev.get("caption_until") == null else float(ev["caption_until"])
 			ears_open = bool(ev.get("ears_open", true))
 			mode = str(ev.get("mode", "idle"))
+			present = -1 if ev.get("present") == null else (1 if ev["present"] else 0)
+		"presence":
+			var was := present
+			present = -1 if ev.get("present") == null else (1 if ev["present"] else 0)
+			if present != was:
+				lines.append(ev)
+				if present == 1 and float(ev.get("away_s", 0.0)) >= WAVE_AFTER_S:
+					gestures.append("wave")
 		"mode":
 			mode = str(ev.get("mode", mode))
 		"listen":
@@ -169,4 +179,4 @@ func current(now: float) -> Dictionary:
 			"dance": now < dance_until, "bpm": dance_bpm, "dance_t0": dance_t0, "ears_open": ears_open,
 			"style": dance_asked if dance_asked != "" else dance_style,
 			"dance_auto": dance_asked == "" and dance_style != "",   # the last dance came from the music listener
-			"dance_cut": dance_cut, "mode": mode}
+			"dance_cut": dance_cut, "mode": mode, "present": present}

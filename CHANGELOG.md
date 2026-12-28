@@ -3,6 +3,24 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.10.0] - 2026-12-28
+
+### Added
+- **Desk presence from the webcam (D48, phase 8).** `synth eyes` (part of `synth up`; `--no-eyes`) reads the
+  webcam five times a second, finds faces with YuNet (OpenCV's 230 KB detector, 13 ms a frame on one CPU thread)
+  and scores motion on a thumbnail; `synth.eyes.Presence` turns that into present / away (present after 2 s of
+  faces; held 20 s past the last face, or 60 s on motion after a face; away after that) and publishes a
+  `presence` event on each change and every 10 s {present, since, away_s}. Frames never leave the process. The
+  bus: leaving the desk puts him idle at once (attention), away 5 min sends him to his nap and coming back wakes
+  him (`quiet.json` `away_minutes`). The window waves when he is back after 10 min (`eyes.json` `wave_after_min`;
+  `greet: true` adds a spoken "Welcome back."), the transcript notes "(you are back after N min)" / "(you
+  have left the desk)", the console a `PRESENCE` line. `synth send watch off` closes the camera (present → null)
+  and `on` reopens it; snapshot `present`, `present_since`, `watching`. `synth eyes --list` shows the cameras,
+  `--test` prints what it sees without the bus. Config `~/.synth/eyes.json` (camera 0, DirectShow, rate, score,
+  the holds). Dependency group `eyes` (`opencv-python-headless`); the model is fetched once into
+  `app/models/yunet/` (gitignored). Spike in `spike/08_presence/` (RESULTS §8): at the desk a face in 50 % of
+  frames backlit and in profile, 100 % facing the screen; the empty desk 57 s without a face or motion.
+
 ## [0.9.1] - 2026-12-19
 
 ### Fixed
@@ -219,6 +237,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.10.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.8.1...v0.8.2

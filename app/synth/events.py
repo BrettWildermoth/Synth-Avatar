@@ -47,6 +47,8 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "model": ("name",),                # call core: switch the model (MODELS); from core = announcement, + reason (D39)
     "quiet": ("on",),                  # bus: quiet-hours schedule on / off (D41); `synth send quiet off`
     "mode": ("mode",),                 # bus: attention active | idle (D47); idle = the ears need the wake phrase
+    "presence": ("present",),          # eyes: Brett at the desk (bool; null = camera closed) + since, away_s (D48)
+    "watch": ("on",),                  # eyes: camera open / closed (D48); `synth send watch off`
 }
 
 
@@ -97,6 +99,10 @@ def validate(ev: Any) -> str | None:
         return "quiet: on must be a bool"
     if t == "mode" and ev["mode"] not in ("active", "idle"):
         return f"unknown mode {ev['mode']!r}"
+    if t == "presence" and ev["present"] is not None and not isinstance(ev["present"], bool):
+        return "presence: present must be a bool or null"
+    if t == "watch" and not isinstance(ev["on"], bool):
+        return "watch: on must be a bool"
     return None
 
 
@@ -119,6 +125,9 @@ class Snapshot:
     asleep: str | None = None         # "quiet" (hours), "nap" (long idle) or None; set by the bus
     mode: str = "idle"                # attention (D47): active = every word is a prompt; idle = wake phrase first
     mode_since: float = field(default_factory=time.time)
+    present: bool | None = None       # eyes (D48): at the desk / away / unknown (no eyes, camera closed)
+    present_since: float | None = None
+    watching: bool = True             # the camera is open (`watch` event)
     clients: int = 0
 
     def apply(self, ev: dict, now: float | None = None) -> None:
@@ -149,6 +158,12 @@ class Snapshot:
             if ev["mode"] != self.mode:
                 self.mode_since = now
             self.mode = ev["mode"]
+        elif t == "presence":
+            if ev["present"] != self.present:
+                self.present_since = now
+            self.present = ev["present"]
+        elif t == "watch":
+            self.watching = ev["on"]
 
     def current(self, now: float | None = None) -> dict:
         """Snapshot with expired emotion / caption cleared."""
