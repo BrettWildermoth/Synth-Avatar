@@ -173,8 +173,8 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
 - **Locations + backplates (D37, D42, D43):** confirmed live by Brett (2026-12-13): fullscreen works, "all looks good".
   Open only if it shows later: a 2× upscale of the wide plates if they look soft at 1920 px.
 - **Dance styles + idle moves (D44):** Brett, live (2026-12-16): the Charleston at 150 BPM "worked well"; 2026-12-19:
-  the seven other dances shown over the bus and the nine one-shots triggered by name, "they look good". Still to
-  judge: how often the idle moves come in real use, and the chooser with real music (only click tracks so far).
+  the seven other dances shown over the bus and the nine one-shots triggered by name, "they look good". 2026-12-28,
+  after a week of use: the chooser on real music "looks okay", the idle one-shots are "okay".
 - **Six more dances (D45, 2026-12-19):** russian, conductor, drums, twists, jog, squats, from a scan of 33 CMU takes;
   15 styles in all. Brett, live (2026-12-19): "they all look good".
 - **Dance camera + disco (D46, 2026-12-19):** a dance cuts to the disco and back, and the camera runs one shot per

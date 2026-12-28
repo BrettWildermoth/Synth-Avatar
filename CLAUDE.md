@@ -73,8 +73,8 @@ period) → `app/robot/mocap_clips.json`; `tools/robot/mocap_sheet.py NAME...` r
 tempo + energy (`app/synth/styles.py`), `synth dance --style twist` / MCP / "do the twist" asks for one, `synth robot
 --loop NAME --bpm N` previews. Idle moves play after 30 s idle (`robot.json` `idle_moves`). Brett, live
 (2026-12-16, the Charleston at 150 BPM at the disco): "worked well". 2026-12-19, live: all seven other dances shown
-(20 s each at their captured tempo, no complaints) and the nine one-shots: "they look good". Still unseen: the chooser
-on real music (click tracks only) and "do the twist" said in a call. Open question from Brett (2026-12-19): the other
+(20 s each at their captured tempo, no complaints) and the nine one-shots: "they look good". Brett (2026-12-28): the
+chooser on real music "looks okay", the idle one-shots are "okay". Still unseen: "do the twist" said in a call. Open question from Brett (2026-12-19): the other
 agent said about 15 dance styles are needed before the dancing stops looking repetitive; there are 9 (6 auto-picked,
 chicken + macarena on request, the hand-made `dance`), so that is not done.
 
@@ -197,10 +197,8 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary, `wake` spellings), `~/.synth/call.json` (model,
   effort, warmup, escalate, escalate_to, sticky), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
   `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`, `dance_disco`, `dance_camera`). Stop summaries are spoken by default; `synth send mute true`
-  silences everything. Stale: `~/.synth/window.json`, `~/.synth/face.json` (harmless).
-- Left on disk, untracked and gitignored (delete when convenient, several GB): `app/face/.venv`, the LivePortrait
-  clone / weights / engine and venvs under `spike/01_liveportrait/`, `spike/01b_fasterlp/`, `spike/05_mouthsync/`,
-  `spike/06_together/`, `spike/07_expressions/`, and `assets/build/`.
+  silences everything. (The stale `~/.synth/window.json` / `face.json` and the gitignored LivePortrait leftovers, 13.5 GB,
+  were deleted 2026-12-28.)
 - `SessionStart` hook not yet seen: start the console *before* opening a new chat and check.
 - The hooks in `.claude/settings.json` post to the bus on every tool call; silent when the bus is down.
 - Build-phase notes carried over from the spike, still relevant to the robot: envelope off the render thread (it is

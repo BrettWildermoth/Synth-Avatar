@@ -221,7 +221,7 @@ lab(AX_, 8.3, "the music stops or the beat is lost: the 4 s dance refreshes laps
 
 # Legend + footer
 ax.add_patch(Circle((2.0, 1.6), 0.45, fc=YEL, ec="#9a7500", lw=0.8))
-ax.text(3.0, 1.6, "pending: Whisper's spellings of his name (ears.json wake) · the dance chooser on real music · idle moves in real use · [escalate] · SessionStart hook", fontsize=9.2, color=INK, va="center")
+ax.text(3.0, 1.6, "pending: Whisper's spellings of his name (ears.json wake) · [escalate] · SessionStart hook · \"do the twist\" said in a call", fontsize=9.2, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((70, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="#e9edf2", ec="#8a93a3"))
 ax.text(73.2, 1.6, "built and measured (colour = lane)", fontsize=9.8, color=INK, va="center")
 ax.add_patch(FancyBboxPatch((88, 1.0), 2.6, 1.2, boxstyle="round,pad=0,rounding_size=0.3", fc="white", ec=MUTED, ls="--"))
