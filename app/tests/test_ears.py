@@ -162,6 +162,27 @@ def test_listener_ignores_its_own_echo_while_synth_speaks():
     assert events == []
 
 
+def test_listener_closes_the_capture_when_synth_starts_speaking():
+    """2026-12-29: a capture that opened in a gap of Synth's speech ran on through his whole reply (the gate guards
+    only the onset; his voice keeps the VAD voiced) and his words came back as Someone. `speech start` closes it."""
+    events = []
+    lst = Listener(events.append, lambda a: "I'm Sarah", ScriptedVad())
+    t, heard = run(lst, 100.0, [0.0] * 20 + [0.05] * 40)                 # 1.28 s of speech, capture running
+    assert lst.buf is not None and heard == []
+    lst.handle({"type": "speech", "phase": "start", "utt_id": "u1"}, t)
+    t, heard = run(lst, t, [0.05] * 3)                                     # the next frame closes it
+    assert heard == ["I'm Sarah"] and lst.buf is None
+    assert events[-1]["type"] == "heard" and events[-1]["text"] == "I'm Sarah"
+    assert lst.last_gate.get("corr") is None                              # the frames after it: gated as echo
+    events.clear()
+    lst.handle({"type": "speech", "phase": "end", "utt_id": "u1"}, t)
+    t, heard = run(lst, t + 1.0, [0.0] * 20 + [0.05] * 5)                 # 0.16 s of speech, then he speaks
+    lst.handle({"type": "speech", "phase": "start", "utt_id": "u2"}, t)
+    t, heard = run(lst, t, [0.05] * 2)
+    assert heard == [] and lst.buf is None                                 # under min_speech: dropped
+    assert events[-1]["type"] == "state" and events[-1]["state"] == "idle"
+
+
 def test_listener_barges_in_on_a_real_voice():
     events = []
     lst = Listener(events.append, lambda a: "stop", ScriptedVad())

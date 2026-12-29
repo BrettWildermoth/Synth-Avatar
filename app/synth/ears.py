@@ -184,6 +184,7 @@ class Listener:
         self.armed = True                                             # a new onset needs the VAD to drop first
         self.silence = 0
         self.voiced_from = 0
+        self.cut = False                                              # `speech start` arrived: close the capture
         self.last_gate: dict = {}                                     # what the last gated frame saw (log / tests)
 
     # -- bus --------------------------------------------------------------------------------------------------------
@@ -193,6 +194,8 @@ class Listener:
         if t == "speech":
             if ev.get("phase") == "start":
                 self.synth_speaking = True
+                if self.buf is not None:                              # a capture that opened in a gap of his speech
+                    self.cut = True                                   # would swallow the whole reply (2026-12-29)
             else:
                 self.synth_speaking = False
                 self.speech_end_at = now
@@ -304,8 +307,12 @@ class Listener:
                     self.publish(make("state", "core", state="listening"))
                 self.buf = list(self.pre)
                 self.voiced_from = len(self.buf) - self.run             # the pre-roll ends with the onset frames
-                self.silence = 0
+                self.silence, self.cut = 0, False
             return None
+        if self.cut:                                                  # Synth started speaking: the echo gate only
+            self.cut = False                                          # guards the onset and his voice keeps the VAD
+            log.info("capture closed: Synth started speaking")        # voiced, so close now with what was said
+            return self._finish(len(self.buf) * FRAME / SR)
         self.buf.append(frame)
         self.silence = self.silence + 1 if p < c["vad_off"] else 0
         secs = len(self.buf) * FRAME / SR
@@ -375,7 +382,7 @@ class Listener:
         return rest
 
     def drop(self) -> None:
-        self.woke_at = -1.0
+        self.woke_at, self.cut = -1.0, False
         if self.buf is not None:
             self.buf = None
             if not self.quiet:

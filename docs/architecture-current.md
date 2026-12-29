@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-29, D49 phase C — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2026-12-29, D49 phase C live (v0.13.1) — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode) and **the robot avatar window (R1 mesh + R2 renderer + R3 life)**. The sprite window (phase 2) and the LivePortrait face
 (phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
 before that commit). Phase 7 (D38–D41) and the backplates (D42) followed.
@@ -124,7 +124,11 @@ bracket in front, and the model may lead with `[name: Sarah]` (stripped by the s
 eyes start the set from the unrecognised frames they hold, then capture 20 s) when an unrecognised face is at the
 desk; the `enrolled` answers become transcript `note` lines (window, console, daily file). "No, it's Sara" within
 `rename_s` (60 s) renames (`People.rename`; a face capture that lands later is moved too); `synth people rename
-OLD NEW`. Optional event fields only (`heard.voice_id`, `enrol.voice_id`, `enrol.seed`): no bus restart.
+OLD NEW`. Optional event fields only (`heard.voice_id`, `enrol.voice_id`, `enrol.seed`): no bus restart. v0.13.1 (after
+the live test): the face question needs `who` unknown for `introduce_face_s` (30 s); the ears close a running capture
+when the voice's `speech start` arrives (the echo gate guards only the onset, and his voice keeps the VAD voiced: a
+capture that opened between two sentences swallowed the whole reply as "Someone"); the call core ignores a `heard`
+whose words are nearly all words it said in the last two minutes (6+ words, 90 %; transcript `note`).
 
 ```mermaid
 stateDiagram-v2
@@ -236,12 +240,16 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   ears log "not for me" with the text it heard).
 - **The introduction (D49 C, 2026-12-29):** checked offline in the ears venv with the real embedder: two Kokoro
   female voices (af_sarah, af_heart) share one voice_id, a male one gets another, Brett labels at 0.70–0.76
-  beside them, and after `enrol_voice_id` the same clip labels Sarah at 1.0; 117 tests cover the question, the
-  reply, the model's tag, the gate and the rename. **To see live:** Brett plays the Kokoro clips in
-  `test recordings/` (`sarah_1_hey_synth.wav` → the answer + "Who is this?"; `sarah_2_im_sarah.wav` → "Nice to
-  meet you, Sarah" + the voice enrolled; `sarah_3_no_its_sara.wav` → renamed), then a real second voice; whether
-  the face question fires for a stranger at the desk (it needs an enrolled face to compare with, mode active and
-  a quiet moment); whether 10 min is the right gap.
+  beside them, and after `enrol_voice_id` the same clip labels Sarah at 1.0; 119 tests cover the question, the
+  reply, the model's tag, the gate and the rename. **Brett, live (2026-12-29): "appeared to work"** with the Kokoro clips (the question, "Nice to meet you, Sarah",
+  the voice enrolment, the Sarah label on the replayed clip). v0.13.1 closed what the transcript showed (Synth's
+  own speech captured as Someone; the face question for Brett in profile). **Still to see:** a real second voice;
+  the face question for a genuine stranger at the desk (mode active, a quiet moment, unknown for 30 s); whether
+  10 min is the right gap.
+- **"bus not connected" (2026-12-29):** the window showed it after a few minutes of idle; the machine was shut down
+  before anything could be read. v0.13.1 adds `~/.synth/logs/bus.log`, logs a client handler or clock tick that
+  raises, and makes the window retry a handshake that hangs 5 s. If it shows again: the log's tail and the
+  `[robot]` lines of the `synth up` terminal say which side dropped.
 - **Who is speaking (D49 B, 2026-12-28):** checked offline in the ears venv: Brett's held-out spike recording
   labels brett at 1.0 against the eight prototypes from the other ten, three Kokoro voices come back unknown at
   0.11–0.31, a turn costs ≈ 50 ms more. **Live (2026-12-28):** his transcript lines read **Brett** from the

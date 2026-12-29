@@ -3,6 +3,27 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.13.1] - 2026-12-29
+
+### Fixed
+- **Synth's own voice came back as "Someone" (the D49 C live test).** A capture that opened in a gap of his speech
+  (between two sentences, or just before a reply) ran on through the whole reply: the echo gate guards only the
+  onset and his voice keeps the VAD voiced. One such capture became a voice prototype for Sarah, after which his
+  own voice was labelled Sarah. The ears now close a running capture on the voice's `speech start` (what was said
+  before it is kept; a snippet under `min_speech` is dropped; anyone still talking becomes a barge-in). As a
+  second layer the call core ignores a `heard` whose words are nearly all words it said in the last two minutes
+  (6+ words, 90 %), with a transcript note, and never asks "Who is this?" for it.
+- **The face question fired for Brett.** It asked twice in a row when his own recognition lapsed in profile. It
+  now needs `who` unknown for `introduce_face_s` (call.json, 30 s) first.
+- **"bus not connected" after a few minutes of idle** (2026-12-29; cause unknown, the machine was shut down before
+  anything could be read). The detached bus now logs to `~/.synth/logs/bus.log` (1 MB x 3), a client handler or a
+  clock tick that raises is logged instead of dying silently, and the window gives a websocket handshake 5 s
+  before it retries (a half-open socket had no retry) and prints the close code when the bus is lost.
+
+### Changed
+- Brett's live verdict on the introduction: "appeared to work" (the question, "Nice to meet you, Sarah", the voice
+  enrolment and the Sarah label on the replayed clip were all in the transcript). 119 tests.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added
@@ -345,6 +366,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.13.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.0...v0.12.1

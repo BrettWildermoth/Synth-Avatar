@@ -351,6 +351,9 @@ async def test_unrecognised_face_is_asked_at_a_quiet_moment_in_a_conversation(tm
     await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
     assert not [e for e in events if e["type"] == "say"]                        # idle mode: never
     await core.handle({"type": "mode", "mode": "active"})
+    assert not [e for e in events if e["type"] == "say"]                        # unknown for 0 s: a lapse in Brett's
+    clock["t"] += 31                                                            # recognition is not asked (v0.13.1)
+    await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
     assert [e["text"] for e in events if e["type"] == "say"] == ["Hi, I don't think we've met. Who is this?"]
     await core.handle({"type": "state", "state": "speaking"})
     await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
@@ -369,6 +372,33 @@ async def test_unrecognised_face_is_asked_at_a_quiet_moment_in_a_conversation(tm
     clock["t"] += 700
     await core.handle({"type": "presence", "source": "eyes", "present": True, "since": 990.0, "who": "unknown"})
     assert len([e for e in events if e["type"] == "say"]) == 2                 # introduce: false
+
+
+@pytest.mark.asyncio
+async def test_an_echo_of_synths_own_voice_is_not_a_prompt(tmp_path):
+    """v0.13.1: a heard whose words are nearly all words Synth just said is noted and ignored, never asked about."""
+    events: list[dict] = []
+    clock = {"t": 1000.0}
+    reply = "Lately I have been working on the camera and the people store. It is going well so far."
+    core = Core(events.append, FakeChat(reply), now=lambda: clock["t"], log_dir=None, people=People(tmp_path))
+    await core.turn("what are you working on", "h1")
+    n = len(core.chat.asked)
+    clock["t"] += 5
+    await core.handle({"type": "heard", "text": "Lately I've been working on the camera and the people store.",
+                       "utt_id": "h2", "speaker": "unknown", "voice_id": "vabc123"})
+    assert len(core.chat.asked) == n and core.task is None                      # not a prompt
+    notes = [e for e in events if e["type"] == "transcript" and e["role"] == "note"]
+    assert notes and notes[-1]["text"].startswith("ignored an echo")
+    assert events[-1]["type"] == "state" and events[-1]["state"] == "idle"
+    assert not [e for e in events if e["type"] == "say" and "Who is this" in e["text"]]
+    await core.handle({"type": "heard", "text": "and what is on the list for the camera tomorrow", "utt_id": "h3"})
+    await core.task                                                             # his own words: a prompt as ever
+    assert len(core.chat.asked) == n + 1
+    clock["t"] += 200                                                          # two minutes on: no longer an echo
+    await core.handle({"type": "heard", "text": "Lately I've been working on the camera and the people store.",
+                       "utt_id": "h4"})
+    await core.task
+    assert len(core.chat.asked) == n + 2
 
 
 def test_spoken_dance_requests():

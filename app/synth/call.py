@@ -32,6 +32,7 @@ sticky (false), log (true), introduce (true), introduce_gap_s (600), introduce_r
 from __future__ import annotations
 
 import asyncio
+import collections
 import json
 import logging
 import re
@@ -47,8 +48,11 @@ log = logging.getLogger("synth.call")
 CFG = Path.home() / ".synth" / "call.json"
 DEFAULTS = {"model": "haiku", "effort": "low", "warmup": True, "cwd": str(Path(__file__).resolve().parents[2]),
             "escalate": True, "escalate_to": "opus", "sticky": False, "log": True,
-            "introduce": True, "introduce_gap_s": 600.0, "introduce_reply_s": 60.0, "rename_s": 60.0}
+            "introduce": True, "introduce_gap_s": 600.0, "introduce_reply_s": 60.0, "rename_s": 60.0,
+            "introduce_face_s": 30.0}
 UNKNOWN = "unknown"
+WORDS = re.compile(r"[a-z0-9']+")
+ECHO_WORDS, ECHO_SHARE, ECHO_S = 6, 0.9, 120.0                   # a heard that is Synth's own voice (v0.13.1)
 LOG_DIR = Path.home() / ".synth" / "transcripts"
 MODELS = ("haiku", "sonnet", "opus")
 MODEL_WORDS = {"haiku": "haiku", "sonnet": "sonnet", "opus": "opus", "fast": "haiku", "small": "haiku", "quick": "haiku",
@@ -314,9 +318,11 @@ class Introducer:
         self.pending = {"at": now, "voice_id": voice_id, "face": who == UNKNOWN}
         return self.ASK_VOICE
 
-    def face_question(self, mode: str, who: str | None, now: float) -> str | None:
-        """Asked at a quiet moment when an unrecognised face is at the desk while a conversation is on."""
-        if mode != "active" or who != UNKNOWN or self.awaiting(now) or not self._due("face", now):
+    def face_question(self, mode: str, who: str | None, now: float, unknown_s: float = 1e9) -> str | None:
+        """Asked at a quiet moment when an unrecognised face has been at the desk for `introduce_face_s` while a
+        conversation is on (Brett's own recognition lapses for a few seconds in profile, 2026-12-29)."""
+        if mode != "active" or who != UNKNOWN or unknown_s < float(self.cfg["introduce_face_s"]) \
+                or self.awaiting(now) or not self._due("face", now):
             return None
         self.asked["face"] = now
         self.pending = {"at": now, "voice_id": None, "face": True}
@@ -368,6 +374,8 @@ class Core:
         self.present: bool | None = None                             # eyes (D48): at the desk / away / no camera
         self.present_since: float | None = None
         self.who: str | None = None                                  # D49: a name, "unknown", None
+        self.unknown_since: float | None = None                      # when `who` turned unknown (face question)
+        self.said: collections.deque = collections.deque(maxlen=16)  # (t, sentence) Synth said: echo check
         self.watching = True
         self.mode = "idle"                                           # bus attention (D47); the face question needs active
         self.state = "idle"                                          # bus state: a question waits for a quiet moment
@@ -379,6 +387,12 @@ class Core:
     async def handle(self, ev: dict) -> None:
         t = ev.get("type")
         if t == "heard":
+            if self.is_echo(ev["text"]):                           # the ears caught Synth's own voice (v0.13.1)
+                log.info("ignored an echo of my own voice: %r", ev["text"])
+                self._transcript(role="note", text="ignored an echo of Synth's own voice: " + ev["text"][:80])
+                if not (self.task and not self.task.done()):
+                    self.publish(make("state", "core", state="idle"))
+                return
             if self.task and not self.task.done():
                 await self.cancel()
             self.task = asyncio.create_task(self.turn(ev["text"], ev.get("utt_id", "h"), ev.get("speaker"),
@@ -398,9 +412,11 @@ class Core:
             self.present, self.present_since = ev.get("present"), ev.get("present_since")
             self.who, self.watching = ev.get("who"), ev.get("watching", True)
             self.mode, self.state = ev.get("mode", "idle"), ev.get("state", "idle")
+            self._track_who()
         elif t == "presence":
             self.present, self.present_since = ev["present"], ev.get("since")
             self.who = ev.get("who")
+            self._track_who()
             self.tick()
         elif t == "watch":
             self.watching = bool(ev["on"])
@@ -414,11 +430,29 @@ class Core:
         elif t == "enrolled":
             self._enrolled(ev)
 
+    def _track_who(self) -> None:
+        if self.who == UNKNOWN and self.present:
+            if self.unknown_since is None:
+                self.unknown_since = self.now()
+        else:
+            self.unknown_since = None
+
+    def is_echo(self, text: str) -> bool:
+        """True when the words are (nearly) all words Synth said in the last two minutes: a capture that swallowed his
+        own voice (seen 2026-12-29: his reply came back labelled Someone and became a voice prototype)."""
+        words = WORDS.findall(text.lower())
+        now = self.now()
+        own = {w for t, s in self.said if now - t < ECHO_S for w in WORDS.findall(s.lower())}
+        if len(words) < ECHO_WORDS or not own:
+            return False
+        return sum(w in own for w in words) / len(words) >= ECHO_SHARE
+
     def tick(self) -> None:
         """A quiet moment: an unrecognised face at the desk while a conversation is on is asked who they are (D49 C)."""
         if (self.task and not self.task.done()) or self.state != "idle" or not self.present:
             return
-        q = self.intro.face_question(self.mode, self.who, self.now())
+        unknown_s = 0.0 if self.unknown_since is None else self.now() - self.unknown_since
+        q = self.intro.face_question(self.mode, self.who, self.now(), unknown_s)
         if q:
             self._say(q, f"q{uuid.uuid4().hex[:6]}", 0, None, [])
             self._transcript(role="synth", text=q)
@@ -637,6 +671,7 @@ class Core:
             ev["emotion"] = emotion
         self.publish(ev)
         spoken.append(sentence)
+        self.said.append((self.now(), sentence))
         self.last_utt = utt
         return n + 1
 

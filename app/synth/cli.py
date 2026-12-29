@@ -89,13 +89,14 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
 
     if a.cmd == "bus":
-        from .bus import Bus, ensure_running, stop
+        from .bus import Bus, ensure_running, log_to_file, stop
         if a.stop or a.restart:
             print("bus stopped" if stop() else "no bus was running")
             if a.restart:
                 print("bus started" if ensure_running() else "bus did not start")
             return
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+        log_to_file()
         asyncio.run(Bus().serve())
     elif a.cmd == "console":
         from .console import run

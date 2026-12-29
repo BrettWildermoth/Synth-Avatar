@@ -10,6 +10,7 @@ var ws := WebSocketPeer.new()
 var connected := false
 var quit := false
 var _retry_at := 0.0
+var _connecting_since := 0.0        # a handshake that never completes is retried after 5 s (v0.13.1)
 
 var state := "idle"
 var state_since := 0.0
@@ -60,12 +61,18 @@ func poll(now: float) -> void:
 				handle(ev, now)
 	elif st == WebSocketPeer.STATE_CLOSED:
 		if connected:
-			print("robot: bus lost")
+			print("robot: bus lost (close %d %s)" % [ws.get_close_code(), ws.get_close_reason()])
 		connected = false
 		if now >= _retry_at:
 			_retry_at = now + 2.0
+			_connecting_since = now
 			ws = WebSocketPeer.new()
 			ws.connect_to_url(url)
+	elif st == WebSocketPeer.STATE_CONNECTING and now - _connecting_since > 5.0:
+		print("robot: bus handshake timed out; retrying")
+		_connecting_since = now
+		ws = WebSocketPeer.new()
+		ws.connect_to_url(url)
 
 
 func handle(ev: Dictionary, now: float) -> void:

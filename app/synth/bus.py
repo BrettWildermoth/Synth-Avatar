@@ -19,6 +19,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 import os
 import socket
 import subprocess
@@ -42,6 +44,18 @@ HTTP_PORT = PORT + 1
 TICK_S = 5.0                                     # quiet-hours / nap clock
 ATTN_TICK_S = 1.0                                # attention clock (D47): active -> idle after active_s
 log = logging.getLogger("synth.bus")
+LOG_DIR = Path.home() / ".synth" / "logs"
+
+
+def log_to_file(path: Path | None = None) -> Path:
+    """The detached bus has no console (stdout is DEVNULL): keep its log in ~/.synth/logs/bus.log, 1 MB x 3. Added
+    after the window showed "bus not connected" for minutes (2026-12-29) and nothing was left to read."""
+    path = path or LOG_DIR / "bus.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    h = RotatingFileHandler(path, maxBytes=1 << 20, backupCount=3, encoding="utf-8")
+    h.setFormatter(logging.Formatter("%(asctime)s %(name)s %(message)s"))
+    logging.getLogger().addHandler(h)
+    return path
 
 
 class Bus:
@@ -103,12 +117,15 @@ class Bus:
         while True:
             await asyncio.sleep(ATTN_TICK_S)
             n += 1
-            for ev in self.attention.tick(time.time(), self.snapshot):
-                await self.publish(ev)
-            if n % max(1, round(TICK_S / ATTN_TICK_S)) == 0:
-                for ev in self.keeper.tick(time.time(), self.snapshot):
+            try:
+                for ev in self.attention.tick(time.time(), self.snapshot):
                     await self.publish(ev)
-                self._sync_keeper()
+                if n % max(1, round(TICK_S / ATTN_TICK_S)) == 0:
+                    for ev in self.keeper.tick(time.time(), self.snapshot):
+                        await self.publish(ev)
+                    self._sync_keeper()
+            except Exception:                                    # noqa: BLE001 - one bad tick must not stop the clock
+                log.exception("clock tick failed")
 
     def publish_threadsafe(self, ev: dict) -> None:
         assert self.loop is not None
@@ -139,6 +156,8 @@ class Bus:
                 await self.publish(ev, sender=ws)
         except websockets.ConnectionClosed:
             pass
+        except Exception:                                        # noqa: BLE001 - logged, not a silent drop
+            log.exception("client handler failed")
         finally:
             self.clients.discard(ws)
             self.snapshot.clients = len(self.clients)

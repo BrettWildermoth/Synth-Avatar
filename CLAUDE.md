@@ -13,7 +13,7 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## The introduction, phase C built (2026-12-29, D49; v0.13.0) — Brett to test with the Sarah clips; then plan the to-do prompts
+## The introduction, phase C built (2026-12-29, D49; v0.13.1) — judged "appeared to work"; next: plan the to-do prompts
 
 Brett (2026-12-29): "yes, build it, and make the Sarah test clip". **Built (C):** `Introducer` + `parse_name` in
 `app/synth/call.py` (pure, tested). The ears put a `voice_id` on every unrecognised utterance (`SpeakerId._stranger`:
@@ -30,14 +30,21 @@ eyes seed from `Identity.recent`, then capture 20 s) when `who` is unknown; the 
 face capture follows; `synth people rename OLD NEW`). Optional event fields only (`heard.voice_id`, `enrol.voice_id`,
 `enrol.seed`): **no bus restart**; ears, eyes, call and the window changed: restart `synth up`. Offline check with the
 real embedder: af_sarah + af_heart share one id, bm_george another, Brett 0.70–0.76, the enrolled id → Sarah 1.0.
-117 tests. **Brett's live test:** restart `synth up`; play `test recordings\sarah_1_hey_synth.wav` (Kokoro af_sarah,
-5 s: "Hey Synth. What are you working on...") from a media player at normal volume → he answers, then "I hear someone
-else. Who is this?"; play `sarah_2_im_sarah.wav` (or say "This is Sarah") → "Nice to meet you, Sarah", transcript notes
-"enrolling Sarah: voice" and "Sarah: N voice prototypes" (his face is recognised, so no face capture); play clip 1 again
-→ the line is labelled **Sarah**; optionally `sarah_3_no_its_sara.wav` within a minute → "Sorry. Sara it is."; then
-`synth people forget sara` (or sarah). Also worth seeing: a real second voice, and the face question for a stranger at
-the desk. Then the last assistant item: focus monitoring + to-do prompts (plan before code: where the list lives, how
-often he may nag).
+119 tests. **Brett's live test (2026-12-29): "appeared to work"**: clip 1 was answered and asked about, "I'm Sarah"
+got "Nice to meet you, Sarah" and the voice enrolled, the replayed clip was labelled **Sarah**. Two holes showed in the
+transcript, fixed in **v0.13.1**: Synth's own speech was captured as "Someone" lines (a capture that opened in a gap
+of his speech ran on through the whole reply: the echo gate guards only the onset and his voice keeps the VAD voiced;
+one such capture became a Sarah voice prototype, cleared with `synth people forget sarah`) -> the ears close a running
+capture on `speech start` (what was said before is kept) and the call core ignores a `heard` whose words are nearly
+all words it said in the last two minutes (6+ words, 90 %; transcript note); the face question fired for Brett when
+his recognition lapsed in profile -> it needs `who` unknown for `introduce_face_s` 30 s. Also: the window showed "bus
+not connected" after a few minutes idle (cause unknown; the machine was shut down before anything could be read) ->
+the detached bus logs to `~/.synth/logs/bus.log`, a handler / clock tick that raises is logged, the window retries a
+handshake that hangs 5 s and prints the close code when the bus is lost. **Brett's next step:** restart `synth up`
+and `synth bus --restart` (the log file and the guards live in the bus process); if "bus not connected" shows again,
+send the tail of `~/.synth/logs/bus.log` and the `[robot]` lines of the `synth up` terminal. Still unseen: a real
+second voice; the face question for a stranger. Then the last assistant item: focus monitoring + to-do prompts (plan
+before code: where the list lives, how often he may nag).
 
 ## Who is speaking, phase B built (2026-12-28, D49; v0.12.2) — judged "labels work"; the section is history
 
@@ -181,7 +188,7 @@ chicken + macarena on request, the hand-made `dance`), so that is not done.
 
 **After a `git pull` that touches `app/synth/` (events, bus): `synth bus --restart` as well as restarting `synth up`.**
 The bus outlives `synth up` by design, so an old bus keeps running the old event tables and rejects new event types or
-gesture names with HTTP 400 while the new voice still announces them (2026-12-19: the idle moves were spoken, not played).
+gesture names with HTTP 400 while the new voice still announces them (2026-12-19: the idle moves were spoken, not played). The detached bus logs to `~/.synth/logs/bus.log` (v0.13.1).
 
 ## Fullscreen built (2026-12-13, D43) — next: whatever Brett picks
 
@@ -296,7 +303,7 @@ ears + transcript. The spike numbers stand in `spike/RESULTS.md`; git history be
   numpy; add matplotlib there, or any venv with the three). Kokoro models in
   `app/models/kokoro/` (gitignored); Whisper small.en from the Hugging Face cache.
 - Config files: `~/.synth/voice.json`, `~/.synth/ears.json` (key, mic device, glossary, `wake` spellings), `~/.synth/call.json` (model,
-  effort, warmup, escalate, escalate_to, sticky, introduce, introduce_gap_s, introduce_reply_s, rename_s), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`, `away_minutes`), `~/.synth/eyes.json` (camera, backend, rate, score, the holds, greet, wave_after_min), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
+  effort, warmup, escalate, escalate_to, sticky, introduce, introduce_gap_s, introduce_reply_s, rename_s, introduce_face_s), `~/.synth/up.json` (ears exe, skip), `~/.synth/beat.json` (auto, device, min_confidence, styles), `~/.synth/quiet.json` (enabled, from, to, idle_minutes, `active_s`, `dance_idle_s`, `away_minutes`), `~/.synth/eyes.json` (camera, backend, rate, score, the holds, greet, wave_after_min), `~/.synth/robot.json` (window pos/top/border, `transcript` {show,pos,size,top}, `godot` exe,
   `camera` {distance, aim, height, fov}, `scene`, `backplates`, `fullscreen`, `idle_moves`, `dance_disco`, `dance_camera`). Stop summaries are spoken by default; `synth send mute true`
   silences everything. (The stale `~/.synth/window.json` / `face.json` and the gitignored LivePortrait leftovers, 13.5 GB,
   were deleted 2026-12-28.)
