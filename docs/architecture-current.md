@@ -4,7 +4,7 @@
 > Kept in step with `diagrams/avatar-architecture-current.png` — update both in the same commit.
 > A copy lives in the claude.ai project "Project Synth" (`project-synth-architecture-current.md`).
 
-**As of:** 2026-12-29, D49 phase C live (v0.13.1) — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
+**As of:** 2027-01-01, D49 phase C live (v0.13.2) — spike complete, **phases 1–4 built** (event bus, hooks, MCP server, console, voice, call
 mode) and **the robot avatar window (R1 mesh + R2 renderer + R3 life)**. The sprite window (phase 2) and the LivePortrait face
 (phase 5) built on the Gemini woman were removed with her on 2026-12-12 (D28 robot redesign, D31 strip; git history
 before that commit). Phase 7 (D38–D41) and the backplates (D42) followed.
@@ -240,7 +240,7 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   ears log "not for me" with the text it heard).
 - **The introduction (D49 C, 2026-12-29):** checked offline in the ears venv with the real embedder: two Kokoro
   female voices (af_sarah, af_heart) share one voice_id, a male one gets another, Brett labels at 0.70–0.76
-  beside them, and after `enrol_voice_id` the same clip labels Sarah at 1.0; 119 tests cover the question, the
+  beside them, and after `enrol_voice_id` the same clip labels Sarah at 1.0; 122 tests cover the question, the
   reply, the model's tag, the gate and the rename. **Brett, live (2026-12-29): "appeared to work"** with the Kokoro clips (the question, "Nice to meet you, Sarah",
   the voice enrolment, the Sarah label on the replayed clip). v0.13.1 closed what the transcript showed (Synth's
   own speech captured as Someone; the face question for Brett in profile). **Still to see:** a real second voice;
@@ -250,6 +250,11 @@ one-shot clip, plus a labelled sheet per group (`samples/README.md` has the comm
   before anything could be read. v0.13.1 adds `~/.synth/logs/bus.log`, logs a client handler or clock tick that
   raises, and makes the window retry a handshake that hangs 5 s. If it shows again: the log's tail and the
   `[robot]` lines of the `synth up` terminal say which side dropped.
+- **The voice went silent (2026-12-29, 13:17:52):** a default-output change, a reopen that failed, and every
+  sentence queued while the core waited for speech ends. v0.13.2 recovers the reopen (a failed PortAudio
+  terminate no longer blocks the re-initialise), repeats the warning every 30 s with the error text, and drops
+  speech while the output is down (events flow, a "no audio output" caption on the window). The exact error text
+  was never read; if it recurs, the `[voice]` lines say which.
 - **Who is speaking (D49 B, 2026-12-28):** checked offline in the ears venv: Brett's held-out spike recording
   labels brett at 1.0 against the eight prototypes from the other ten, three Kokoro voices come back unknown at
   0.11–0.31, a turn costs ≈ 50 ms more. **Live (2026-12-28):** his transcript lines read **Brett** from the

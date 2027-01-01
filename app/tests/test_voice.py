@@ -99,6 +99,21 @@ def test_voice_event_order():
     assert sum(e["type"] == "speech" for e in events) == 2
 
 
+def test_voice_reports_dropped_speech_on_the_window():
+    events = []
+    player = FakePlayer()
+    v = Voice(events.append, lambda text: tone(0.1), player)
+    player.dropped = 1
+    v.tick(10.0)
+    v.tick(11.0)
+    errs = [e for e in events if e["type"] == "state" and e["state"] == "error"]
+    assert len(errs) == 1 and "no audio output" in errs[0]["detail"] and errs[0]["ttl_ms"] == 4000
+    player.dropped = 2
+    v.tick(20.0)                                                      # within 30 s: no second caption
+    v.tick(50.0)
+    assert len([e for e in events if e["type"] == "state"]) == 2
+
+
 def test_voice_mute_and_summary_rule():
     events = []
     player = FakePlayer()

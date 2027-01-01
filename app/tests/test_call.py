@@ -37,6 +37,13 @@ def test_splitter_screen_detail():
     assert sp.feed("\nturn 1.87 s") == [] and sp.screen_text().endswith("turn 1.87 s")
 
 
+@pytest.fixture(autouse=True)
+def _transcripts_in_tmp(tmp_path, monkeypatch):
+    """No test writes into ~/.synth/transcripts: a Core built without log_dir had put its lines in Brett's daily
+    file (the 12:49 Priya lines, 2026-12-29)."""
+    monkeypatch.setattr("synth.call.LOG_DIR", tmp_path)
+
+
 class FakeChat:
     """`reply` is the text streamed back, or a dict model -> text (D39: escalation switches models mid-turn)."""
 

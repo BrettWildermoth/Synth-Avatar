@@ -157,7 +157,10 @@ class Player:
         self.lock = threading.Lock()
         self.io = threading.RLock()                    # the stream object: stop() (bus reader) vs follow() (tick loop)
         self.device = device
-        self._failed: str | None = None                # endpoint whose reopen failed (warn once, keep retrying)
+        self._failed: str | None = None                # endpoint whose reopen failed (warn, keep retrying)
+        self._failed_at = -1e9                         # the warning repeats every 30 s while it keeps failing
+        self.dropped = 0                               # utterances dropped because no output stream was open
+        self._dropping = False                         # logged once per outage
         self.items: list[tuple[str, np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray], bool]] = []
         self.pos = 0
         self.started: queue.Queue = queue.Queue()      # utt_ids whose first chunk began playing (at the DAC)
@@ -217,11 +220,13 @@ class Player:
                     self.blocks.clear()
                 self._open()
             except Exception as e:                                   # noqa: BLE001
-                if self._failed != new:
-                    self._failed = new
-                    log.warning("could not open the new default output (%s); retrying", e)
+                if self._failed != new or now - self._failed_at >= 30.0:
+                    self._failed, self._failed_at = new, now
+                    log.warning("could not open the new default output (%s); retrying every second, speech is "
+                                "dropped until it opens", e)
+                self._release_all()                                  # nothing may wait on a stream that is gone
                 return None
-        self._failed = None
+        self._failed, self._dropping = None, False
         self.follower.done(new)
         name = self._name()
         log.info("output -> %s", name)
@@ -230,6 +235,31 @@ class Player:
     def enqueue(self, utt_id: str, audio: np.ndarray, env: tuple[np.ndarray, np.ndarray, np.ndarray], last: bool) -> None:
         with self.lock:
             self.items.append((utt_id, audio, env, last))
+        if self.follower is not None and self.stream is None:      # the output is down (a reopen failed): nothing
+            self._release_all()                                      # would play, so let the events flow now
+
+    def _release_all(self) -> None:
+        """No stream: release what is queued as if it had played (started / finished flow, the core goes idle) and
+        drop the audio. 2026-12-29: a reopen that kept failing left the voice silent with every sentence queued."""
+        with self.lock:
+            for _, q, utt in self.pending:
+                q.put(utt)
+            self.pending.clear()
+            self.blocks.clear()
+            for utt, _, _, last in self.items:
+                if utt not in self._begun:
+                    self._begun.add(utt)
+                    self.started.put(utt)
+                if last:
+                    self._begun.discard(utt)
+                    self.finished.put(utt)
+                    self.dropped += 1
+            n = len(self.items)
+            self.items.clear()
+            self.pos = 0
+        if n and not self._dropping:
+            self._dropping = True
+            log.warning("no output stream: speech is dropped until the default output opens")
 
     def stop(self) -> None:
         """Drop the queue *and* the ~200 ms PortAudio has already buffered (abort, 5 ms), then run again.
@@ -323,6 +353,7 @@ class Voice:
         self.requests: queue.Queue = queue.Queue()
         self.gen = 0                                                 # bumped by `interrupt`: stale synthesis is dropped
         self.meta: dict[str, dict] = {}                              # utt_id -> text/emotion while in flight
+        self._dropped_seen, self._warned_at = 0, -1e9                # dropped speech -> an error caption, 30 s apart
         threading.Thread(target=self._synth_loop, daemon=True, name="synth-voice-tts").start()
 
     def handle(self, ev: dict) -> None:
@@ -386,6 +417,9 @@ class Voice:
     def tick(self, now: float) -> None:
         """Publish started / mouth / finished; call at MOUTH_HZ."""
         self.player.sync()
+        if self.player.dropped != self._dropped_seen and now - self._warned_at >= 30.0:
+            self._dropped_seen, self._warned_at = self.player.dropped, now   # the window says why he is silent
+            self.publish(make("state", "core", state="error", detail="no audio output: speech dropped", ttl_ms=4000))
         while not self.player.started.empty():
             utt = self.player.started.get()
             m = self.meta.get(utt, {})

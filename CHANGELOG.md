@@ -3,6 +3,21 @@
 All notable changes to Project Synth. Versions are git tags on `main` (`vX.Y.Z`); the same number is in
 `app/pyproject.toml`. D-numbers refer to `docs/03-decisions.md`. Dates are the day the work landed.
 
+## [0.13.2] - 2027-01-01
+
+### Fixed
+- **The voice went silent after a default-output change (2026-12-29, 13:17:52).** Windows reported a new default
+  output, the voice closed its stream to follow it, the reopen failed ("could not open the new default output") and
+  it stayed silent: every sentence queued, the call core waiting for speech ends that never came, one warning in
+  the log. A fresh process could open the device and reopen after a close the whole time, so the fault is in the
+  process state, most likely a PortAudio re-initialise that failed once and left every later refresh failing on
+  the terminate call before it reached the open. `refresh_portaudio` now tolerates a failed terminate, the reopen
+  warning repeats every 30 s with the error text, and while no output stream is open the player releases queued
+  speech at once (the `speech` events flow, the core goes idle, the audio is dropped) and the window shows a
+  "no audio output" error caption every 30 s.
+- Tests no longer write into the real daily transcript (an autouse fixture keeps them in a temp folder; the suite
+  had put 73 lines into 2026-12-29.md). 122 tests.
+
 ## [0.13.1] - 2026-12-29
 
 ### Fixed
@@ -366,6 +381,7 @@ The benchmark spike is complete (D20: 1.87 s turn, 5.2 GB VRAM, 28 fps) and phas
   Esc / q / Ctrl-C for a clean shutdown.
 - Measured over the bus: heard → Synth speaking 1.9–2.0 s; interrupt key down → silence ≈ 25 ms.
 
+[0.13.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/BrettWildermoth/Synth-Avatar/compare/v0.12.1...v0.12.2

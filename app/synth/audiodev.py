@@ -98,8 +98,11 @@ def _default_endpoint(flow: int) -> str | None:
 def refresh_portaudio() -> None:
     """Make sounddevice see the current devices and default. Close this process's streams before calling."""
     import sounddevice as sd
-    sd._terminate()
-    sd._initialize()
+    try:
+        sd._terminate()
+    except Exception as e:                                           # noqa: BLE001
+        log.debug("PortAudio terminate: %s", e)                    # already down: an _initialize() that failed
+    sd._initialize()                                                 # left it so, and every refresh stopped here
 
 
 def device_name(kind: str) -> str:

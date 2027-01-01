@@ -124,6 +124,41 @@ def test_player_keeps_retrying_when_the_new_device_does_not_open():
     assert Player(stream=False).follow(9.0) is None                     # no stream (tests): never follows
 
 
+def test_player_drops_speech_while_the_output_is_down():
+    """2026-12-29: a reopen that kept failing left the voice silent with every sentence queued and the core waiting
+    for speech ends that never came. The events flow at once now and the audio is dropped."""
+    d = Default()
+    p = SwitchingPlayer(Follower("render", endpoint_of=d))
+    d.cur, p.fail = "headphones", True
+    assert p.follow(1.0) is None and p.stream is None
+    a = np.zeros(int(SR * 0.2), np.float32)
+    env = (np.ones(10, np.float32), np.zeros(10, np.float32), np.ones(10, np.float32))
+    p.enqueue("u1", a, env, last=False)
+    p.enqueue("u1", a, env, last=True)
+    assert p.started.get_nowait() == "u1" and p.started.empty()
+    assert p.finished.get_nowait() == "u1" and not p.items and p.dropped == 1
+    p.fail = False
+    assert p.follow(2.0) == "device 2"
+    p.enqueue("u2", a, env, last=True)
+    assert p.items and p.started.empty() and p.dropped == 1            # the output is back: queued for the stream
+
+
+def test_refresh_portaudio_survives_a_dead_portaudio(monkeypatch):
+    """An _initialize() that failed once left PortAudio down; every later refresh then failed on _terminate() before
+    it reached the open, and the voice never came back (2026-12-29, 13:17:52)."""
+    sd = pytest.importorskip("sounddevice")
+    calls = []
+
+    def boom():
+        calls.append("terminate")
+        raise RuntimeError("PortAudio not initialized")
+    monkeypatch.setattr(sd, "_terminate", boom)
+    monkeypatch.setattr(sd, "_initialize", lambda: calls.append("initialize"))
+    from synth.audiodev import refresh_portaudio
+    refresh_portaudio()
+    assert calls == ["terminate", "initialize"]
+
+
 def test_mic_moves_to_the_new_default_when_not_capturing():
     from synth.ears import Mic
 

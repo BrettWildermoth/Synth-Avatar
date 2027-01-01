@@ -13,7 +13,7 @@ listens, thinks, speaks aloud and reacts. (The STM32F469I-DISCO desk companion w
   Skip the basics, be direct, show numbers.
 - This is a home project, not ARM Hub work: normal repo file names, no ARM Hub doc styling.
 
-## The introduction, phase C built (2026-12-29, D49; v0.13.1) — judged "appeared to work"; next: plan the to-do prompts
+## The introduction, phase C built (2026-12-29, D49; v0.13.2) — judged "appeared to work"; next: plan the to-do prompts
 
 Brett (2026-12-29): "yes, build it, and make the Sarah test clip". **Built (C):** `Introducer` + `parse_name` in
 `app/synth/call.py` (pure, tested). The ears put a `voice_id` on every unrecognised utterance (`SpeakerId._stranger`:
@@ -30,7 +30,7 @@ eyes seed from `Identity.recent`, then capture 20 s) when `who` is unknown; the 
 face capture follows; `synth people rename OLD NEW`). Optional event fields only (`heard.voice_id`, `enrol.voice_id`,
 `enrol.seed`): **no bus restart**; ears, eyes, call and the window changed: restart `synth up`. Offline check with the
 real embedder: af_sarah + af_heart share one id, bm_george another, Brett 0.70–0.76, the enrolled id → Sarah 1.0.
-119 tests. **Brett's live test (2026-12-29): "appeared to work"**: clip 1 was answered and asked about, "I'm Sarah"
+122 tests. **Brett's live test (2026-12-29): "appeared to work"**: clip 1 was answered and asked about, "I'm Sarah"
 got "Nice to meet you, Sarah" and the voice enrolled, the replayed clip was labelled **Sarah**. Two holes showed in the
 transcript, fixed in **v0.13.1**: Synth's own speech was captured as "Someone" lines (a capture that opened in a gap
 of his speech ran on through the whole reply: the echo gate guards only the onset and his voice keeps the VAD voiced;
@@ -40,9 +40,18 @@ all words it said in the last two minutes (6+ words, 90 %; transcript note); the
 his recognition lapsed in profile -> it needs `who` unknown for `introduce_face_s` 30 s. Also: the window showed "bus
 not connected" after a few minutes idle (cause unknown; the machine was shut down before anything could be read) ->
 the detached bus logs to `~/.synth/logs/bus.log`, a handler / clock tick that raises is logged, the window retries a
-handshake that hangs 5 s and prints the close code when the bus is lost. **Brett's next step:** restart `synth up`
-and `synth bus --restart` (the log file and the guards live in the bus process); if "bus not connected" shows again,
-send the tail of `~/.synth/logs/bus.log` and the `[robot]` lines of the `synth up` terminal. Still unseen: a real
+handshake that hangs 5 s and prints the close code when the bus is lost. **v0.13.2 (2027-01-01):** the voice went silent at 13:17:52 on 2026-12-29: Windows reported a default-output
+change, the voice closed its stream to follow it, the reopen failed ("could not open the new default output") and
+it stayed silent with every sentence queued and one warning logged; a fresh process could open the device and
+reopen after a close the whole time, so the fault is process state (most likely a PortAudio re-initialise that
+failed once, after which every refresh failed on the terminate call before reaching the open). Now
+`refresh_portaudio` tolerates a failed terminate, the reopen warning repeats every 30 s with the error text, and
+while no output stream is open the player releases queued speech at once (events flow, the core goes idle, the
+audio is dropped) with a "no audio output" error caption on the window. **Brett's next step:** restart `synth up`
+(voice, ears, call, window changed) and `synth bus --restart` (the bus log and guards); if "bus not connected"
+shows again, send the tail of `~/.synth/logs/bus.log` and the `[robot]` lines of the `synth up` terminal; if he
+goes silent again, the `[voice]` lines (the full text in the parentheses) and whether the window showed the
+"no audio output" caption. Still unseen: a real
 second voice; the face question for a stranger. Then the last assistant item: focus monitoring + to-do prompts (plan
 before code: where the list lives, how often he may nag).
 
